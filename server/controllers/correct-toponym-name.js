@@ -178,6 +178,10 @@ const ADDRESS_TYPES = {
       name: "кордон",
       shortName: "кордон",
     },
+        {
+      name: "починок",
+      shortName: "починок",
+    },
   ],
 };
 
