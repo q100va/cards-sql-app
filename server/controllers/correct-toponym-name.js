@@ -114,11 +114,11 @@ const ADDRESS_TYPES = {
       name: "поселок ж.д. станции",
       shortName: "п. ж/д ст.",
     },
-      {
+    {
       name: "деревня ж.д. станции",
       shortName: "д. ж/д ст.",
     },
-        {
+    {
       name: "деревня станция",
       shortName: "д. станция",
     },
@@ -186,9 +186,13 @@ const ADDRESS_TYPES = {
       name: "кордон",
       shortName: "кордон",
     },
-        {
+    {
       name: "починок",
       shortName: "починок",
+    },
+    {
+      name: "заимка",
+      shortName: "заимка",
     },
   ],
 };
