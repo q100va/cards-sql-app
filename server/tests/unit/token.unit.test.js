@@ -162,6 +162,7 @@ describe('token', () => {
       userName: 'alice',
       roleId: 1,
       role: { name: 'ADMIN' },
+      credentialVersion: 0,
     };
 
     const before = Date.now();
@@ -205,6 +206,7 @@ describe('token', () => {
       uname: 'alice',
       role: 'ADMIN',
       roleId: 1,
+      credentialVersion: 0,
     });
 
     expect(accessPayload.exp - accessPayload.iat).toBe(ACCESS_TTL);
@@ -220,6 +222,7 @@ describe('token', () => {
       uname: 'alice',
       role: 'ADMIN',
       roleId: 1,
+      credentialVersion: 0,
       jti: 'fixed-jti',
     });
 
@@ -262,6 +265,14 @@ describe('token', () => {
       });
     }
 
+    expect(refreshCreate).not.toHaveBeenCalled();
+  });
+
+  test.each([undefined, -1, 0.5, '0'])('refuses to issue an invalid credential version', async credentialVersion => {
+    const mod = await loadTokenModule();
+    await expect(mod.mintTokenPair({
+      id: 1, userName: 'synthetic', roleId: 1, role: { name: 'USER' }, credentialVersion,
+    })).rejects.toThrow('Invalid credential version');
     expect(refreshCreate).not.toHaveBeenCalled();
   });
 });

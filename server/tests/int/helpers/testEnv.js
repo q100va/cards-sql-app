@@ -5,20 +5,27 @@ import request from 'supertest';
 const envPath = fileURLToPath(
   new URL('../../../.env.test', import.meta.url),
 );
+const isolatedEnvPath = process.env.CARDS_TEST_ENV_FILE;
 
 process.env.NODE_ENV = 'test';
 
-dotenv.config({
-  path: envPath,
+const loaded = dotenv.config({
+  path: isolatedEnvPath ?? envPath,
   override: true,
 });
+if (isolatedEnvPath && loaded.error) {
+  throw new Error('Could not load the isolated integration database environment');
+}
 
 const testDatabase =
   process.env.DB_LINK_TEST ?? '';
 
+const target = new URL(`postgres://${testDatabase}`);
 if (
   process.env.NODE_ENV !== 'test' ||
-  !testDatabase.includes('/test_')
+  !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname) ||
+  target.searchParams.has('host') ||
+  !/^\/test_[a-z0-9_]+$/.test(target.pathname)
 ) {
   throw new Error(
     'Integration tests must use a dedicated test database',

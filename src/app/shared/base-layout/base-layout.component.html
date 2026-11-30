@@ -76,6 +76,10 @@
 
     <mat-menu #profileMenu="matMenu">
       <p style="padding: 8px" class="drop-menu-item">{{'TOOLBAR.SIGNED_IN_AS' | translate :{ name: name() } }}</p>
+      <button mat-menu-item class="drop-menu-item" routerLink="/my-profile" data-cy="my-profile-link">
+        <mat-icon>person</mat-icon>
+        <span>{{ 'PASSWORD_UI.PROFILE' | translate }}</span>
+      </button>
       <mat-divider></mat-divider>
       @for (item of menuItems; track $index) {
       <ng-container>

@@ -15,7 +15,9 @@ describe('UserDetailsComponent shared save preflight', () => {
       imports: [UserDetailsComponent],
       providers: [
         ...provideComponentTesting(),
-        { provide: AuthService, useValue: { currentUser$: of(resetActor) } satisfies Pick<AuthService, 'currentUser$'> },
+        { provide: AuthService, useValue: {
+          currentUser$: of(resetActor), getCurrentUserSnapshot: () => resetActor, has: () => false,
+        } satisfies Pick<AuthService, 'currentUser$' | 'getCurrentUserSnapshot' | 'has'> },
       ],
     }).compileComponents();
     provideResetLookups();
@@ -48,7 +50,22 @@ describe('UserDetailsComponent shared save preflight', () => {
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     const baseUrl = `${environment.apiUrl}/api/users`;
+    const has = spyOn(TestBed.inject(AuthService), 'has').and.callFake(operation => operation === 'CHANGE_USER_PASSWORD');
+    const action = () => fixture.nativeElement.querySelector('button.password');
+    expect(action()).toBeNull();
     component.onEditClick();
+    fixture.detectChanges();
+    expect(action()?.textContent).toContain('PASSWORD_UI.RESET');
+    component.onViewClick();
+    fixture.detectChanges();
+    expect(action()).toBeNull();
+    component.onEditClick();
+    has.and.returnValue(false);
+    fixture.detectChanges();
+    expect(action()).toBeNull();
+    has.and.callFake(operation => operation === 'CHANGE_USER_PASSWORD');
+    fixture.detectChanges();
+    expect(action()).not.toBeNull();
     component.mainForm.controls['userName'].setValue('taken.user');
     component.mainForm.controls['comment'].setValue('Keep my edit');
     tick();
@@ -92,6 +109,18 @@ describe('UserDetailsComponent shared save preflight', () => {
     expect(component.existingOwner?.userName).toBe('available.user');
     expect(component.mainForm.controls['userName'].value).toBe('available.user');
     expect(component.isEditModeSignal()).toBeFalse();
+    fixture.detectChanges();
+    expect(action()).toBeNull();
     expect(component.showSpinner()).toBeFalse();
   }));
+
+  it('hides password reset in creation mode even with reset authority', () => {
+    spyOn(TestBed.inject(AuthService), 'has').and.returnValue(true);
+    const fixture = TestBed.createComponent(UserDetailsComponent);
+    const config = new UsersListComponent().userDialogConfig;
+    fixture.componentRef.setInput('data', { ...config, operation: 'create', object: null });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('input[type=password]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('button.password')).toBeNull();
+  });
 });

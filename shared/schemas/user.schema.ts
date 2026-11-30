@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { currentPasswordSchema } from './auth.schema.js';
 import {
   toTrim,
   emptyToNull,
@@ -287,14 +288,13 @@ export const checkUserDataSchema = z
 
 /* ===================== User Draft ===================== */
 
-const passwordSchema = z.preprocess(
-  toTrim,
-  z
+const regularPasswordSchema = z
     .string()
     .min(8, 'FORM_VALIDATION.USER.MIN_PASSWORD')
+    .max(256, 'FORM_VALIDATION.USER.MAX_PASSWORD')
     .regex(/[A-Za-z]/, 'FORM_VALIDATION.USER.LETTER_PASSWORD')
-    .regex(/\d/, 'FORM_VALIDATION.USER.DIGIT_PASSWORD'),
-);
+    .regex(/\d/, 'FORM_VALIDATION.USER.DIGIT_PASSWORD');
+const passwordSchema = z.preprocess(toTrim, regularPasswordSchema);
 
 export const userDraftSchema = z
   .object({
@@ -366,9 +366,27 @@ export const changePasswordSchema = z
   .object({
     userId: positiveInt,
     newPassword: passwordSchema,
-    currentPassword: z.string().trim().min(8).optional(),
+    currentPassword: currentPasswordSchema.optional(),
   })
   .strict();
+
+export const selfPasswordChangeSchema = z.object({
+  currentPassword: currentPasswordSchema,
+  newPassword: passwordSchema,
+}).strict();
+
+export const adminPasswordResetSchema = z.object({
+  userId: positiveInt,
+}).strict();
+
+export const temporaryPasswordSchema = regularPasswordSchema.regex(/^[A-Za-z0-9]{24}$/);
+
+export const adminPasswordResetResponseSchema = z.object({
+  code: z.literal('SUCCESS.UPDATED'),
+  data: z.object({
+    temporaryPassword: temporaryPasswordSchema,
+  }).strict(),
+}).strict();
 
 /* ===================== UpdateUserData ===================== */
 

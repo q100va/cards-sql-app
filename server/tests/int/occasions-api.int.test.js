@@ -1,23 +1,15 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { Occasion } from '../../models/index.js';
 
 import { createRole, createRoleWithOperations } from './factories/role.js';
-
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'occasions-integration-user', role: 'OCCASIONS_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
 
 async function createAuthorizedRole(operationNames = []) {
   const role = await createRoleWithOperations(new Set(operationNames), {
     name: 'Occasions Test Role',
   });
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {
@@ -63,7 +55,7 @@ describe('occasions API', () => {
   test('returns 403 when the role lacks permission', async () => {
     const role = await createRole({ name: 'No Occasions Access Role' });
 
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const res = await auth(global.api.post('/api/occasions/create-occasion'), token).send(
       occasionDraft(),

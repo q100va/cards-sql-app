@@ -1,9 +1,10 @@
 export const FRONTEND_URL = 'http://localhost:56379';
 export const API_URL = 'http://localhost:8080';
+export const PASSWORD_REHEARSAL_SPEC = 'cypress/e2e/password-management.live.cy.ts';
 
 const shared = ['cypress/e2e/sign-in.cy.ts', 'cypress/e2e/roles.cy.ts'];
 export const SPECS = Object.freeze({
-  stub: Object.freeze([...shared, 'cypress/e2e/permissions.cy.ts',
+  stub: Object.freeze([...shared, 'cypress/e2e/permissions.cy.ts', 'cypress/e2e/password-management.stub.cy.ts',
     'cypress/e2e/toponyms/regions.stub.cy.ts', 'cypress/e2e/toponyms/toponyms-list.stub.cy.ts']),
   live: Object.freeze([...shared, 'cypress/e2e/toponyms/regions.live.cy.ts',
     'cypress/e2e/toponyms/permissions.live.cy.ts', 'cypress/e2e/toponyms/details.live.cy.ts']),
@@ -16,8 +17,12 @@ export function resolveMode(mode, useStubs) {
   return mode;
 }
 
-export function assertSpec(mode, filename) {
-  if (!SPECS[mode]?.includes(filename.replaceAll('\\', '/'))) {
+export function approvedSpecs(mode, passwordRehearsal = false) {
+  return mode === 'live' && passwordRehearsal ? [PASSWORD_REHEARSAL_SPEC] : SPECS[mode];
+}
+
+export function assertSpec(mode, filename, passwordRehearsal = false) {
+  if (!approvedSpecs(mode, passwordRehearsal)?.includes(filename.replaceAll('\\', '/'))) {
     throw new Error('Spec is not approved for this E2E mode.');
   }
 }

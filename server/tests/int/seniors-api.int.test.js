@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { HomeUpdateDate, Recipient, Senior, SeniorSearch } from '../../models/index.js';
 
@@ -12,20 +12,12 @@ import { createRecipient as createRecipientRow } from './factories/recipient.js'
 import { createOccasion } from './factories/occasion.js';
 import { createUserInstance } from './factories/user.js';
 
-function makeAccessToken(roleId, userId = 42) {
-  return jwt.sign(
-    { sub: String(userId), roleId, uname: 'seniors-integration-user', role: 'SENIORS_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedActor(operationNames = []) {
   const role = await createRoleWithOperations(new Set(operationNames), {
     name: 'Seniors Test Role',
   });
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {
@@ -182,7 +174,7 @@ async function createBulkFixture() {
   const actor = await createAuthorizedActor(['ADD_NEW_SENIOR', 'UPLOAD_LIST_OF_SENIORS']);
   const fixture = await createBasicFixture(actor);
   const user = await createUserInstance({ roleId: actor.role.id });
-  return { ...fixture, token: makeAccessToken(actor.role.id, user.id) };
+  return { ...fixture, token: await makeAccessToken(actor.role.id, user.id) };
 }
 
 function saveBulk(fixture, changes) {
@@ -205,7 +197,7 @@ describe('seniors API', () => {
     // A row from an earlier comparison no longer exists when the operator saves.
     const response = await auth(
       global.api.post('/api/seniors/update-seniors-list'),
-      makeAccessToken(actor.role.id, user.id),
+      await makeAccessToken(actor.role.id, user.id),
     ).send({
       homeId: home.id,
       dateOfUpdate: '2026-11-21T12:00:00.000Z',

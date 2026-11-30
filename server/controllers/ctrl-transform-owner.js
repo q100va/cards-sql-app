@@ -402,6 +402,8 @@ export function transformOwnerData(kind, record) {
   }
 
   if (kind === 'user') {
+    delete result.mustChangePassword;
+    delete result.credentialVersion;
 
     const { address, outdatedAddresses } = splitAddresses(result.addresses);
     result.address = address;

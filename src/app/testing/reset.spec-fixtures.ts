@@ -13,7 +13,7 @@ import { RoleService } from '../services/role.service';
 import { SeniorService } from '../services/senior.service';
 
 export const resetActor = {
-  id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, roleName: 'Editor',
+  id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, mustChangePassword: false, roleName: 'Editor',
 };
 
 const address = {

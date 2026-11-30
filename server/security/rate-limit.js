@@ -147,6 +147,36 @@ export const signInUaLimiter =
     blockDuration: 15 * 60,
   });
 
+export const passwordChangeActorLimiter = buildLimiter({
+  keyPrefix: 'password-change:actor',
+  points: 5,
+  duration: 15 * 60,
+});
+
+export const passwordChangeIpLimiter = buildLimiter({
+  keyPrefix: 'password-change:ip',
+  points: 20,
+  duration: 15 * 60,
+});
+
+export const passwordResetActorLimiter = buildLimiter({
+  keyPrefix: 'password-reset:actor',
+  points: 10,
+  duration: 15 * 60,
+});
+
+export const passwordResetTargetLimiter = buildLimiter({
+  keyPrefix: 'password-reset:target',
+  points: 5,
+  duration: 15 * 60,
+});
+
+export const passwordResetIpLimiter = buildLimiter({
+  keyPrefix: 'password-reset:ip',
+  points: 30,
+  duration: 15 * 60,
+});
+
 export function loginKey(userName) {
   return String(userName ?? '')
     .trim()

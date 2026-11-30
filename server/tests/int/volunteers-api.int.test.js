@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 import { jest } from '@jest/globals';
 import { symbols } from 'pino';
 import logger from '../../logging/logger.js';
@@ -50,20 +50,12 @@ async function captureLogs(run) {
   }
 }
 
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'volunteers-integration-user', role: 'VOLUNTEERS_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedActor(operationNames = []) {
   const role = await createRoleWithOperations(new Set(operationNames), {
     name: 'Volunteers Test Role',
   });
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {

@@ -17,7 +17,8 @@ import { Router } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 
 import { AuthInterceptor } from './auth.interceptor';
-import { AuthService } from '../services/auth.service';
+import { AuthService, PASSWORD_CHANGE_PATH } from '../services/auth.service';
+import { PasswordChangeService } from '../shared/password-management/password-change.service';
 import { ClientLoggerService } from '../services/client-logger.service';
 import { environment } from '../../environments/environment';
 import type { AuthUser, Permission } from '../../../shared/schemas/auth.schema';
@@ -36,7 +37,7 @@ const USER: AuthUser = {
   userName: 'session-a',
   firstName: 'Session',
   lastName: 'Alpha',
-  roleName: 'ROLE_A',
+  mustChangePassword: false, roleName: 'ROLE_A',
   roleId: 1,
 };
 const PERMISSIONS: Permission[] = [
@@ -123,6 +124,40 @@ describe('AuthService + AuthInterceptor regression coverage', () => {
     request.flush(UNAUTHORIZED, { status: 401, statusText: 'Unauthorized' });
   }
 
+  it('preserves current-password whitespace, normalizes the new value and never replays credential writes', () => {
+    const passwordUrl = `${environment.apiUrl}/api/session/password`;
+    const change = TestBed.inject(PasswordChangeService);
+    const invalidated = observe(change.change(' Exact current ', ' SyntheticNext123 '));
+    const write = httpMock.expectOne(passwordUrl);
+    expect(write.request.method).toBe('PATCH');
+    expect(write.request.headers.get('Authorization')).toBe('Bearer ' + OLD_TOKEN);
+    expect(write.request.body).toEqual({ currentPassword: ' Exact current ', newPassword: 'SyntheticNext123' });
+    reject(write);
+    expect(invalidated.errors.length).toBe(1);
+    httpMock.expectNone(refreshUrl);
+    httpMock.expectNone(passwordUrl);
+    expect(auth.getToken()).toBe(OLD_TOKEN);
+  });
+
+  it('clears auth and cancels in-flight recovery after a confirmed password change', () => {
+    const generation = auth.getAuthGeneration();
+    observe(auth.recoverSession());
+    const refresh = httpMock.expectOne(refreshUrl);
+    const change = TestBed.inject(PasswordChangeService);
+    const saved = observe(change.change('Exact', 'SyntheticNext123'));
+    httpMock.expectOne(`${environment.apiUrl}/api/session/password`).flush({ code: 'SUCCESS.UPDATED', data: null });
+    expect(saved.values.length).toBe(1);
+    expect(auth.completePasswordChange(generation)).toBeTrue();
+    expect(refresh.cancelled).toBeTrue();
+    expect(auth.getToken()).toBe('');
+    expect(auth.getCurrentUserSnapshot()).toBeNull();
+    expect(auth.permissions$().size).toBe(0);
+    expect(auth.completePasswordChange(generation)).toBeFalse();
+    expect(auth.takePasswordChangeNotice()).toBeTrue();
+    expect(auth.takePasswordChangeNotice()).toBeFalse();
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/session/sign-in'], { replaceUrl: true });
+  });
+
   function completeRecovery(refresh: TestRequest): void {
     expect(refresh.request.method).toBe('POST');
     expect(refresh.request.withCredentials).toBeTrue();
@@ -133,6 +168,51 @@ describe('AuthService + AuthInterceptor regression coverage', () => {
     me.flush({ data: USER });
     httpMock.expectOne(permissionsUrl).flush({ data: PERMISSIONS });
   }
+
+  it('handles the mandatory 403 without refresh and discards a late permissions response', () => {
+    const router = TestBed.inject(Router);
+    const protectedUrl = `${environment.apiUrl}/api/users/get-users`;
+    subscriptions.add(auth.fetchPermissions());
+    const late = httpMock.expectOne(permissionsUrl);
+    const failure = observe(http.post(protectedUrl, {}));
+    const denial = { code: 'ERRORS.PASSWORD_CHANGE_REQUIRED', data: null };
+    httpMock.expectOne(protectedUrl).flush(denial, { status: 403, statusText: 'Forbidden' });
+    httpMock.expectNone(refreshUrl);
+    late.flush({ data: PERMISSIONS });
+    expect(auth.getCurrentUserSnapshot()?.mustChangePassword).toBeTrue();
+    expect(auth.has(PERMISSIONS[0].operation)).toBeFalse();
+    expect(auth.permissions$().size).toBe(0);
+    expect(auth.permsReady$.getValue()).toBeFalse();
+    expect(router.navigate).toHaveBeenCalledOnceWith([PASSWORD_CHANGE_PATH]);
+    expect(failure.errors[0]).toEqual(jasmine.objectContaining({ status: 403, error: denial }));
+  });
+
+  it('does not retry a protected request after recovery discovers the flag', () => {
+    const protectedUrl = `${environment.apiUrl}/api/orders/get-orders`;
+    const outcome = observe(http.post(protectedUrl, {}));
+    reject(httpMock.expectOne(protectedUrl));
+    httpMock.expectOne(refreshUrl).flush({ data: { accessToken: NEW_TOKEN, expiresIn: 900 } });
+    httpMock.expectOne(meUrl).flush({ data: { ...USER, mustChangePassword: true } });
+    httpMock.expectNone(protectedUrl);
+    httpMock.expectNone(permissionsUrl);
+    httpMock.expectNone(refreshUrl);
+    httpMock.expectNone(signOutUrl);
+    expect(outcome.errors[0]).toEqual(jasmine.objectContaining({
+      status: 403, error: { code: 'ERRORS.PASSWORD_CHANGE_REQUIRED', data: null },
+    }));
+    expect(auth.getToken()).toBe(NEW_TOKEN);
+    expect(auth.getCurrentUserSnapshot()?.mustChangePassword).toBeTrue();
+  });
+
+  it('uses the same flagged hydration path during idle recovery', () => {
+    const hydrated = observe(auth.hydrateFromSession());
+    httpMock.expectOne(refreshUrl).flush({ data: { accessToken: NEW_TOKEN, expiresIn: 900 } });
+    httpMock.expectOne(meUrl).flush({ data: { ...USER, mustChangePassword: true } });
+    httpMock.expectNone(permissionsUrl);
+    expect(hydrated.completed).toBeTrue();
+    expect(auth.getCurrentUserSnapshot()?.mustChangePassword).toBeTrue();
+    expect(auth.has(PERMISSIONS[0].operation)).toBeFalse();
+  });
 
   function finishRequestedSignOuts(): number {
     const requests = httpMock.match(signOutUrl);

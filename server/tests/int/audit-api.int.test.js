@@ -1,24 +1,16 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { AuditLog } from '../../models/index.js';
 
 import { createRole } from './factories/role.js';
 import { createOperation } from './factories/operation.js';
 
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'audit-integration-user', role: 'AUDIT_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedToken() {
   const role = await createRole({ name: 'Audit Test Role' });
 
   await createOperation({ roleId: role.id, name: 'VIEW_AUDIT_LOG', access: true, disabled: false });
 
-  const token = makeAccessToken(role.id);
+  const token = await makeAccessToken(role.id);
 
   // Role/permission creation may itself be audited.
   // Remove setup noise before testing the audit endpoint.
@@ -74,7 +66,7 @@ describe('GET /api/audit', () => {
   test('returns 403 when the role lacks VIEW_AUDIT_LOG', async () => {
     const role = await createRole({ name: 'No Audit Access Role' });
 
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const res = await auth(global.api.get('/api/audit'), token);
 

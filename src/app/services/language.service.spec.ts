@@ -118,6 +118,11 @@ describe('LanguageService runtime consistency', () => {
     expect(translate.instant('GREETING')).toBe(lang === 'en' ? 'Hello' : 'Привет');
     expect(TestBed.inject(DateUtilsService).transformDate(new Date(2027, 0, 2)))
       .toBe(lang === 'en' ? '01/02/2027' : '02.01.2027');
+    const dates = TestBed.inject(DateUtilsService);
+    expect(dates.transformUserStartDate('2024-02-29T00:00:00.000Z'))
+      .toBe(lang === 'en' ? '02/29/2024' : '29.02.2024');
+    expect(dates.transformUserStartDate('2024-12-31T21:00:00.000Z'))
+      .toBe(lang === 'en' ? '01/01/2025' : '01.01.2025');
     expectHeader(lang);
   }
 

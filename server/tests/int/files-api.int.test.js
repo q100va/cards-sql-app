@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 import readXlsxFile from 'read-excel-file/node';
 
 import { createRole } from './factories/role.js';
@@ -16,20 +16,12 @@ const templates = [
 const TEST_FILENAME = templates[0][0];
 const templateDirectory = new URL('../../protected-templates/', import.meta.url);
 
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'files-integration-user', role: 'FILES_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedToken(operation = 'DOWNLOAD_TEMPLATE_FOR_TOPONYM') {
   const role = await createRole({ name: `Files Test Role ${operation}` });
 
   await createOperation({ roleId: role.id, name: operation, access: true, disabled: false });
 
-  return makeAccessToken(role.id);
+  return makeAccessToken(role.id, 10_000 + role.id);
 }
 
 function auth(request, token) {
@@ -54,7 +46,7 @@ describe('GET /api/files/download/:filename', () => {
   test('returns 403 when the role lacks download permission', async () => {
     const role = await createRole({ name: 'No Download Access Role' });
 
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const res = await auth(global.api.get(`/api/files/download/${TEST_FILENAME}`), token);
 

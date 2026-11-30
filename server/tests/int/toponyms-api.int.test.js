@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { Country } from '../../models/index.js';
 
@@ -6,18 +6,10 @@ import { createRole, createRoleWithOperations } from './factories/role.js';
 
 import { createCountry, createRegion } from './factories/toponym.js';
 
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'toponyms-integration-user', role: 'TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedRole(operationNames = []) {
   const role = await createRoleWithOperations(operationNames);
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {
@@ -36,7 +28,7 @@ describe('toponyms API', () => {
 
   test('returns 403 when the authenticated role lacks permission', async () => {
     const role = await createRole();
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const res = await auth(global.api.get('/api/toponyms/check-toponym-name'), token).query({
       type: 'country',

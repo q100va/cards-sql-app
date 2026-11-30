@@ -61,7 +61,7 @@ describe('ReportsComponent form, results and export', () => {
     firstName: 'Test',
     lastName: 'Editor',
     roleId: 1,
-    roleName: 'Editor',
+    mustChangePassword: false, roleName: 'Editor',
   };
 
   beforeEach(async () => {
@@ -688,7 +688,7 @@ describe('ReportsComponent report permissions', () => {
     firstName: 'Test',
     lastName: 'Editor',
     roleId: 1,
-    roleName: 'Editor',
+    mustChangePassword: false, roleName: 'Editor',
   };
 
   const permissions = signal(new Map<string, { access: boolean }>());

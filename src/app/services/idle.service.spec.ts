@@ -8,7 +8,7 @@ import { IdleService } from './idle.service';
 import type { AuthUser } from '../../../shared/schemas/auth.schema';
 
 const IDLE_USER: AuthUser = {
-  id: 11, userName: 'idle-user', firstName: 'Idle', lastName: 'User', roleId: 1, roleName: 'TEST_ROLE',
+  id: 11, userName: 'idle-user', firstName: 'Idle', lastName: 'User', roleId: 1, mustChangePassword: false, roleName: 'TEST_ROLE',
 };
 const DEFAULT_IDLE_MS = 20 * 60_000;
 

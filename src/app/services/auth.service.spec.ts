@@ -11,7 +11,7 @@ import {
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { AuthService } from './auth.service';
+import { AuthService, PASSWORD_CHANGE_PATH } from './auth.service';
 import { ClientLoggerService } from './client-logger.service';
 import { environment } from '../../environments/environment';
 
@@ -71,13 +71,52 @@ describe('AuthService', () => {
     req.flush({ data: perms });
   }
 
+  const flagged: AuthUser = {
+    id: 91, userName: 'flagged', firstName: 'Synthetic', lastName: 'Account',
+    roleName: 'USER', roleId: 1, mustChangePassword: true,
+  };
+
+  it('signs in a flagged user without permissions and supports restricted sign-out', () => {
+    const finished = jasmine.createSpy('signed in');
+    service.logIn('flagged', 'Synthetic1').subscribe(finished);
+    expectSignInReq({ userName: 'flagged', password: 'Synthetic1' }).flush({
+      data: { user: flagged, token: 'flagged_access_token', expiresIn: 900 },
+    });
+    httpMock.expectNone(`${api}/api/auth/permissions`);
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(service.getCurrentUserSnapshot()).toEqual(flagged);
+    expect(service.authReady$.getValue()).toBeTrue();
+    expect(service.permsReady$.getValue()).toBeFalse();
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith([PASSWORD_CHANGE_PATH]);
+
+    service.logout().subscribe();
+    httpMock.expectOne(`${api}/api/session/sign-out`).flush({ data: null });
+    expect(service.getCurrentUserSnapshot()).toBeNull();
+    expect(service.getToken()).toBe('');
+    expect(routerSpy.navigate).toHaveBeenCalledWith(['/session/sign-in']);
+  });
+
+  it('hydrates a flagged session at startup without loading business permissions', () => {
+    const finished = jasmine.createSpy('hydrated');
+    service.hydrateFromSession().subscribe(finished);
+    httpMock.expectOne(`${api}/api/session/refresh`).flush({
+      data: { accessToken: 'flagged_access_token', expiresIn: 900 },
+    });
+    httpMock.expectOne(`${api}/api/session/me`).flush({ data: flagged });
+    httpMock.expectNone(`${api}/api/auth/permissions`);
+    expect(finished).toHaveBeenCalledTimes(1);
+    expect(service.getCurrentUserSnapshot()).toEqual(flagged);
+    expect(service.permsReady$.getValue()).toBeFalse();
+    expect(routerSpy.navigate).toHaveBeenCalledOnceWith([PASSWORD_CHANGE_PATH]);
+  });
+
   it('logIn: sets token, emits user, calls logger; waits for permissions', (done) => {
     const user: AuthUser = {
       id: 123,
       userName: 'alice',
       firstName: 'Alice',
       lastName: 'Smith',
-      roleName: 'ADMIN',
+      mustChangePassword: false, roleName: 'ADMIN',
       roleId: 1,
     };
     const resp: { data: SignInResp } = {
@@ -126,7 +165,7 @@ describe('AuthService', () => {
         userName: 'zoe',
         firstName: 'Zoe',
         lastName: 'Lee',
-        roleName: 'USER',
+        mustChangePassword: false, roleName: 'USER',
         roleId: 1,
       },
     };
@@ -176,7 +215,7 @@ describe('AuthService', () => {
   it('logout: clears token/user and navigates on 200', () => {
     service.setToken('tok');
     (service as any).user$.next({
-      id: 1, userName: 'x', firstName: 'y', lastName: 'z', roleName: 'USER', roleId: 1,
+      id: 1, userName: 'x', firstName: 'y', lastName: 'z', mustChangePassword: false, roleName: 'USER', roleId: 1,
     });
 
     const sub = service.logout().subscribe();
@@ -201,7 +240,7 @@ describe('AuthService', () => {
   it('logout: still clears token/user and navigates on server error', () => {
     service.setToken('tok');
     (service as any).user$.next({
-      id: 2, userName: 'x', firstName: 'y', lastName: 'z', roleName: 'USER', roleId: 1,
+      id: 2, userName: 'x', firstName: 'y', lastName: 'z', mustChangePassword: false, roleName: 'USER', roleId: 1,
     });
 
     const sub = service.logout().subscribe({ error: () => {/* ignore */} });
@@ -226,7 +265,7 @@ describe('AuthService', () => {
       userName: 'session-a',
       firstName: 'Session',
       lastName: 'Alpha',
-      roleName: 'ROLE_A',
+      mustChangePassword: false, roleName: 'ROLE_A',
       roleId: 1,
     };
     const sessionB: AuthUser = {
@@ -234,7 +273,7 @@ describe('AuthService', () => {
       userName: 'session-b',
       firstName: 'Session',
       lastName: 'Beta',
-      roleName: 'ROLE_B',
+      mustChangePassword: false, roleName: 'ROLE_B',
       roleId: 2,
     };
     const permissionA: Permission = {

@@ -8,6 +8,8 @@ import { environment } from '../../environments/environment';
 import { AllFilterParameters, createEmptyGeneralFilter } from '../interfaces/base-list';
 import { MessageWrapperService } from './message.service';
 import { UserService } from './user.service';
+import { PRIVATE_CREDENTIAL_WRITE } from './auth.service';
+import { ValidationError } from '../utils/validate-response';
 
 describe('UserService list search', () => {
   let service: UserService;
@@ -39,6 +41,22 @@ describe('UserService list search', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('sends only the selected target and accepts only the strict reset envelope', async () => {
+    const reset = firstValueFrom(service.resetPassword(9));
+    const request = http.expectOne(environment.apiUrl + '/api/users/reset-password');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ userId: 9 });
+    expect(request.request.context.get(PRIVATE_CREDENTIAL_WRITE)).toBeTrue();
+    const temporaryPassword = 'Ab2'.repeat(8);
+    request.flush({ code: 'SUCCESS.UPDATED', data: { temporaryPassword } });
+    await expectAsync(reset).toBeResolvedTo(temporaryPassword);
+
+    const invalid = firstValueFrom(service.resetPassword(9));
+    http.expectOne(environment.apiUrl + '/api/users/reset-password')
+      .flush({ code: 'SUCCESS.UPDATED', data: { temporaryPassword }, extra: true });
+    await expectAsync(invalid).toBeRejectedWithError(ValidationError, 'ERRORS.INVALID_SCHEMA');
+  });
 
   function expectListRequest(search: { value: string; exact?: boolean } | undefined): void {
     const request = http.expectOne(environment.apiUrl + '/api/users/get-users');

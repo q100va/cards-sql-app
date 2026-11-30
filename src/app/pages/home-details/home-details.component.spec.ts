@@ -149,7 +149,7 @@ describe('HomeDetailsComponent archived-value restoration', () => {
   let http: HttpTestingController;
   let persisted: Home;
   const actor: AuthUser = {
-    id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, roleName: 'Editor',
+    id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, mustChangePassword: false, roleName: 'Editor',
   };
   const archivedName: OutdatedOfficialName = { id: 81, officialName: 'Archived Official Home' };
   const currentAddress: Home['address'] = {
@@ -336,7 +336,7 @@ describe('HomeDetailsComponent failed edit-session recovery', () => {
   let http: HttpTestingController;
   let persisted: Home;
   const actor: AuthUser = {
-    id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, roleName: 'Editor',
+    id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, mustChangePassword: false, roleName: 'Editor',
   };
 
   beforeEach(async () => {

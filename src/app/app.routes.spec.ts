@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { NavigationStart, Router, RouterOutlet, provideRouter, type Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Subscription, of } from 'rxjs';
+import { BehaviorSubject, Subscription, of } from 'rxjs';
 
 import { routes } from './app.routes';
 import { AuthService } from './services/auth.service';
@@ -15,8 +15,8 @@ class RouteSession {
   private readonly allowed = new Set<string>();
   readonly authReadyOnce$ = of(true);
   readonly permsReadyOnce$ = of(true);
-  readonly currentUser$ = of<AuthUser>({
-    id: 11, userName: 'route-user', firstName: 'Route', lastName: 'User', roleId: 1, roleName: 'TEST_ROLE',
+  readonly currentUser$ = new BehaviorSubject<AuthUser | null>({
+    id: 11, userName: 'route-user', firstName: 'Route', lastName: 'User', roleId: 1, mustChangePassword: false, roleName: 'TEST_ROLE',
   });
 
   grant(...operations: string[]): void {
@@ -30,9 +30,9 @@ class RouteSession {
 
 // Replace only rendered page bodies; preserve production matching, redirects, and guards.
 function routingOnly(definitions: Routes): Routes {
-  return definitions.map((route) => ({
+  return definitions.map(({ loadComponent, ...route }) => ({
     ...route,
-    ...(route.component ? { component: RoutePolicyPage } : {}),
+    ...(route.component || loadComponent ? { component: RoutePolicyPage } : {}),
     ...(route.children ? { children: routingOnly(route.children) } : {}),
   }));
 }
@@ -89,6 +89,49 @@ describe('production routing denial destination', () => {
     auth.grant('VIEW_FULL_USERS_LIST');
     expect(await router.navigateByUrl('/audit')).toBeTrue();
     expectTerminalDenial(router);
+  });
+
+  it('redirects a flagged administrator away from business routes without a forbidden loop', async () => {
+    auth.grant('VIEW_FULL_USERS_LIST', 'VIEW_AUDIT_LOG');
+    auth.currentUser$.next({ ...auth.currentUser$.value!, mustChangePassword: true });
+    expect(await router.navigateByUrl('/audit')).toBeTrue();
+    expect(router.url).toBe('/session/password-change');
+    await router.navigateByUrl('/users');
+    expect(router.url).toBe('/session/password-change');
+  });
+
+  it('sends an anonymous visitor at the mandatory route to sign-in', async () => {
+    auth.currentUser$.next(null);
+    expect(await router.navigateByUrl('/session/password-change')).toBeTrue();
+    expect(router.url).toBe('/session/sign-in');
+  });
+
+  it('routes an ordinary user without Users permissions to the lazy profile', async () => {
+    expect(await router.navigateByUrl('/')).toBeTrue();
+    expect(router.url).toBe('/my-profile');
+    const profile = routes.find(route => route.path === '')?.children?.find(route => route.path === 'my-profile');
+    expect(profile?.loadComponent).toEqual(jasmine.any(Function));
+    expect(profile?.component).toBeUndefined();
+  });
+
+  it('allows administrators and redirects anonymous and flagged visitors from My Profile', async () => {
+    const user = auth.currentUser$.value!;
+    auth.grant('VIEW_FULL_USERS_LIST', 'CHANGE_USER_PASSWORD');
+    await router.navigateByUrl('/my-profile');
+    expect(router.url).toBe('/my-profile');
+    auth.currentUser$.next(null);
+    await router.navigateByUrl('/session/sign-in');
+    await router.navigateByUrl('/my-profile');
+    expect(router.url).toBe('/session/sign-in');
+    auth.currentUser$.next({ ...user, mustChangePassword: true });
+    await router.navigateByUrl('/my-profile');
+    expect(router.url).toBe('/session/password-change');
+  });
+
+  it('allows an unflagged user to leave the mandatory route for the ordinary landing page', async () => {
+    auth.grant('VIEW_FULL_USERS_LIST');
+    expect(await router.navigateByUrl('/session/password-change')).toBeTrue();
+    expect(router.url).toBe('/users');
   });
 
   it('permission denial terminates without cycling through the wildcard and another protected page', fakeAsync(() => {

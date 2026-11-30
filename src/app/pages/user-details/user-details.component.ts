@@ -21,7 +21,8 @@ import {
   OutdatedUserName,
 } from '../../interfaces/advanced-model';
 import { ContactUrlPipe } from '../../utils/contact-url.pipe';
-import { ChangePasswordDialogComponent } from './change-password-dialog/change-password-dialog';
+import { Router } from '@angular/router';
+import { MatDialogRef } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { UserMainService, UserService } from '../../services/user.service';
@@ -54,6 +55,9 @@ import { of } from 'rxjs';
     '../../shared/dialogs/details-dialogs/advanced-details/owner-details.component.css',
 })
 export class UserDetailsComponent extends AdvancedDetailsComponent<'user'> {
+  private readonly profileRouter = inject(Router);
+  private readonly ownerDialog = inject(MatDialogRef, { optional: true });
+  private resetDialogOpen = false;
   override userService = inject(UserService) as UserMainService;
   override ngOnInit(): void {
     super.ngOnInit();
@@ -111,19 +115,52 @@ export class UserDetailsComponent extends AdvancedDetailsComponent<'user'> {
       contacts: null,
     };
   }
-  override onChangePasswordClick() {
-    this.dialog
-      .open(ChangePasswordDialogComponent, {
-        disableClose: true,
-        minWidth: '400px',
-        height: 'auto',
+  override get passwordAction(): string | null {
+    const owner = this.existingOwner;
+    const user = this.auth.getCurrentUserSnapshot();
+    if (!owner || !user || user.mustChangePassword) return null;
+    if (owner.id === user.id) return 'PASSWORD_UI.PROFILE';
+    return this.data().operation === 'view-edit' && this.isEditModeSignal() &&
+      this.auth.has('CHANGE_USER_PASSWORD') ? 'PASSWORD_UI.RESET' : null;
+  }
+
+  override async onChangePasswordClick() {
+    const owner = this.existingOwner;
+    const action = this.passwordAction;
+    if (!owner || !action || this.resetDialogOpen) return;
+    if (action === 'PASSWORD_UI.PROFILE') {
+      this.ownerDialog?.close();
+      void this.profileRouter.navigate(['/my-profile']);
+      return;
+    }
+    this.resetDialogOpen = true;
+    const generation = this.auth.getAuthGeneration();
+    let destroyed = false;
+    const stopWatchingLoad = this.destroyRef.onDestroy(() => { destroyed = true; });
+    try {
+      const { ResetPasswordDialogComponent } = await import('./reset-password-dialog/reset-password-dialog.component');
+      if (destroyed || generation !== this.auth.getAuthGeneration() ||
+          this.existingOwner?.id !== owner.id || this.passwordAction !== action) {
+        this.resetDialogOpen = false;
+        return;
+      }
+      const dialog = this.dialog.open(ResetPasswordDialogComponent, {
+        width: '32rem',
+        maxWidth: 'calc(100vw - 2rem)',
         autoFocus: 'dialog',
-        restoreFocus: true,
-        data: { userId: this.existingOwner!.id },
-      })
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {});
+        data: { userId: owner.id, userName: owner.userName },
+      });
+      const closeOnDestroy = this.destroyRef.onDestroy(() => dialog.close());
+      dialog.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        closeOnDestroy();
+        this.resetDialogOpen = false;
+      });
+    } catch {
+      this.resetDialogOpen = false;
+      if (!destroyed) this.msgWrapper.error('ERRORS.UNKNOWN');
+    } finally {
+      if (!destroyed) stopWatchingLoad();
+    }
   }
 
   override checkUserName(intent = this.saveIntent) {

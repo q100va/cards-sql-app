@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import { isCredentialRequest } from '../logging/request-path.js';
 
 const als = new AsyncLocalStorage();
 
@@ -19,8 +20,7 @@ export function withRequestContext(
       req.ip ?? null,
 
     userAgent:
-      req.get('user-agent') ??
-      null,
+      isCredentialRequest(req) ? null : (req.get('user-agent') ?? null),
   };
 
   // Keep request metadata available across asynchronous operations.

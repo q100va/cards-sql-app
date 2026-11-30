@@ -770,6 +770,9 @@ export class TableComponent<K extends Kind> implements OnChanges {
               dateUtils: DateUtilsService,
             ) => unknown;
 
+            if (column === 'dateOfStart' && this.kind() === 'user' && 'dateOfStart' in row) {
+              return [column, this.dateUtils.transformUserStartDate(row.dateOfStart)];
+            }
             return [column, fieldValue(row, this.translate, this.dateUtils)];
           }),
         ),

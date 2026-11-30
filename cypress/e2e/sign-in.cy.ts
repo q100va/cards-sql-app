@@ -64,7 +64,7 @@ describe('Sign In page (stub/live aware)', () => {
               userName: 'alice',
               firstName: 'Alice',
               lastName: 'Smith',
-              roleName: 'ADMIN',
+              mustChangePassword: false, roleName: 'ADMIN',
               roleId: 999
             },
             token: 'tok_1234567890',
@@ -155,7 +155,7 @@ describe('Sign In page (stub/live aware)', () => {
                 userName: 'u',
                 firstName: 'F',
                 lastName: 'L',
-                roleName: 'USER',
+                mustChangePassword: false, roleName: 'USER',
                 roleId: 999
               },
               token: 'tok_1234567890',

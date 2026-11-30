@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export declare const currentPasswordSchema: z.ZodString;
 export declare const signInReqSchema: z.ZodObject<{
     userName: z.ZodString;
     password: z.ZodString;
@@ -10,6 +11,7 @@ export declare const userSchema: z.ZodObject<{
     lastName: z.ZodString;
     roleName: z.ZodString;
     roleId: z.ZodNumber;
+    mustChangePassword: z.ZodBoolean;
 }, z.core.$strip>;
 export declare const signInRespSchema: z.ZodObject<{
     user: z.ZodObject<{
@@ -19,6 +21,7 @@ export declare const signInRespSchema: z.ZodObject<{
         lastName: z.ZodString;
         roleName: z.ZodString;
         roleId: z.ZodNumber;
+        mustChangePassword: z.ZodBoolean;
     }, z.core.$strip>;
     token: z.ZodString;
     expiresIn: z.ZodNumber;

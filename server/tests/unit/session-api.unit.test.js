@@ -26,6 +26,8 @@ function makeRateLimiterMock() {
     signInUserLimiter: makeLimiter(),
     signInUaLimiter: makeLimiter(),
     signInGlobalLimiter: makeLimiter(),
+    passwordChangeActorLimiter: makeLimiter(),
+    passwordChangeIpLimiter: makeLimiter(),
     resetKey: jest.fn().mockResolvedValue(undefined),
     loginKey: (value) => String(value ?? '').trim().toLowerCase(),
   };
@@ -38,7 +40,7 @@ function makeModelsMock() {
       findByPk: jest.fn(),
     },
     Role: {},
-    RefreshToken: { findOne: jest.fn() },
+    RefreshToken: { findOne: jest.fn(), destroy: jest.fn() },
   };
 }
 
@@ -49,6 +51,9 @@ function makeMockUser(initial = {}) {
     firstName: 'First',
     lastName: 'Last',
     password: 'HASH',
+    credentialVersion: 0,
+    mustChangePassword: false,
+    update: jest.fn(),
     roleId: 2,
     role: {
       id: 2,
@@ -76,15 +81,16 @@ function makeMockUser(initial = {}) {
 function makeRefreshToken({
   sub = 1,
   jti = 'jti-1',
+  includeJti = true,
   expSec = Math.floor(Date.now() / 1000) + 3600,
 } = {}) {
-  const payload = {};
+  const payload = { credentialVersion: 0 };
 
   if (sub !== undefined) {
     payload.sub = String(sub);
   }
 
-  if (jti !== undefined) {
+  if (includeJti) {
     payload.jti = jti;
   }
 
@@ -132,6 +138,7 @@ function makeTokensMock() {
 function makePasswordsMock() {
   return {
     verify: jest.fn().mockResolvedValue(true),
+    hashPassword: jest.fn(),
     DUMMY_ARGON2_HASH: 'dummy-argon2-hash',
   };
 }
@@ -171,16 +178,11 @@ async function loadApp({
   await jest.isolateModulesAsync(async () => {
     jest.unstable_mockModule('../../database.js', () => ({ default: sequelize }));
 
-    jest.unstable_mockModule('../../middlewares/check-auth.js', () => ({ default: requireAuth }));
+    jest.unstable_mockModule('../../middlewares/check-auth.js', () => ({ default: requireAuth, requirePasswordSession: requireAuth }));
 
     jest.unstable_mockModule('../../middlewares/validate-request.js', () =>
     ({
       validateRequest: () => (_req, _res, next) => next(),
-    }));
-
-    jest.unstable_mockModule('../../../shared/dist/schemas/auth.schema.js', () =>
-    ({
-      signInReqSchema: {},
     }));
 
     jest.unstable_mockModule('../../audit/audit-auth.js', () => audit);
@@ -249,6 +251,7 @@ describe('routes: /api/session', () => {
       });
 
       models.User.findOne.mockResolvedValue(user);
+      models.User.findByPk.mockResolvedValue(user);
 
       const {
         app,
@@ -266,6 +269,7 @@ describe('routes: /api/session', () => {
           userName: 'Alice',
           firstName: 'A',
           lastName: 'L',
+          mustChangePassword: false,
           roleName: 'ADMIN',
           roleId: 1,
         },
@@ -405,6 +409,7 @@ describe('routes: /api/session', () => {
 
       const user = makeMockUser({
         id: 10,
+        userName: 'Alice',
         registerFailedLogin: jest.fn().mockResolvedValue({
           events: ['locked', 'restricted'],
           state: {
@@ -417,6 +422,7 @@ describe('routes: /api/session', () => {
       });
 
       models.User.findOne.mockResolvedValue(user);
+      models.User.findByPk.mockResolvedValue(user);
 
       const passwords = makePasswordsMock();
 
@@ -435,7 +441,7 @@ describe('routes: /api/session', () => {
         password: 'wrong',
       }).expect(401);
 
-      expect(user.registerFailedLogin).toHaveBeenCalledWith(expect.any(Date));
+      expect(user.registerFailedLogin).toHaveBeenCalledWith(expect.any(Date), expect.any(Object), { transaction: mocks.sequelize.__transaction });
 
       expect(mocks.audit.auditAuthEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
         event: 'user_locked',
@@ -565,7 +571,7 @@ describe('routes: /api/session', () => {
 
       const token = makeRefreshToken({
         sub: 1,
-        jti: undefined,
+        includeJti: false,
       });
 
       await request(app).post('/api/session/refresh').set('Cookie', `rt=${token}`).expect(401);
@@ -635,7 +641,7 @@ describe('routes: /api/session', () => {
       expect(mocks.tokens.clearRefreshCookie).toHaveBeenCalled();
     });
 
-    test('rejects refresh for a restricted user before opening a transaction', async () => {
+    test('rejects refresh for a restricted user under the user lock without touching refresh rows', async () => {
       const models = makeModelsMock();
 
       models.User.findByPk.mockResolvedValue(makeMockUser({
@@ -655,7 +661,8 @@ describe('routes: /api/session', () => {
 
       await request(app).post('/api/session/refresh').set('Cookie', `rt=${token}`).expect(401);
 
-      expect(mocks.sequelize.transaction).not.toHaveBeenCalled();
+      expect(mocks.sequelize.transaction).toHaveBeenCalledTimes(1);
+      expect(models.RefreshToken.findOne).not.toHaveBeenCalled();
 
       expect(mocks.tokens.clearRefreshCookie).toHaveBeenCalled();
 
@@ -684,6 +691,7 @@ describe('routes: /api/session', () => {
         mocks,
       } = await loadApp({ models });
 
+      models.User.findByPk.mockResolvedValue(makeMockUser({ id: 9 }));
       const expired = makeRefreshToken({
         sub: 9,
         jti: 'jti-zzz',
@@ -697,7 +705,7 @@ describe('routes: /api/session', () => {
 
       expect(mocks.tokens.clearRefreshCookie).toHaveBeenCalled();
 
-      expect(models.RefreshToken.findOne).toHaveBeenCalledWith({ where: { id: 'jti-zzz' } });
+      expect(models.RefreshToken.findOne).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'jti-zzz', userId: 9 }, transaction: mocks.sequelize.__transaction }));
 
       expect(tokenRow.revokedAt).toBeInstanceOf(Date);
 
@@ -732,6 +740,7 @@ describe('routes: /api/session', () => {
         firstName: 'First',
         lastName: 'Last',
         roleId: 1,
+        mustChangePassword: false,
         role: {
           id: 1,
           name: 'ADMIN',
@@ -755,6 +764,7 @@ describe('routes: /api/session', () => {
           userName: 'ME',
           firstName: 'First',
           lastName: 'Last',
+          mustChangePassword: false,
           roleName: 'ADMIN',
           roleId: 1,
         },
@@ -771,4 +781,21 @@ describe('routes: /api/session', () => {
       await request(app).get('/api/session/me').set('x-test-user-id', '404').expect(401);
     });
   });
+
+  test.each(['passwordChangeActorLimiter', 'passwordChangeIpLimiter'])(
+    '%s rejects a password change before loading or verifying the credential',
+    async (limiter) => {
+      const rateLimiter = makeRateLimiterMock();
+      rateLimiter[limiter].consume.mockRejectedValue({ msBeforeNext: 4100 });
+      const { app, mocks } = await loadApp({ rateLimiter });
+      const response = await request(app).patch('/api/session/password').send({
+        currentPassword: 'Synthetic1', newPassword: 'Replacement1',
+      }).expect(429);
+      expect(response.headers['retry-after']).toBe('5');
+      expect(response.body.code).toBe('ERRORS.TOO_MANY_ATTEMPTS');
+      expect(mocks.models.User.findByPk).not.toHaveBeenCalled();
+      expect(mocks.passwords.verify).not.toHaveBeenCalled();
+      expect(mocks.passwords.hashPassword).not.toHaveBeenCalled();
+    },
+  );
 });

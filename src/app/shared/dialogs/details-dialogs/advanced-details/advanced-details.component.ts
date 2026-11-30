@@ -1453,6 +1453,7 @@ export class AdvancedDetailsComponent<
   }
 
   checkUserName(_intent = this.saveIntent) {}
+  get passwordAction(): string | null { return null; }
   onChangePasswordClick() {}
   onAddInstituteClick() {}
   getRowSpanForUserNames() {

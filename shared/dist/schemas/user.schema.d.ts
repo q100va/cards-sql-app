@@ -142,6 +142,20 @@ export declare const changePasswordSchema: z.ZodObject<{
     newPassword: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
     currentPassword: z.ZodOptional<z.ZodString>;
 }, z.core.$strict>;
+export declare const selfPasswordChangeSchema: z.ZodObject<{
+    currentPassword: z.ZodString;
+    newPassword: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
+}, z.core.$strict>;
+export declare const adminPasswordResetSchema: z.ZodObject<{
+    userId: z.ZodNumber;
+}, z.core.$strict>;
+export declare const temporaryPasswordSchema: z.ZodString;
+export declare const adminPasswordResetResponseSchema: z.ZodObject<{
+    code: z.ZodLiteral<"SUCCESS.UPDATED">;
+    data: z.ZodObject<{
+        temporaryPassword: z.ZodString;
+    }, z.core.$strict>;
+}, z.core.$strict>;
 export declare const changingMainSchema: z.ZodObject<{
     firstName: z.ZodOptional<z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>>;
     patronymic: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
@@ -369,11 +383,11 @@ export declare const usersQueryDTOSchema: z.ZodObject<{
     }, z.core.$strict>;
     sort: z.ZodOptional<z.ZodArray<z.ZodObject<{
         field: z.ZodEnum<{
+            userName: "userName";
             name: "name";
             comment: "comment";
             isRestricted: "isRestricted";
             dateOfStart: "dateOfStart";
-            userName: "userName";
             role: "role";
         }>;
         direction: z.ZodEnum<{

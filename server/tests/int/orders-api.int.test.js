@@ -25,7 +25,7 @@ const PASSWORD = 'Password123';
 
 function makeAccessToken(user, role) {
   return jwt.sign(
-    { sub: String(user.id), roleId: role.id, uname: user.userName, role: role.name },
+    { sub: String(user.id), credentialVersion: user.credentialVersion, roleId: role.id, uname: user.userName, role: role.name },
     process.env.JWT_ACCESS_SECRET,
     { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
   );

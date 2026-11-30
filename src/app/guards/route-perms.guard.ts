@@ -1,16 +1,19 @@
 import { inject } from '@angular/core';
 import { Router, type CanMatchFn, type UrlTree } from '@angular/router';
-import type { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { AuthService, type OperationCode } from '../services/auth.service';
+import { filter, map, merge, take, type Observable } from 'rxjs';
+import { AuthService, PASSWORD_CHANGE_PATH, type OperationCode } from '../services/auth.service';
 
 function permissionGuard(allows: (auth: AuthService) => boolean): CanMatchFn {
   return (): Observable<boolean | UrlTree> => {
     const auth = inject(AuthService);
     const router = inject(Router);
-    return auth.permsReadyOnce$.pipe(
-      map(() => allows(auth) ? true : router.parseUrl('/forbidden')),
-    );
+    return merge(
+      auth.currentUser$.pipe(
+        filter(user => user?.mustChangePassword === true),
+        map(() => router.parseUrl(PASSWORD_CHANGE_PATH)),
+      ),
+      auth.permsReadyOnce$.pipe(map(() => allows(auth) ? true : router.parseUrl('/forbidden'))),
+    ).pipe(take(1));
   };
 }
 

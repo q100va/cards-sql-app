@@ -27,11 +27,13 @@ import { requireOperation, requireAny } from '../middlewares/require-permission.
 import { validateRequest } from "../middlewares/validate-request.js";
 
 import CustomError from "../shared/customError.js";
+import { invalidateCredentials, lockCredentialUser } from '../security/credential-state.js';
+import { changeOwnPassword } from '../security/password-change.js';
+import { RESET_PASSWORD_OPERATION, resetUserPassword } from '../security/password-reset.js';
 import * as userSchemas from "../../shared/dist/schemas/user.schema.js";
 
 import { buildUserSearchContent } from '../controllers/ctrl-user-search-content.js';
 import { hashPassword } from "../security/passwords.mjs";
-import { verify } from '../security/passwords.mjs';
 import { withTransaction } from "../controllers/with-transaction.js";
 import {
   collectFlatContacts,
@@ -219,8 +221,7 @@ router.post(
           new CustomError('ERRORS.USER.ALREADY_EXISTS', 409),
         );
       }
-      error.code = error.code ?? 'ERRORS.DATA_CREATE_FAILED';
-      next(error);
+      next(error instanceof CustomError ? error : new CustomError('ERRORS.DATA_CREATE_FAILED', 500));
     }
   },
 );
@@ -230,50 +231,24 @@ router.patch(
   requireAuth,
   requireOperation('CHANGE_USER_PASSWORD'),
   validateRequest(userSchemas.changePasswordSchema, 'body'),
-  async (req, res, next) => {
-    try {
-      const { userId, newPassword, currentPassword } = req.body;
-
-      const actorId = req.user.id;
-      const isSelf = actorId === userId;
-
-      // TODO: test isSelf
-      const target = await User.findByPk(userId, {
-        attributes: ['id', 'password', 'roleId'],
-        raw: false,
-      });
-      if (!target) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
-
-      if (isSelf) {
-        if (!currentPassword) {
-          throw new CustomError('ERRORS.USER.CURRENT_PASSWORD_REQUIRED', 422);
-        }
-
-        const ok = await verify(target.password, currentPassword);
-        if (!ok) {
-          throw new CustomError('ERRORS.USER.CURRENT_PASSWORD_INVALID', 422);
-        }
-      }
-
-      const hashed = await hashPassword(newPassword);
-
-      await withTransaction(async (transaction) => {
-        const [affected] = await User.update(
-          { password: hashed },
-          { where: { id: userId }, transaction, individualHooks: true },
-        );
-        if (affected !== 1) {
-          throw new CustomError('ERRORS.USER.PASSWORD_NOT_CHANGED', 409);
-        }
-        await RefreshToken.destroy({ where: { userId }, transaction });
-      });
-
-      res.status(200).send({ code: 'SUCCESS.UPDATED', data: null });
-    } catch (error) {
-      error.code = error.code ?? 'ERRORS.DATA_UPDATE_FAILED';
-      next(error);
+  (req, res, next) => {
+    if (req.user.id !== req.body.userId) {
+      return next(new CustomError('ERRORS.USER.PASSWORD_RESET_LEGACY_DISABLED', 403));
     }
+    return changeOwnPassword(req, res, next);
   },
+);
+
+router.patch(
+  '/reset-password',
+  (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  },
+  requireAuth,
+  requireOperation(RESET_PASSWORD_OPERATION),
+  validateRequest(userSchemas.adminPasswordResetSchema, 'body'),
+  resetUserPassword,
 );
 
 router.post(
@@ -292,7 +267,7 @@ router.post(
 
     try {
       const result = await withTransaction(async (transaction) => {
-        const user = await User.findByPk(id, { transaction });
+        const user = await lockCredentialUser(id, transaction);
         if (!user) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
         const newUserName = changingData?.main?.userName;
 
@@ -319,18 +294,11 @@ router.post(
                 throw new CustomError('ERRORS.USER.ROLE_REQUIRED', 422);
               }
             }
-            await User.update(payload, {
-              where: { id },
-              transaction,
-              individualHooks: true,
-            });
-          }
-
-          if (payload.isRestricted === true) {
-            await RefreshToken.destroy({
-              where: { userId: id },
-              transaction,
-            });
+            if (payload.isRestricted === true) {
+              await invalidateCredentials(user, transaction, payload);
+            } else {
+              await user.update(payload, { transaction });
+            }
           }
         }
 
@@ -775,7 +743,7 @@ router.delete(
       const id = req.params.id;
 
       await withTransaction(async (transaction) => {
-        const user = await User.findByPk(id, { transaction });
+        const user = await lockCredentialUser(id, transaction);
 
         if (!user) {
           throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
@@ -819,27 +787,12 @@ router.patch(
       const cause = req.body.causeOfRestriction;
 
       await withTransaction(async (transaction) => {
-        // Block the user
-        const [affected] = await User.update(
-          {
+        const user = await lockCredentialUser(id, transaction);
+        if (!user) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
+        await invalidateCredentials(user, transaction, {
             isRestricted: true,
             causeOfRestriction: cause,
             dateOfRestriction: new Date(),
-          },
-          {
-            where: { id },
-            transaction,
-            individualHooks: true,
-          },
-        );
-        if (affected !== 1) {
-          throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
-        }
-
-        // Revoke refresh tokens (log out everywhere)
-        await RefreshToken.destroy({
-          where: { userId: id },
-          transaction,
         });
       });
 

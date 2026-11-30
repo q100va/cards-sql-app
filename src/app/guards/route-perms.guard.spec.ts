@@ -6,10 +6,12 @@ import { CanMatchFn, Router, UrlTree, provideRouter } from '@angular/router';
 
 import { requireOp, requireAnyOp, requireAllOps } from './route-perms.guard';
 import { AuthService } from '../services/auth.service';
+import type { AuthUser } from '../../../shared/schemas/auth.schema';
 
 // ---- AuthService mock ----
 class AuthServiceMock {
   private allowed = new Set<string>();
+  currentUser$ = new BehaviorSubject<AuthUser | null>(null);
   permsReady$ = new BehaviorSubject<boolean>(false);
 
   get permsReadyOnce$() {

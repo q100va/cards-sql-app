@@ -2,8 +2,9 @@ import { API_URL, FRONTEND_URL, assertApiRequest, assertFrontend, assertOrigins,
   assertSpec, assertVisit, blockedHosts, resolveMode } from '../safety/policy.mjs';
 
 const mode = resolveMode(Cypress.env('E2E_MODE'), Cypress.env('USE_STUBS'));
+const passwordRehearsal = String(Cypress.env('PHASE_PASSWORD_REHEARSAL')) === '1';
 assertOrigins(Cypress.config('baseUrl'), Cypress.env('API_URL'));
-assertSpec(mode, Cypress.spec.relative);
+assertSpec(mode, Cypress.spec.relative, passwordRehearsal);
 
 const approvedWindows = new WeakSet<Window>();
 const approvers = new WeakMap<Window, (identity: unknown) => void>();
@@ -58,7 +59,8 @@ Cypress.Commands.overwrite('request', (originalFn, ...args: unknown[]) => {
 beforeEach(() => {
   resolveMode(Cypress.env('E2E_MODE'), Cypress.env('USE_STUBS'));
   assertOrigins(Cypress.config('baseUrl'), Cypress.env('API_URL'));
-  if (Cypress.env('E2E_MODE') !== mode || Cypress.config('blockHosts') !== blockedHosts(mode)) {
+  if (Cypress.env('E2E_MODE') !== mode || Cypress.config('blockHosts') !== blockedHosts(mode) ||
+      (String(Cypress.env('PHASE_PASSWORD_REHEARSAL')) === '1') !== passwordRehearsal) {
     throw new Error('E2E execution safety configuration cannot be overridden by a suite.');
   }
   cy.task('e2e:assertBackend', null, { log: false });

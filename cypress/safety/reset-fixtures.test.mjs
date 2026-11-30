@@ -51,8 +51,15 @@ function resetHarness(t, options = {}) {
       events.push('sql'); sql.push(text);
       if (options.failedSeed === 'country' && text.includes('INSERT INTO')) throw options.failure;
     },
-    sync: async (settings) => { assert.equal(settings.force, true); events.push('sync'); },
-    transaction: async () => ({ commit: async () => events.push('commit'), rollback: async () => events.push('rollback') }),
+    sync: async (settings) => {
+      assert.equal(settings.force, false);
+      assert.equal(settings.alter, false);
+      events.push('sync');
+    },
+    transaction: async (callback) => {
+      const transaction = { commit: async () => events.push('commit'), rollback: async () => events.push('rollback') };
+      return callback ? callback(transaction) : transaction;
+    },
   };
   const models = {
     Role: {
@@ -98,6 +105,13 @@ function resetHarness(t, options = {}) {
         } };
       case '../database.js': return { default: sequelize };
       case '../models/index.js': return models;
+      case '../migrations/sync-users.mjs': return {
+        readUserCredentialStateMigration: async () => 'credential migration fixture',
+      };
+      case '../security/credential-state.js': return {
+        lockCredentialUser: async () => { events.push('lock-existing-user'); return {}; },
+        invalidateCredentials: async () => events.push('invalidate-existing-user'),
+      };
       default: throw new Error(`Unexpected module in isolated reset: ${name}`);
     }
   };
@@ -169,6 +183,8 @@ test('reset resolves the current password utility and both hashes before connect
   assert.ok(auth < sql);
   assert.equal(harness.sql[0], 'DROP SCHEMA IF EXISTS public CASCADE');
   assert.equal(harness.sql[1], 'CREATE SCHEMA public');
+  assert.equal(harness.sql[2], 'credential migration fixture');
+  assert.ok(harness.events.indexOf('sync') < harness.events.lastIndexOf('sql'));
   assert.deepEqual(Array.from(harness.seededRoles, (role) => role.name), ['Admin', 'Coordinator', 'User', 'Viewer']);
   assert.equal(harness.permissions.length, OPERATIONS.length * 4);
   assert.deepEqual(harness.users.map((user) => [user.userName, user.password]),
@@ -178,14 +194,16 @@ test('reset resolves the current password utility and both hashes before connect
   assert.ok(!harness.events.some((event) => event.includes('controllers/passwords')));
 });
 
-test('existing seeded users still receive the computed hashes through their existing save path', async (t) => {
+test('existing seeded users receive computed hashes under the credential lock', async (t) => {
   const harness = resetHarness(t, { existingUsers: true });
   harness.evaluate();
   await harness.exports.reset();
-  assert.equal(harness.events.filter((event) => event === 'save-existing-user').length, 2);
+  assert.deepEqual(harness.events.filter((event) => /existing-user/.test(event)), [
+    'lock-existing-user', 'invalidate-existing-user', 'lock-existing-user', 'invalidate-existing-user',
+  ]);
 });
 
-for (const name of ['../security/passwords.mjs', '../database.js', '../models/index.js']) {
+for (const name of ['../security/passwords.mjs', '../database.js', '../models/index.js', '../migrations/sync-users.mjs']) {
   test(`missing dependency ${name} fails before connection or SQL`, async (t) => {
     const harness = resetHarness(t, { missingModule: name });
     harness.evaluate();

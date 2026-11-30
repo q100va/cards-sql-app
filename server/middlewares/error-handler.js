@@ -1,5 +1,5 @@
 import logger from '../logging/logger.js';
-import { isContactSearchRequest, requestLogPath } from '../logging/request-path.js';
+import { isContactSearchRequest, isCredentialRequest, requestLogPath } from '../logging/request-path.js';
 
 // Maps common HTTP statuses to stable API error codes.
 function statusToDefaultCode(status) {
@@ -54,17 +54,20 @@ export function handleError(
   next,
 ) {
   const privateLookup = isContactSearchRequest(req);
+  const privateCredentials = isCredentialRequest(req);
+  const privateError = privateLookup || privateCredentials;
+  const safeMessage = privateLookup ? 'Contact search request failed' : 'Credential request failed';
   // Delegate to Express when the response has already started.
   if (res.headersSent) {
     logger.error(
       {
-        ...(privateLookup ? {} : { err: error }),
+        ...(privateError ? {} : { err: error }),
         route: getRoute(req),
       },
       'Headers already sent',
     );
 
-    return next(privateLookup ? new Error('Contact search request failed') : error);
+    return next(privateError ? new Error(safeMessage) : error);
   }
 
   const status =
@@ -80,10 +83,10 @@ export function handleError(
     statusToDefaultCode(status);
 
   const data =
-    error.data ?? null;
+    privateCredentials ? null : (error.data ?? null);
 
   const logPayload = {
-    ...(privateLookup ? {} : { err: error }),
+    ...(privateError ? {} : { err: error }),
     code,
     status,
     correlationId,
@@ -93,7 +96,7 @@ export function handleError(
 
   // Include structured validation details only for validation errors.
   if (
-    !privateLookup &&
+    !privateError &&
     status === 422 &&
     error.details
   ) {
@@ -103,7 +106,7 @@ export function handleError(
 
   logger.error(
     logPayload,
-    privateLookup ? 'Contact search request failed' : (error.message ?? 'Unhandled error'),
+    privateError ? safeMessage : (error.message ?? 'Unhandled error'),
   );
 
   return res

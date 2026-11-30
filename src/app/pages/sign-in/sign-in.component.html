@@ -6,6 +6,9 @@
 
     <form [formGroup]="form" (ngSubmit)="onSubmit()" data-cy="sign-in-form">
       <mat-card-content>
+        @if (passwordChanged) {
+          <p role="status" data-cy="password-changed">{{ 'PASSWORD_UI.CHANGED' | translate }}</p>
+        }
         @if (errorMessage) {
           <mat-error class="error" data-cy="error">{{ errorMessage }}</mat-error>
         }

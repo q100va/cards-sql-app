@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import {
   HomeCoordination,
@@ -15,20 +15,12 @@ import { createRoleWithOperations } from './factories/role.js';
 import { createLocation } from './factories/toponym.js';
 import { createHomeFixture } from './factories/home.js';
 
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'partners-integration-user', role: 'PARTNERS_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedRole(operationNames = []) {
   const role = await createRoleWithOperations(new Set(operationNames), {
     name: 'Partners Test Role',
   });
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {

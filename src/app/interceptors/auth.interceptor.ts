@@ -3,7 +3,7 @@ import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent, HttpErrorResponse
 import { Observable, throwError } from 'rxjs';
 import { catchError, switchMap, tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
-import { AuthService, SKIP_AUTH_RECOVERY } from '../services/auth.service';
+import { AuthService, PASSWORD_CHANGE_REQUIRED, PRIVATE_CREDENTIAL_WRITE, SKIP_AUTH_RECOVERY } from '../services/auth.service';
 import { isClientLogTransport } from '../utils/http-diagnostics';
 
 @Injectable()
@@ -18,9 +18,13 @@ export class AuthInterceptor implements HttpInterceptor {
     const generation = this.auth.getAuthGeneration();
     const token = this.auth.getToken();
     const authenticated = token ? this.withAuth(credentialed, token) : credentialed;
-    if (req.context.get(SKIP_AUTH_RECOVERY) || isClientLogTransport(req)) return next.handle(authenticated);
+    if (isClientLogTransport(req)) return next.handle(authenticated);
+    const response = next.handle(authenticated).pipe(
+      tap({ error: error => this.observeMandatoryDenial(error, generation) }),
+    );
+    if (req.context.get(SKIP_AUTH_RECOVERY) || req.context.get(PRIVATE_CREDENTIAL_WRITE)) return response;
 
-    return next.handle(authenticated).pipe(
+    return response.pipe(
       catchError((error: unknown) => {
         if (!this.isAuthError(error) || generation !== this.auth.getAuthGeneration()) {
           return throwError(() => error);
@@ -35,13 +39,24 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 
   private isAuthRoute(url: string): boolean {
+    const path = this.apiPath(url);
+    return path === '/api/session/sign-in'
+      || path === '/api/session/refresh'
+      || path === '/api/session/sign-out';
+  }
+
+  private apiPath(url: string): string {
     try {
-      const path = new URL(url, environment.apiUrl).pathname;
-      return path === '/api/session/sign-in'
-        || path === '/api/session/refresh'
-        || path === '/api/session/sign-out';
+      return new URL(url, environment.apiUrl).pathname.replace(/\/$/, '');
     } catch {
-      return false;
+      return '';
+    }
+  }
+
+  private observeMandatoryDenial(error: unknown, generation: number): void {
+    if (error instanceof HttpErrorResponse && error.status === 403 &&
+        error.error?.code === PASSWORD_CHANGE_REQUIRED) {
+      this.auth.requirePasswordChange(generation);
     }
   }
 
@@ -68,8 +83,15 @@ export class AuthInterceptor implements HttpInterceptor {
           this.logoutIfCurrent(generation);
           return throwError(() => originalError);
         }
+        if (this.auth.requiresPasswordChange() && this.apiPath(req.url) !== '/api/session/password') {
+          return throwError(() => new HttpErrorResponse({
+            status: 403, url: req.url,
+            error: { code: PASSWORD_CHANGE_REQUIRED, data: null },
+          }));
+        }
         return next.handle(this.withAuth(req, token)).pipe(
           tap({ error: (error: unknown) => {
+            this.observeMandatoryDenial(error, generation);
             if (this.isAuthError(error)) this.logoutIfCurrent(generation);
           } }),
         );

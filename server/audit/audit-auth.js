@@ -32,6 +32,7 @@ export async function auditAuthEvent(
     reason = null,
     details = null,
   },
+  { transaction, privateCredential = false } = {},
 ) {
   try {
     const eid =
@@ -42,7 +43,7 @@ export async function auditAuthEvent(
           getIp(req) ??
           'unknown');
 
-    await AuditLog.create({
+    const record = {
       action: 'auth',
       model: MODEL,
       entityId: String(eid),
@@ -58,15 +59,18 @@ export async function auditAuthEvent(
       actorUserId: userId,
       correlationId: getCorrId(req),
       ip: getIp(req),
-      userAgent:
+      userAgent: privateCredential ? null :
         req
           .get('user-agent')
           ?.slice(0, 1024) ??
         null,
-    });
-  } catch (error) {
+    };
+    if (transaction) await AuditLog.create(record, { transaction });
+    else await AuditLog.create(record);
+  } catch {
+    if (transaction) throw new Error('Credential audit write failed');
     logger.error(
-      { error },
+      { correlationId: getCorrId(req), event },
       'Failed to write authentication audit log',
     );
   }

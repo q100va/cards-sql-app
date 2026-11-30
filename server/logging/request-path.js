@@ -12,6 +12,11 @@ export function isContactSearchRequest(req) {
   return req.route?.path === CONTACT_SEARCH_ROUTE || path.search(contactPath) === 0;
 }
 
+export function isCredentialRequest(req) {
+  const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '');
+  return /^\/api\/(?:session(?:\/|$)|users\/(?:create-user|change-password|reset-password)\/?$)/i.test(path);
+}
+
 export function requestLogPath(req) {
   if (!isContactSearchRequest(req)) return originalPath(req);
   // Pino serializes request bindings before Express selects the route.

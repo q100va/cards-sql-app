@@ -94,6 +94,7 @@ describe('POST /api/session/sign-in', () => {
       userName: user.userName,
       firstName: 'John',
       lastName: 'Fox',
+      mustChangePassword: false,
       roleName: role.name,
       roleId: role.id,
     });
@@ -141,6 +142,7 @@ describe('POST /api/session/sign-in', () => {
       userName: user.userName,
       firstName: 'John',
       lastName: 'Fox',
+      mustChangePassword: false,
       roleName: role.name,
       roleId: role.id,
     });

@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { Country, Order, Region, VolunteerInstitute, OrderRecipient } from '../../models/index.js';
 
@@ -27,20 +27,12 @@ import { createUserInstance } from './factories/user.js';
 
 const PASSWORD = 'Password123';
 
-function makeAccessToken(roleId, userId = 42) {
-  return jwt.sign(
-    { sub: String(userId), roleId, uname: 'reports-integration-user', role: 'REPORTS_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedActor(operationNames = []) {
   const role = await createRoleWithOperations(new Set(operationNames), {
     name: 'Reports Test Role',
   });
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {
@@ -365,7 +357,7 @@ describe('reports API', () => {
 
     const fixture = await createBaseFixture(actor);
 
-    const personalToken = makeAccessToken(actor.role.id, fixture.user.id);
+    const personalToken = await makeAccessToken(actor.role.id, fixture.user.id);
 
     const occasion = await createOccasion(OCCASION);
 
@@ -422,7 +414,7 @@ describe('reports API', () => {
 
     const fixture = await createBaseFixture(actor);
 
-    const personalToken = makeAccessToken(actor.role.id, fixture.user.id);
+    const personalToken = await makeAccessToken(actor.role.id, fixture.user.id);
 
     const secondUser = await createUser(actor.role.id, 'report_user_2');
 
@@ -639,7 +631,7 @@ describe('reports API', () => {
   test('allows an authenticated user to access their own personal report without report permissions', async () => {
     const actor = await createAuthorizedActor([]);
     const fixture = await createBaseFixture(actor);
-    const personalToken = makeAccessToken(actor.role.id, fixture.user.id);
+    const personalToken = await makeAccessToken(actor.role.id, fixture.user.id);
 
     const res = await auth(global.api.post('/api/reports/get-report'), personalToken).send(
       reportPayload(REPORT_TYPE.PERSONAL, { userId: fixture.user.id }),
@@ -653,7 +645,7 @@ describe('reports API', () => {
   test('denies access to another user personal report even with full permission', async () => {
     const actor = await createAuthorizedActor(['VIEW_FULL_REPORTS']);
     const fixture = await createBaseFixture(actor);
-    const personalToken = makeAccessToken(actor.role.id, fixture.user.id);
+    const personalToken = await makeAccessToken(actor.role.id, fixture.user.id);
     const anotherUser = await createUser(actor.role.id, 'report_user_2');
 
     const res = await auth(global.api.post('/api/reports/get-report'), personalToken).send(

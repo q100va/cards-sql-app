@@ -20,7 +20,9 @@ describe('SignInComponent', () => {
   let i18n: jasmine.SpyObj<TranslateService>;
 
   beforeEach(async () => {
-    signInSvc = jasmine.createSpyObj<AuthService>('AuthService', ['logIn']);
+    signInSvc = jasmine.createSpyObj<AuthService>('AuthService', ['logIn', 'requiresPasswordChange', 'takePasswordChangeNotice']);
+    signInSvc.requiresPasswordChange.and.returnValue(false);
+    signInSvc.takePasswordChangeNotice.and.returnValue(false);
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
     msgWrapper = jasmine.createSpyObj<MessageWrapperService>('MessageWrapperService', ['handle']);
     i18n = jasmine.createSpyObj<TranslateService>('TranslateService', ['instant']);
@@ -74,6 +76,17 @@ describe('SignInComponent', () => {
     expect(component.form.get('password')?.value).toBeNull();
     expect(router.navigate).toHaveBeenCalledWith(['/']);
     expect(msgWrapper.handle).not.toHaveBeenCalled();
+  });
+
+  it('leaves navigation to the restricted session flow when a password change is required', () => {
+    signInSvc.logIn.and.returnValue(of(void 0));
+    signInSvc.requiresPasswordChange.and.returnValue(true);
+    component.form.setValue({ userName: 'synthetic', password: 'synthetic-password' });
+
+    component.onSubmit();
+
+    expect(component.form.pristine).toBeTrue();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('maps 401 to ERRORS.INVALID_AUTHORIZATION and logs via msgWrapper', () => {

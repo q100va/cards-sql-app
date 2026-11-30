@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import {
   RefreshToken,
@@ -25,18 +25,10 @@ beforeAll(async () => {
   passwordHash = await hashPassword(PASSWORD);
 });
 
-function makeAccessToken(roleId, userId = 42) {
-  return jwt.sign(
-    { sub: String(userId), roleId, uname: 'users-integration-user', role: 'USERS_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedRole(operationNames = [], userId = 42) {
   const role = await createRoleWithOperations(operationNames, { name: 'Users Test Role' });
 
-  return { role, token: makeAccessToken(role.id, userId) };
+  return { role, token: await makeAccessToken(role.id, userId) };
 }
 
 async function createStoredUser({ roleId, userName = 'stored_user', ...overrides } = {}) {
@@ -123,7 +115,7 @@ describe('users API', () => {
   test('returns 403 when the role lacks permission', async () => {
     const role = await createRole({ name: 'No User Access Role' });
 
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const res = await auth(global.api.post('/api/users/create-user'), token).send(
       userDraft(role.id),
@@ -289,7 +281,7 @@ describe('users API', () => {
     });
 
     expect(res.status).toBe(200);
-    expect(res.body.data.length).toBe(2);
+    expect(res.body.data.length).toBe(3);
     expect(res.body.data.list).toHaveLength(1);
     expect(res.body.data.list[0].isRestricted).toBe(false);
     expect(res.body.data.list[0].password).toBeUndefined();
@@ -317,6 +309,7 @@ describe('users API', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.map((item) => item.name)).toEqual([
       'Anna Smith - anna_user',
+      'Fixture Actor - auth_fixture_42',
       'Zoe Fox - zoe_user',
     ]);
   });
@@ -335,7 +328,7 @@ describe('users API', () => {
 
     await createRefreshToken(user.id);
 
-    const token = makeAccessToken(role.id, user.id);
+    const token = await makeAccessToken(role.id, user.id);
 
     const res = await auth(global.api.patch('/api/users/change-password'), token).send({
       userId: user.id,
@@ -368,7 +361,7 @@ describe('users API', () => {
 
     const user = await createStoredUser({ roleId: role.id, userName: 'wrong_password_user' });
 
-    const token = makeAccessToken(role.id, user.id);
+    const token = await makeAccessToken(role.id, user.id);
 
     const res = await auth(global.api.patch('/api/users/change-password'), token).send({
       userId: user.id,

@@ -55,7 +55,7 @@ describe('PartnerDetailsComponent edit-session rollback', () => {
   type UpdatePayload = Parameters<PartnerService['saveUpdatedOwner']>[1] & { id: number };
   const baseUrl = `${environment.apiUrl}/api/partners`;
   const actor: AuthUser = {
-    id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, roleName: 'Editor',
+    id: 7, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleId: 1, mustChangePassword: false, roleName: 'Editor',
   };
 
   beforeEach(async () => {

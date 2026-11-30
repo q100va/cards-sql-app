@@ -1,7 +1,8 @@
 import { z } from 'zod';
+export const currentPasswordSchema = z.string().min(1).max(256);
 export const signInReqSchema = z.object({
     userName: z.string().trim().min(1).max(64),
-    password: z.string().min(1).max(256),
+    password: currentPasswordSchema,
 });
 export const userSchema = z.object({
     id: z.number().int(),
@@ -10,6 +11,7 @@ export const userSchema = z.object({
     lastName: z.string().trim().min(1),
     roleName: z.string().min(2),
     roleId: z.number().int(),
+    mustChangePassword: z.boolean(),
 });
 export const signInRespSchema = z.object({
     user: userSchema,

@@ -3,7 +3,13 @@
 import { jest } from '@jest/globals';
 import jwt from 'jsonwebtoken';
 
-async function loadMiddlewares(secret = 'access-secret') {
+const liveUser = jest.fn();
+jest.unstable_mockModule('../../models/index.js', () => ({
+  User: { findByPk: liveUser }, Role: {}, RefreshToken: {},
+}));
+
+async function loadMiddlewares(secret) {
+  liveUser.mockReset();
   const previousSecret = process.env.JWT_ACCESS_SECRET;
 
   let mod;
@@ -40,10 +46,11 @@ function makeToken({
   audience = 'web',
   algorithm = 'HS256',
   exp,
+  version = 0,
 } = {}, secret = 'access-secret') {
   const payload = {
     sub: String(userId),
-    uname: userName,
+    uname: userName, credentialVersion: version,
   };
 
   if (includeRole) {
@@ -97,7 +104,7 @@ describe('check-auth middleware', () => {
       const res = createRes();
       const next = jest.fn();
 
-      requireAuth(req, res, next);
+      await requireAuth(req, res, next);
 
       expect(next).toHaveBeenCalledWith();
 
@@ -115,7 +122,7 @@ describe('check-auth middleware', () => {
       const res = createRes();
       const next = jest.fn();
 
-      requireAuth(req, res, next);
+      await requireAuth(req, res, next);
 
       expect(next).not.toHaveBeenCalled();
 
@@ -142,7 +149,7 @@ describe('check-auth middleware', () => {
 
         const next = jest.fn();
 
-        requireAuth(req, res, next);
+        await requireAuth(req, res, next);
 
         expect(next).not.toHaveBeenCalled();
 
@@ -155,6 +162,7 @@ describe('check-auth middleware', () => {
 
       const { requireAuth } = await loadMiddlewares(secret);
 
+      liveUser.mockResolvedValue({ id: 101, userName: 'Bob', roleId: 3, role: { name: 'LIVE_ADMIN' }, credentialVersion: 0 });
       const token = makeToken({
         userId: 101,
         userName: 'Bob',
@@ -172,13 +180,14 @@ describe('check-auth middleware', () => {
       const res = createRes();
       const next = jest.fn();
 
-      requireAuth(req, res, next);
+      await requireAuth(req, res, next);
 
       expect(req.user).toEqual({
         id: 101,
         userName: 'Bob',
-        role: 'ADMIN',
-        roleId: 1,
+        role: 'LIVE_ADMIN',
+        roleId: 3,
+        credentialVersion: 0,
       });
 
       expect(next).toHaveBeenCalledWith();
@@ -186,11 +195,12 @@ describe('check-auth middleware', () => {
       expect(res.status).not.toHaveBeenCalled();
     });
 
-    test('allows missing role and sets role to null', async () => {
+    test('uses the persisted role even if its name is absent from the JWT', async () => {
       const secret = 'acc';
 
       const { requireAuth } = await loadMiddlewares(secret);
 
+      liveUser.mockResolvedValue({ id: 7, userName: 'no-role', roleId: 3, role: { name: 'CURRENT' }, credentialVersion: 0 });
       const token = makeToken({
         userId: 7,
         userName: 'no-role',
@@ -208,13 +218,14 @@ describe('check-auth middleware', () => {
       const res = createRes();
       const next = jest.fn();
 
-      requireAuth(req, res, next);
+      await requireAuth(req, res, next);
 
       expect(req.user).toEqual({
         id: 7,
         userName: 'no-role',
-        role: null,
+        role: 'CURRENT',
         roleId: 3,
+        credentialVersion: 0,
       });
 
       expect(next).toHaveBeenCalledWith();
@@ -250,7 +261,7 @@ describe('check-auth middleware', () => {
 
         const next = jest.fn();
 
-        requireAuth(req, res, next);
+        await requireAuth(req, res, next);
 
         expect(next).not.toHaveBeenCalled();
 
@@ -291,7 +302,7 @@ describe('check-auth middleware', () => {
 
         const next = jest.fn();
 
-        requireAuth(req, res, next);
+        await requireAuth(req, res, next);
 
         expect(next).not.toHaveBeenCalled();
 
@@ -306,6 +317,7 @@ describe('check-auth middleware', () => {
 
       const { optionalAuth } = await loadMiddlewares(secret);
 
+      liveUser.mockResolvedValue({ id: 501, userName: 'Zoe', roleId: 2, role: { name: 'USER' }, credentialVersion: 0 });
       const token = makeToken({
         userId: 501,
         userName: 'Zoe',
@@ -322,19 +334,20 @@ describe('check-auth middleware', () => {
 
       const next = jest.fn();
 
-      optionalAuth(req, {}, next);
+      await optionalAuth(req, {}, next);
 
       expect(req.user).toEqual({
         id: 501,
         userName: 'Zoe',
         role: 'USER',
         roleId: 2,
+        credentialVersion: 0,
       });
 
       expect(next).toHaveBeenCalledWith();
     });
 
-    test('allows a valid token without roleId and sets roleId to null', async () => {
+    test('leaves requests without a valid signed role identity anonymous', async () => {
       const secret = 'acc';
 
       const { optionalAuth } = await loadMiddlewares(secret);
@@ -353,14 +366,9 @@ describe('check-auth middleware', () => {
 
       const next = jest.fn();
 
-      optionalAuth(req, {}, next);
+      await optionalAuth(req, {}, next);
 
-      expect(req.user).toEqual({
-        id: 12,
-        userName: 'alice',
-        role: 'USER',
-        roleId: null,
-      });
+      expect(req.user).toBeUndefined();
 
       expect(next).toHaveBeenCalledWith();
     });
@@ -386,7 +394,7 @@ describe('check-auth middleware', () => {
       for (const req of requests) {
         const next = jest.fn();
 
-        optionalAuth(req, {}, next);
+        await optionalAuth(req, {}, next);
 
         expect(req.user).toBeUndefined();
 
@@ -404,11 +412,80 @@ describe('check-auth middleware', () => {
 
       const next = jest.fn();
 
-      optionalAuth(req, {}, next);
+      await optionalAuth(req, {}, next);
 
       expect(req.user).toBeUndefined();
 
       expect(next).toHaveBeenCalledWith();
     });
   });
+});
+
+test.each([-1, 0.5, '0', null, false])('rejects a malformed credential version', async version => {
+  const { requireAuth } = await loadMiddlewares('access-secret');
+  const req = { method: 'GET', headers: { authorization: `Bearer ${makeToken({ version })}` } };
+  const res = createRes();
+  const next = jest.fn();
+  await requireAuth(req, res, next);
+  expect(res.statusCode).toBe(401);
+  expect(liveUser).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+});
+
+test('rejects a missing credential version before querying', async () => {
+  const { requireAuth } = await loadMiddlewares('access-secret');
+  const token = jwt.sign({ sub: '42', roleId: 2 }, 'access-secret', {
+    issuer: 'cards-sql-app', audience: 'web',
+  });
+  const res = createRes();
+  await requireAuth({ method: 'GET', headers: { authorization: `Bearer ${token}` } }, res, jest.fn());
+  expect(res.statusCode).toBe(401);
+  expect(liveUser).not.toHaveBeenCalled();
+});
+
+test.each(['stale', 'restricted', 'deleted', 'no role', 'invalid identity', 'database failure'])('fails closed for %s', async scenario => {
+  const { requireAuth, optionalAuth } = await loadMiddlewares('access-secret');
+  const user = { id: 42, userName: 'current', roleId: 2, role: { name: 'USER' }, credentialVersion: 0 };
+  if (scenario === 'stale') user.credentialVersion = 1;
+  if (scenario === 'restricted') user.isRestricted = true;
+  if (scenario === 'no role') user.role = null;
+  if (scenario === 'invalid identity') user.userName = '';
+  if (scenario === 'database failure') liveUser.mockRejectedValue(new Error('private database failure'));
+  else liveUser.mockResolvedValue(scenario === 'deleted' ? null : user);
+  const req = { method: 'GET', headers: { authorization: `Bearer ${makeToken()}` } };
+  const res = createRes();
+  const next = jest.fn();
+  await requireAuth(req, res, next);
+  expect(res.statusCode).toBe(401);
+  expect(next).not.toHaveBeenCalled();
+  await optionalAuth(req, res, next);
+  expect(req.user).toBeUndefined();
+  expect(next).toHaveBeenCalledTimes(1);
+});
+
+test('only the explicit password session middleware accepts a flagged account', async () => {
+  const { requireAuth, requirePasswordSession, optionalAuth } = await loadMiddlewares('access-secret');
+  liveUser.mockResolvedValue({
+    id: 42, userName: 'flagged', roleId: 2, role: { name: 'ROLE' },
+    credentialVersion: 0, mustChangePassword: true,
+  });
+  const makeRequest = () => ({ method: 'GET', headers: { authorization: `Bearer ${makeToken()}` } });
+  const response = createRes();
+  const business = jest.fn();
+  await requireAuth(makeRequest(), response, business);
+  expect(response.statusCode).toBe(403);
+  expect(response.body).toEqual({ code: 'ERRORS.PASSWORD_CHANGE_REQUIRED', data: null });
+  expect(business).not.toHaveBeenCalled();
+
+  const permitted = makeRequest();
+  const next = jest.fn();
+  await requirePasswordSession(permitted, createRes(), next);
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(permitted.user.mustChangePassword).toBe(true);
+
+  const optional = makeRequest();
+  const anonymous = jest.fn();
+  await optionalAuth(optional, createRes(), anonymous);
+  expect(anonymous).toHaveBeenCalledTimes(1);
+  expect(optional.user).toBeUndefined();
 });

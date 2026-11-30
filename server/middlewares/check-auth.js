@@ -1,11 +1,9 @@
 import jwt from 'jsonwebtoken';
-import {
-  setRequestUserId,
-} from './request-context.js';
+import { User } from '../models/index.js';
+import { credentialRole, hasCurrentIdentity, isCredentialVersion } from '../security/credential-state.js';
+import { setRequestUserId } from './request-context.js';
 
-const ACCESS_SECRET =
-  process.env.JWT_ACCESS_SECRET;
-
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
 const VERIFY_OPTS = {
   issuer: 'cards-sql-app',
   audience: 'web',
@@ -14,140 +12,70 @@ const VERIFY_OPTS = {
 };
 
 function badAuth(res) {
-  return res.status(401).json({
-    code: 'ERRORS.UNAUTHORIZED',
-    data: null,
+  return res.status(401).json({ code: 'ERRORS.UNAUTHORIZED', data: null });
+}
+
+async function authenticate(req) {
+  if (!ACCESS_SECRET) return false;
+  const authorization = req.headers.authorization;
+  if (typeof authorization !== 'string') return false;
+  const match = /^Bearer\s+(.+)$/i.exec(authorization);
+  if (!match) return false;
+  const payload = jwt.verify(match[1], ACCESS_SECRET, VERIFY_OPTS);
+  const userId = Number(payload.sub);
+  const claimedRoleId = Number(payload.roleId);
+  if (!Number.isSafeInteger(userId) || userId <= 0 ||
+      !Number.isSafeInteger(claimedRoleId) || claimedRoleId <= 0 ||
+      !isCredentialVersion(payload.credentialVersion)) {
+    return false;
+  }
+  const user = await User.findByPk(userId, {
+    attributes: ['id', 'userName', 'roleId', 'isRestricted', 'credentialVersion', 'mustChangePassword'],
+    include: [credentialRole()],
   });
+  if (!hasCurrentIdentity(user) || user.isRestricted || user.credentialVersion !== payload.credentialVersion) {
+    return false;
+  }
+  req.user = {
+    id: user.id, userName: user.userName, role: user.role.name, roleId: user.roleId,
+    credentialVersion: user.credentialVersion,
+    mustChangePassword: user.mustChangePassword,
+  };
+  setRequestUserId(user.id);
+  return true;
 }
 
-function getBearerToken(req) {
-  const authorization =
-    req.headers.authorization ?? '';
-
-  const match =
-    authorization.match(
-      /^Bearer\s+(.+)$/i,
-    );
-
-  return match?.[1] ?? null;
-}
-
-export function requireAuth(
-  req,
-  res,
-  next,
-) {
+export async function requirePasswordSession(req, res, next) {
+  if (req.method === 'OPTIONS') return next();
   try {
-    if (req.method === 'OPTIONS') {
-      return next();
-    }
-
-    if (!ACCESS_SECRET) {
-      return badAuth(res);
-    }
-
-    const token =
-      getBearerToken(req);
-
-    if (!token) {
-      return badAuth(res);
-    }
-
-    const payload = jwt.verify(
-      token,
-      ACCESS_SECRET,
-      VERIFY_OPTS,
-    );
-
-    const userId =
-      Number(payload.sub);
-
-    const roleId =
-      Number(payload.roleId);
-
-    if (
-      !Number.isInteger(userId) ||
-      userId <= 0 ||
-      !Number.isInteger(roleId) ||
-      roleId <= 0
-    ) {
-      return badAuth(res);
-    }
-
-    req.user = {
-      id: userId,
-      userName:
-        payload.uname ?? null,
-      role:
-        payload.role ?? null,
-      roleId,
-    };
-
-    setRequestUserId(userId);
-
-    return next();
+    if (!await authenticate(req)) return badAuth(res);
   } catch {
     return badAuth(res);
   }
+  return next();
 }
 
-export function optionalAuth(
-  req,
-  _res,
-  next,
-) {
+export function requireAuth(req, res, next) {
+  return requirePasswordSession(req, res, () => {
+    if (req.user?.mustChangePassword) {
+      return res.status(403).json({ code: 'ERRORS.PASSWORD_CHANGE_REQUIRED', data: null });
+    }
+    return next();
+  });
+}
+
+export async function optionalAuth(req, _res, next) {
+  delete req.user;
   try {
-    if (!ACCESS_SECRET) {
-      return;
+    await authenticate(req);
+    if (req.user?.mustChangePassword) {
+      delete req.user;
+      setRequestUserId(null);
     }
-
-    const token =
-      getBearerToken(req);
-
-    if (!token) {
-      return;
-    }
-
-    const payload = jwt.verify(
-      token,
-      ACCESS_SECRET,
-      VERIFY_OPTS,
-    );
-
-    const userId =
-      Number(payload.sub);
-
-    const roleId =
-      payload.roleId != null
-        ? Number(payload.roleId)
-        : null;
-
-    if (
-      !Number.isInteger(userId) ||
-      userId <= 0
-    ) {
-      return;
-    }
-
-    req.user = {
-      id: userId,
-      userName:
-        payload.uname ?? null,
-      role:
-        payload.role ?? null,
-      roleId:
-        Number.isInteger(roleId) &&
-        roleId > 0
-          ? roleId
-          : null,
-    };
-
-    setRequestUserId(userId);
   } catch {
-    // Invalid authentication is ignored for optional access.
-  } finally {
-    next();
+    // Failed authentication leaves optional requests anonymous.
   }
+  return next();
 }
 
 export default requireAuth;

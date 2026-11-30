@@ -103,6 +103,7 @@ async function main() {
   let userName;
   let firstName;
   let lastName;
+  let dateOfStart;
   let confirmation;
   let userId;
   const action = repair ? 'REPAIR ADMIN' : 'CREATE ADMIN';
@@ -113,6 +114,12 @@ async function main() {
     if (!repair) {
       firstName = (await rl.question('First name: ', options)).trim();
       lastName = (await rl.question('Last name: ', options)).trim();
+      const date = await rl.question('Date of start (YYYY-MM-DD): ', options);
+      dateOfStart = new Date(date + 'T00:00:00.000Z');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000') ||
+          Number.isNaN(dateOfStart.getTime()) || dateOfStart.toISOString().slice(0, 10) !== date) {
+        throw new BootstrapError('Enter a valid date of start in YYYY-MM-DD format.');
+      }
     }
     confirmation = (await rl.question(`Type ${action} to continue: `, options)).trim();
   } catch (error) {
@@ -182,6 +189,7 @@ async function main() {
       userName,
       firstName,
       lastName,
+      dateOfStart,
       roleId: role.id,
       password: passwordHash,
       isRestricted: false,

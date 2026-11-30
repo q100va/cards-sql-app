@@ -54,9 +54,9 @@ test('mode selection is explicit and conflicting flags fail closed', () => {
 });
 
 test('stub/live collections contain all existing specs with no cross-mode files', () => {
-  assert.equal(SPECS.stub.length, 5);
+  assert.equal(SPECS.stub.length, 6);
   assert.equal(SPECS.live.length, 5);
-  assert.equal(new Set([...SPECS.stub, ...SPECS.live]).size, 8);
+  assert.equal(new Set([...SPECS.stub, ...SPECS.live]).size, 9);
   for (const file of SPECS.stub) { assertSpec('stub', file); assert.ok(!file.includes('.live.')); }
   for (const file of SPECS.live) { assertSpec('live', file); assert.ok(!file.includes('.stub.')); }
   assert.throws(() => assertSpec('live', 'cypress/e2e/permissions.cy.ts'));
@@ -225,6 +225,21 @@ test('live configuration requires an exact backend identity, with redirects disa
   }
   await assert.rejects(verifyBackend(context, async () => ({ status: 302 })));
   await assert.rejects(verifyBackend(context, async () => ({ status: 403 })));
+});
+
+test('the dedicated password rehearsal pins one live spec and still verifies the disposable identity', async (t) => {
+  const env = { ...environment(t), CYPRESS_PHASE_PASSWORD_REHEARSAL: '1' };
+  const context = loadEnvironment(env, true);
+  const events = {};
+  const candidate = 'cypress/e2e/password-management.live.cy.ts';
+  let checks = 0;
+  const actual = await configureCypress((name, fn) => { events[name] = fn; }, config('live'), env,
+    async () => { checks++; return { status: 200, json: async () => identity(context) }; });
+  assert.deepEqual(actual.specPattern, [candidate]);
+  assert.equal(actual.env.PHASE_PASSWORD_REHEARSAL, '1');
+  await events['before:spec']({ relative: candidate });
+  await assert.rejects(events['before:spec']({ relative: SPECS.live[0] }));
+  assert.equal(checks, 2);
 });
 
 test('database and run identity changes invalidate an already configured live run', async (t) => {
@@ -452,14 +467,24 @@ function declaredCases(source, mode) {
   return names;
 }
 
-test('mode-specific registration preserves all 39 unique existing cases without pending cases', () => {
+test('mode-specific registration preserves all 39 existing cases and adds three stub-only password cases', () => {
   const counts = {};
   for (const mode of ['stub', 'live']) {
     counts[mode] = SPECS[mode].flatMap((name) => declaredCases(readFileSync(resolve(root, name), 'utf8'), mode));
   }
-  assert.equal(counts.stub.length, 31);
+  assert.equal(counts.stub.length, 34);
   assert.equal(counts.live.length, 11);
-  assert.equal(new Set([...counts.stub, ...counts.live]).size, 39);
+  assert.equal(new Set([...counts.stub, ...counts.live]).size, 42);
+  const livePasswords = 'cypress/e2e/password-management.live.cy.ts';
+  assert.throws(() => assertSpec('stub', livePasswords));
+  assert.throws(() => assertSpec('live', livePasswords));
+  assertSpec('live', livePasswords, true);
+  assert.equal(declaredCases(readFileSync(resolve(root, livePasswords), 'utf8'), 'live').length, 1);
+  const passwordFile = 'cypress/e2e/password-management.stub.cy.ts';
+  assert.throws(() => assertSpec('live', passwordFile));
+  const passwordSource = readFileSync(resolve(root, passwordFile), 'utf8');
+  assert.equal(declaredCases(passwordSource, 'stub').length, 3);
+  assert.deepEqual(declaredCases(passwordSource, 'live'), []);
   const permissionFile = 'cypress/e2e/toponyms/permissions.live.cy.ts';
   const originalPermissions = execFileSync('git', ['show', `HEAD:${permissionFile}`], { cwd: root, encoding: 'utf8' });
   assert.deepEqual(declaredCases(readFileSync(resolve(root, permissionFile), 'utf8'), 'live'), declaredCases(originalPermissions, 'live'));

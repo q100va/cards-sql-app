@@ -5,9 +5,15 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 
 import sequelize from '../database.js';
-import requireAuth from '../middlewares/check-auth.js';
+import { requirePasswordSession } from '../middlewares/check-auth.js';
+import CustomError from '../shared/customError.js';
+import {
+  credentialRole, hasCurrentIdentity, invalidateCredentials, isCredentialVersion, lockCredentialUser,
+} from '../security/credential-state.js';
 import { validateRequest } from '../middlewares/validate-request.js';
 import { signInReqSchema } from '../../shared/dist/schemas/auth.schema.js';
+import { selfPasswordChangeSchema } from '../../shared/dist/schemas/user.schema.js';
+import { changeOwnPassword } from '../security/password-change.js';
 
 import { auditAuthEvent } from '../audit/audit-auth.js';
 import { SECURITY } from '../domain/auth-throttle.js';
@@ -39,6 +45,10 @@ import {
 
 
 const router = Router();
+
+router.patch('/password', requirePasswordSession, (req, res, next) =>
+  changeOwnPassword(req, res, next, selfPasswordChangeSchema),
+);
 
 // Verify and parse refresh JWT using the same rules everywhere.
 function verifyRefreshToken(
@@ -231,6 +241,7 @@ router.post(
             'firstName',
             'lastName',
             'password',
+            'credentialVersion',
             'roleId',
             'isRestricted',
             'failedLoginCount',
@@ -312,15 +323,39 @@ router.post(
           password ?? '',
         );
 
-      if (!passwordIsValid) {
-        const {
-          events,
-          state,
-        } =
-          await user.registerFailedLogin(
-            now,
-          );
+      const outcome = await sequelize.transaction(async (transaction) => {
+        const current = await lockCredentialUser(user.id, transaction, { include: [credentialRole()] });
+        if (!current || current.userName !== userName || current.password !== user.password ||
+            current.credentialVersion !== user.credentialVersion) return { stale: true };
+        if (current.isRestricted) return { blocked: 'ERRORS.ACCOUNT_RESTRICTED' };
+        const lockedAt = new Date();
+        if (current.lockedUntil && new Date(current.lockedUntil) > lockedAt) {
+          return { blocked: 'ERRORS.ACCOUNT_LOCKED' };
+        }
+        if (!passwordIsValid) {
+          const failure = await current.registerFailedLogin(lockedAt, SECURITY, { transaction });
+          if (failure.events.includes('restricted')) await invalidateCredentials(current, transaction);
+          return { failure };
+        }
+        if (!hasCurrentIdentity(current)) throw new CustomError('ERRORS.USER_WITHOUT_ROLE', 500);
+        await current.resetAfterSuccess({ transaction });
+        const tokens = await mintTokenPair(current, { ua: userAgent, ip: req.ip, transaction });
+        return { current, tokens };
+      });
 
+      if (outcome.stale) {
+        return res.status(401).json({ code: 'ERRORS.INVALID_AUTHORIZATION', data: null });
+      }
+      if (outcome.blocked) {
+        await auditAuthEvent(req, {
+          event: 'login_blocked', userId: user.id,
+          reason: outcome.blocked === 'ERRORS.ACCOUNT_RESTRICTED' ? 'user_restricted' : 'user_locked',
+        });
+        return res.status(423).json({ code: outcome.blocked, data: null });
+      }
+
+      if (outcome.failure) {
+        const { events, state } = outcome.failure;
         if (
           events.includes('locked')
         ) {
@@ -381,26 +416,8 @@ router.post(
         });
       }
 
-      // Clear temporary login state and create a new session.
-      await user.resetAfterSuccess();
-
-      await resetKey(
-        signInUserLimiter,
-        userKey,
-      );
-
-      const {
-        accessToken,
-        refreshToken,
-      } =
-        await mintTokenPair(
-          user,
-          {
-            ua: userAgent,
-            ip: req.ip,
-          },
-        );
-
+      await resetKey(signInUserLimiter, userKey);
+      const { current, tokens: { accessToken, refreshToken } } = outcome;
       setRefreshCookie(
         res,
         refreshToken,
@@ -408,24 +425,25 @@ router.post(
 
       await auditAuthEvent(req, {
         event: 'login_success',
-        userId: user.id,
+        userId: current.id,
       });
 
       return res.status(200).json({
         data: {
           user: {
-            id: user.id,
+            id: current.id,
             userName:
-              user.userName,
+              current.userName,
             firstName:
-              user.firstName,
+              current.firstName,
             lastName:
-              user.lastName,
+              current.lastName,
             roleName:
-              user.role?.name ??
+              current.role?.name ??
               null,
             roleId:
-              user.roleId ?? null,
+              current.roleId ?? null,
+            mustChangePassword: current.mustChangePassword,
           },
           token: accessToken,
           expiresIn:
@@ -433,11 +451,7 @@ router.post(
         },
       });
     } catch (error) {
-      error.code =
-        error.code ??
-        'ERRORS.UNAUTHORIZED';
-
-      return next(error);
+      return next(error instanceof CustomError ? error : new CustomError('ERRORS.UNAUTHORIZED', 500));
     }
   },
 );
@@ -481,7 +495,8 @@ router.post(
         !Number.isInteger(userId) ||
         userId <= 0 ||
         typeof jti !== 'string' ||
-        !jti
+        !jti ||
+        !isCredentialVersion(payload.credentialVersion)
       ) {
         clearRefreshCookie(res);
 
@@ -491,159 +506,114 @@ router.post(
         });
       }
 
-      const user =
-        await User.findByPk(
-          userId,
-          {
-            attributes: [
-              'id',
-              'userName',
-              'firstName',
-              'lastName',
-              'roleId',
-              'isRestricted',
-            ],
-            include: [
-              {
-                model: Role,
-                attributes: [
-                  'id',
-                  'name',
-                ],
-              },
-            ],
-          },
-        );
+      // Keep the user row locked until refresh rotation commits.
+      const result = await sequelize.transaction(async (transaction) => {
+        const user = await lockCredentialUser(userId, transaction, { include: [credentialRole()] });
+        if (!user) return { ok: false, reason: 'user_not_found' };
+        if (user.isRestricted) return { ok: false, reason: 'user_restricted' };
+        if (!hasCurrentIdentity(user) || user.credentialVersion !== payload.credentialVersion) {
+          return { ok: false, reason: 'credential_stale' };
+        }
+        const tokenRow =
+          await RefreshToken.findOne({
+            where: {
+              id: jti,
+              userId,
+            },
+            transaction,
+            lock:
+              transaction
+                .LOCK.UPDATE,
+          });
 
-      if (!user) {
-        clearRefreshCookie(res);
+        if (!tokenRow) {
+          return {
+            ok: false,
+            reason:
+              'token_not_found',
+          };
+        }
 
-        return res.status(401).json({
-          code: 'ERRORS.UNAUTHORIZED',
-          data: null,
-        });
-      }
+        const now =
+          new Date();
 
-      if (user.isRestricted) {
-        await auditAuthEvent(req, {
-          event: 'refresh_failed',
-          userId: user.id,
-          reason: 'user_restricted',
-        });
+        let invalidReason = null;
 
-        clearRefreshCookie(res);
+        if (tokenRow.revokedAt) {
+          invalidReason =
+            'token_revoked';
+        } else if (
+          tokenRow.rotatedAt
+        ) {
+          invalidReason =
+            'token_rotated';
+        } else if (
+          new Date(
+            tokenRow.expiresAt,
+          ) <= now
+        ) {
+          invalidReason =
+            'token_expired';
+        }
 
-        return res.status(401).json({
-          code: 'ERRORS.UNAUTHORIZED',
-          data: null,
-        });
-      }
+        if (invalidReason) {
+          return {
+            ok: false,
+            reason:
+              invalidReason,
+          };
+        }
 
-      // Lock the current refresh-token row to prevent concurrent reuse.
-      const result =
-        await sequelize.transaction(
-          async (transaction) => {
-            const tokenRow =
-              await RefreshToken.findOne({
-                where: {
-                  id: jti,
-                  userId,
-                },
-                transaction,
-                lock:
-                  transaction
-                    .LOCK.UPDATE,
-              });
-
-            if (!tokenRow) {
-              return {
-                ok: false,
-                reason:
-                  'token_not_found',
-              };
-            }
-
-            const now =
-              new Date();
-
-            let invalidReason = null;
-
-            if (tokenRow.revokedAt) {
-              invalidReason =
-                'token_revoked';
-            } else if (
-              tokenRow.rotatedAt
-            ) {
-              invalidReason =
-                'token_rotated';
-            } else if (
-              new Date(
-                tokenRow.expiresAt,
-              ) <= now
-            ) {
-              invalidReason =
-                'token_expired';
-            }
-
-            if (invalidReason) {
-              return {
-                ok: false,
-                reason:
-                  invalidReason,
-              };
-            }
-
-            const {
-              accessToken,
-              refreshToken,
-            } =
-              await mintTokenPair(
-                user,
-                {
-                  ua:
-                    req.get(
-                      'user-agent',
-                    ) ?? null,
-                  ip: req.ip,
-                  transaction,
-                },
-              );
-
-            const newPayload =
-              jwt.decode(
-                refreshToken,
-              );
-
-            const newJti =
-              newPayload?.jti;
-
-            if (
-              typeof newJti !==
-              'string' ||
-              !newJti
-            ) {
-              throw new Error(
-                'Invalid refresh token jti',
-              );
-            }
-
-            tokenRow.rotatedAt =
-              now;
-
-            tokenRow.replacedByTokenId =
-              newJti;
-
-            await tokenRow.save({
+        const {
+          accessToken,
+          refreshToken,
+        } =
+          await mintTokenPair(
+            user,
+            {
+              ua:
+                req.get(
+                  'user-agent',
+                ) ?? null,
+              ip: req.ip,
               transaction,
-            });
+            },
+          );
 
-            return {
-              ok: true,
-              accessToken,
-              refreshToken,
-            };
-          },
-        );
+        const newPayload =
+          jwt.decode(
+            refreshToken,
+          );
+
+        const newJti =
+          newPayload?.jti;
+
+        if (
+          typeof newJti !==
+          'string' ||
+          !newJti
+        ) {
+          throw new Error(
+            'Invalid refresh token jti',
+          );
+        }
+
+        tokenRow.rotatedAt =
+          now;
+
+        tokenRow.replacedByTokenId =
+          newJti;
+
+        await tokenRow.save({
+          transaction,
+        });
+
+        return {
+          ok: true,
+          accessToken,
+          refreshToken,
+        };
+      });
 
       if (!result.ok) {
         await auditAuthEvent(req, {
@@ -674,11 +644,7 @@ router.post(
         },
       });
     } catch (error) {
-      error.code =
-        error.code ??
-        'ERRORS.UNAUTHORIZED';
-
-      return next(error);
+      return next(new CustomError('ERRORS.UNAUTHORIZED', 500));
     }
   },
 );
@@ -704,27 +670,20 @@ router.post(
               },
             );
 
-          if (
-            typeof payload?.jti ===
-            'string' &&
-            payload.jti
-          ) {
-            const tokenRow =
-              await RefreshToken.findOne({
-                where: {
-                  id: payload.jti,
-                },
+          const userId = Number(payload.sub);
+          if (Number.isSafeInteger(userId) && userId > 0 &&
+              typeof payload.jti === 'string' && isCredentialVersion(payload.credentialVersion)) {
+            await sequelize.transaction(async (transaction) => {
+              const user = await lockCredentialUser(userId, transaction);
+              if (!user || user.credentialVersion !== payload.credentialVersion) return;
+              const tokenRow = await RefreshToken.findOne({
+                where: { id: payload.jti, userId }, transaction, lock: transaction.LOCK.UPDATE,
               });
-
-            if (
-              tokenRow &&
-              !tokenRow.revokedAt
-            ) {
-              tokenRow.revokedAt =
-                new Date();
-
-              await tokenRow.save();
-            }
+              if (tokenRow && !tokenRow.revokedAt) {
+                tokenRow.revokedAt = new Date();
+                await tokenRow.save({ transaction });
+              }
+            });
           }
         } catch {
           // Invalid refresh tokens do not block sign-out.
@@ -735,11 +694,7 @@ router.post(
         data: null,
       });
     } catch (error) {
-      error.code =
-        error.code ??
-        'ERRORS.UNAUTHORIZED';
-
-      return next(error);
+      return next(new CustomError('ERRORS.UNAUTHORIZED', 500));
     }
   },
 );
@@ -747,7 +702,7 @@ router.post(
 // Return the current authenticated user's basic profile.
 router.get(
   '/me',
-  requireAuth,
+  requirePasswordSession,
   async (req, res, next) => {
     try {
       const user =
@@ -760,6 +715,7 @@ router.get(
               'firstName',
               'lastName',
               'roleId',
+              'mustChangePassword',
             ],
             include: [
               {
@@ -793,14 +749,11 @@ router.get(
             user.role?.name ?? null,
           roleId:
             user.roleId ?? null,
+          mustChangePassword: user.mustChangePassword,
         },
       });
     } catch (error) {
-      error.code =
-        error.code ??
-        'ERRORS.UNAUTHORIZED';
-
-      return next(error);
+      return next(new CustomError('ERRORS.UNAUTHORIZED', 500));
     }
   },
 );

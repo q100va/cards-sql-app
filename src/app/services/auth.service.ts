@@ -15,6 +15,9 @@ import { validateResponse } from '../utils/validate-response';
 
 export type OperationCode = string;
 export const SKIP_AUTH_RECOVERY = new HttpContextToken<boolean>(() => false);
+export const PRIVATE_CREDENTIAL_WRITE = new HttpContextToken<boolean>(() => false);
+export const PASSWORD_CHANGE_PATH = '/session/password-change';
+export const PASSWORD_CHANGE_REQUIRED = 'ERRORS.PASSWORD_CHANGE_REQUIRED';
 type ReadonlyState<T> = Observable<T> & Pick<BehaviorSubject<T>, 'getValue'>;
 
 @Injectable({ providedIn: 'root' })
@@ -27,7 +30,10 @@ export class AuthService {
   private token = '';
   private generation = 0;
   private readonly generationChanged$ = new Subject<void>();
+  readonly sessionChanged$ = this.generationChanged$.asObservable();
   private recovery$?: Observable<void>;
+  private passwordChangeRequired = false;
+  private passwordChangeNotice = false;
 
   private readonly user$ = new BehaviorSubject<AuthUser | null>(null);
   readonly currentUser$ = this.user$.asObservable();
@@ -50,6 +56,32 @@ export class AuthService {
     return this.generation;
   }
 
+  completePasswordChange(generation: number): boolean {
+    if (generation !== this.generation) return false;
+    this.beginGeneration(true);
+    this.passwordChangeNotice = true;
+    void this.router.navigate(['/session/sign-in'], { replaceUrl: true });
+    return true;
+  }
+
+  takePasswordChangeNotice(): boolean {
+    const notice = this.passwordChangeNotice;
+    this.passwordChangeNotice = false;
+    return notice;
+  }
+
+  requiresPasswordChange(): boolean {
+    return this.passwordChangeRequired;
+  }
+
+  requirePasswordChange(generation: number): void {
+    if (generation !== this.generation || this.passwordChangeRequired) return;
+    this.passwordChangeRequired = true;
+    const user = this.user$.getValue();
+    if (user) this.acceptUser(user);
+    if (user && this.authReadyState.getValue()) this.redirectToPasswordChange();
+  }
+
   get authReadyOnce$(): Observable<boolean> {
     return this.authReady$.pipe(filter(Boolean), take(1));
   }
@@ -70,13 +102,13 @@ export class AuthService {
         validateResponse(signInRespSchema),
         tap(({ data }) => {
           this.setToken(data.token);
-          this.log.setUser(data.user.id);
-          this.user$.next(data.user);
+          this.acceptUser(data.user);
         }),
         switchMap(() => this.loadPermissions$(generation)),
         tap(() => {
           succeeded = true;
           this.authReadyState.next(true);
+          this.redirectToPasswordChange();
         }),
         takeUntil(this.generationChanged$),
         finalize(() => {
@@ -120,14 +152,12 @@ export class AuthService {
           { withCredentials: true, context: new HttpContext().set(SKIP_AUTH_RECOVERY, true) },
         )),
         validateResponse(userSchema),
-        tap(({ data }) => {
-          this.log.setUser(data.id);
-          this.user$.next(data);
-        }),
+        tap(({ data }) => this.acceptUser(data)),
         switchMap(() => this.loadPermissions$(generation)),
         tap(() => {
           succeeded = true;
           this.authReadyState.next(true);
+          this.redirectToPasswordChange();
         }),
         // Invalidation must error recovery waiters, not silently complete their requests.
         takeUntil(this.generationChanged$.pipe(
@@ -151,7 +181,7 @@ export class AuthService {
   }
 
   has(op: OperationCode): boolean {
-    return !!this.permissions$().get(op)?.access;
+    return !this.passwordChangeRequired && !!this.permissions$().get(op)?.access;
   }
 
   getCurrentUserSnapshot(): AuthUser | null {
@@ -178,6 +208,8 @@ export class AuthService {
     this.recovery$ = undefined;
     this.generationChanged$.next();
     this.setToken('');
+    this.passwordChangeRequired = false;
+    this.passwordChangeNotice = false;
     this.permissionsState.set(new Map());
     this.log.setUser(null);
     this.user$.next(null);
@@ -186,22 +218,41 @@ export class AuthService {
     return this.generation;
   }
 
+  private acceptUser(user: AuthUser): void {
+    // A stale response in this generation cannot undo a live mandatory denial.
+    this.passwordChangeRequired ||= user.mustChangePassword;
+    if (this.passwordChangeRequired) {
+      this.permissionsState.set(new Map());
+      this.permsReadyState.next(false);
+    }
+    this.log.setUser(user.id);
+    this.user$.next(this.passwordChangeRequired ? { ...user, mustChangePassword: true } : user);
+  }
+
+  private redirectToPasswordChange(): void {
+    if (this.passwordChangeRequired && this.router.url !== PASSWORD_CHANGE_PATH) {
+      void this.router.navigate([PASSWORD_CHANGE_PATH]);
+    }
+  }
+
   private loadPermissions$(generation: number): Observable<void> {
     return defer(() => {
       if (generation !== this.generation) return EMPTY;
+      if (this.passwordChangeRequired) return of(void 0);
       return this.http.get<RawApiResponse>(
         `${environment.apiUrl}/api/auth/permissions`,
         { withCredentials: true, context: new HttpContext().set(SKIP_AUTH_RECOVERY, true) },
       ).pipe(
         validateResponse(permissionRespSchema),
         tap(({ data }) => {
-          if (generation !== this.generation) return;
+          if (generation !== this.generation || this.passwordChangeRequired) return;
           this.permissionsState.set(new Map(data.map((permission) => [permission.operation, permission])));
           this.permsReadyState.next(true);
         }),
         map(() => void 0),
         catchError(() => {
           if (generation !== this.generation) return EMPTY;
+          if (this.passwordChangeRequired) return of(void 0);
           this.permissionsState.set(new Map());
           this.permsReadyState.next(true);
           return of(void 0);

@@ -28,7 +28,7 @@ describe('PartnerDetailsComponent save-intent continuations', () => {
       providers: [
         ...provideComponentTesting(),
         { provide: AuthService, useValue: { currentUser$: of({
-          id: 7, roleId: 1, userName: 'editor', firstName: 'Test', lastName: 'Editor', roleName: 'Editor',
+          id: 7, roleId: 1, userName: 'editor', firstName: 'Test', lastName: 'Editor', mustChangePassword: false, roleName: 'Editor',
         }) } satisfies Pick<AuthService, 'currentUser$'> },
       ],
     }).compileComponents();

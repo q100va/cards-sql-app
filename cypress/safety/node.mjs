@@ -2,7 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { parse } from 'dotenv';
-import { API_URL, FRONTEND_URL, SPECS, assertDatabaseClient, assertOrigins, assertSpec, blockedHosts, resolveMode, validateDatabase } from './policy.mjs';
+import { API_URL, FRONTEND_URL, approvedSpecs, assertDatabaseClient, assertOrigins, assertSpec, blockedHosts, resolveMode, validateDatabase } from './policy.mjs';
 
 const protectedKeys = ['NODE_ENV', 'DB_USERNAME', 'DB_PASSWORD', 'PASSWORD_PEPPER', 'DB_LINK_TEST', 'DB_LINK', 'DATABASE_URL',
   'PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD', 'PGSERVICE', 'PORT', 'E2E_MODE',
@@ -67,6 +67,7 @@ export async function withApprovedDatabase({ env = process.env, authorizeReset =
 
 export async function configureCypress(on, config, env = process.env, request = fetch) {
   const mode = resolveMode(env.E2E_MODE, config.env.USE_STUBS);
+  const passwordRehearsal = mode === 'live' && env.CYPRESS_PHASE_PASSWORD_REHEARSAL === '1';
   assertOrigins(config.baseUrl, config.env.API_URL);
   if (config.supportFile !== resolve(config.projectRoot, 'cypress/support/e2e.ts') || config.testIsolation !== true) {
     throw new Error('The E2E safety support file and test isolation are required.');
@@ -83,16 +84,17 @@ export async function configureCypress(on, config, env = process.env, request = 
   };
   // Verify identity before Cypress is permitted to run any live setup/request.
   await verify();
-  config.specPattern = [...SPECS[mode]];
+  config.specPattern = [...approvedSpecs(mode, passwordRehearsal)];
   config.excludeSpecPattern = [];
   config.blockHosts = blockedHosts(mode);
   config.experimentalInteractiveRunEvents = true;
-  config.env = { ...config.env, E2E_MODE: mode, E2E_RUN_ID: context?.env.E2E_RUN_ID ?? '' };
+  config.env = { ...config.env, E2E_MODE: mode, E2E_RUN_ID: context?.env.E2E_RUN_ID ?? '',
+    ...(passwordRehearsal ? { PHASE_PASSWORD_REHEARSAL: '1' } : {}) };
   on('before:run', (details) => {
-    for (const spec of details.specs ?? []) assertSpec(mode, spec.relative);
+    for (const spec of details.specs ?? []) assertSpec(mode, spec.relative, passwordRehearsal);
   });
   on('before:spec', async (spec) => {
-    assertSpec(mode, spec.relative);
+    assertSpec(mode, spec.relative, passwordRehearsal);
     await verify();
   });
   on('task', {

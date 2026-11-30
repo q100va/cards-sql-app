@@ -234,7 +234,7 @@ test('standalone sign-in startup has explicit permissions before successful subm
   const h = harness({ spec: 'cypress/e2e/sign-in.cy.ts' });
   h.load('cypress/e2e/sign-in.cy.ts'); h.start(); h.runSetup('Sign In page (stub/live aware)');
   h.cy.intercept('POST', '**/api/session/sign-in', { statusCode: 200, body: { data: {
-    user: { id: 123, userName: 'alice', firstName: 'Alice', lastName: 'Smith', roleName: 'ADMIN', roleId: 999 },
+    user: { id: 123, userName: 'alice', firstName: 'Alice', lastName: 'Smith', mustChangePassword: false, roleName: 'ADMIN', roleId: 999 },
     token: 'tok_1234567890', expiresIn: 900,
   } } });
   assert.equal(h.submit().statusCode, 200);

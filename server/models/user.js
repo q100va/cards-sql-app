@@ -28,6 +28,17 @@ export default function UserModel(sequelize) {
         type: DataTypes.STRING,
         allowNull: false,
       },
+      mustChangePassword: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      credentialVersion: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+        validate: { isInt: true, min: 0 },
+      },
       firstName: {
         type: DataTypes.STRING,
         allowNull: false,

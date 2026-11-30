@@ -6,6 +6,7 @@ import path, { join } from 'path';
 import cookieParser from 'cookie-parser';
 
 import sequelize from './database.js';
+import { syncUsersWithCredentialState } from './migrations/sync-users.mjs';
 import logger from './logging/logger.js';
 import { VOLUNTEERS_API_PATH } from './logging/request-path.js';
 
@@ -266,6 +267,10 @@ export async function initInfrastructure() {
 
   // Preserve the existing dependency-safe model sync order.
   for (const Model of MODELS_TO_SYNC) {
+    if (Model === User) {
+      await syncUsersWithCredentialState(sequelize, User, syncOptions);
+      continue;
+    }
     await Model.sync(
       syncOptions,
     );

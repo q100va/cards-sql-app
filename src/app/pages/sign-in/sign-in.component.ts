@@ -29,7 +29,7 @@ import { MessageWrapperService } from '../../services/message.service';
     TranslateModule,
   ],
   templateUrl: './sign-in.component.html',
-  styleUrl: './sign-in.component.css',
+  styleUrls: ['../../shared/auth-layout/postcard-card.css', './sign-in.component.css'],
 })
 export class SignInComponent {
   private signInService = inject(AuthService);
@@ -37,6 +37,7 @@ export class SignInComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly msgWrapper = inject(MessageWrapperService);
   private readonly translateService = inject(TranslateService);
+  protected readonly passwordChanged = this.signInService.takePasswordChangeNotice();
   isLoad = false;
 
   form = new FormGroup({
@@ -64,7 +65,7 @@ export class SignInComponent {
         next: () => {
           this.form.reset();
           this.isLoad = false;
-          this.router.navigate(['/']);
+          if (!this.signInService.requiresPasswordChange()) void this.router.navigate(['/']);
         },
         error: (err) => {
           this.isLoad = false;

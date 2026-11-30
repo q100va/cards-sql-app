@@ -149,6 +149,6 @@ describe('auditAuthEvent', () => {
 
     await expect(auditAuthEvent(req, { event: 'login_failed' })).resolves.toBeUndefined();
 
-    expect(logger.error).toHaveBeenCalledWith({ error }, 'Failed to write authentication audit log');
+    expect(logger.error).toHaveBeenCalledWith({ correlationId: req.correlationId ?? req.id ?? null, event: 'login_failed' }, 'Failed to write authentication audit log');
   });
 });

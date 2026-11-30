@@ -30,6 +30,8 @@ class SignInServiceStub {
   getAuthGeneration(): number {
     return 0;
   }
+  requiresPasswordChange = jasmine.createSpy('requiresPasswordChange').and.returnValue(false);
+  requirePasswordChange = jasmine.createSpy('requirePasswordChange');
 
   // by default refresh succeeds
   recoverSession = jasmine

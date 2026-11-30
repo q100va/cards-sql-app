@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import {
-  HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptors, withInterceptorsFromDi,
+  HTTP_INTERCEPTORS, HttpClient, HttpContext, provideHttpClient, withInterceptors, withInterceptorsFromDi,
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
@@ -9,7 +9,7 @@ import { MessageService } from 'primeng/api';
 import { Subscription } from 'rxjs';
 import { AuthInterceptor } from './auth.interceptor';
 import { httpErrorInterceptor } from './http-error.interceptor';
-import { AuthService } from '../services/auth.service';
+import { AuthService, PRIVATE_CREDENTIAL_WRITE } from '../services/auth.service';
 import { ClientLoggerService } from '../services/client-logger.service';
 import { MessageWrapperService } from '../services/message.service';
 import { ClientLogBatch } from '../interfaces/client-log';
@@ -72,6 +72,23 @@ describe('Client logging through application interceptors', () => {
       .toEqual(['Original application diagnostic']);
     return req;
   }
+
+  it('omits credential write failures from telemetry and never replays them after a 401', () => {
+    const url = `${environment.apiUrl}/api/users/reset-password`;
+    const failure = jasmine.createSpy('controlled credential failure');
+    subscriptions.add(http.patch(url, { userId: 47 }, {
+      context: new HttpContext().set(PRIVATE_CREDENTIAL_WRITE, true),
+    }).subscribe({ error: failure }));
+    httpMock.expectOne(url).flush({ code: 'synthetic-private-marker', data: { temporaryPassword: 'synthetic-value' } }, {
+      status: 401, statusText: 'Unauthorized',
+    });
+    hooks.flushInterval();
+    expect(failure).toHaveBeenCalledTimes(1);
+    httpMock.expectNone(logUrl);
+    httpMock.expectNone(url);
+    expect(recover).not.toHaveBeenCalled();
+    expect(logout).not.toHaveBeenCalled();
+  });
 
   it('does not enqueue repeated diagnostic batches when client-log transport fails', () => {
     const req = sendDiagnostic();

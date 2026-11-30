@@ -7,7 +7,7 @@ import { isDirectExecution } from '../../cypress/safety/cli-entry.mjs';
 // unsafe environment before CLI dispatch is considered.
 loadEnvironment(process.env, true);
 
-let sequelize, Role, User, RolePermission, Country;
+let sequelize, Role, User, RolePermission, Country, replaceExistingSeedPassword;
 
 
 import { OPERATIONS } from '../shared/operations.js';
@@ -22,6 +22,9 @@ async function loadResetDependencies() {
   if (!process.env.PASSWORD_PEPPER) throw new Error('PASSWORD_PEPPER is not configured');
   if (!Op.in || !Array.isArray(OPERATIONS) || !OPERATIONS.length) throw new Error('E2E reset permission dependencies are invalid.');
   const { hashPassword } = await import('../security/passwords.mjs');
+  const { readUserCredentialStateMigration } = await import('../migrations/sync-users.mjs');
+  const { lockCredentialUser, invalidateCredentials } = await import('../security/credential-state.js');
+  const credentialMigrationSql = await readUserCredentialStateMigration();
   requireMethods({ hashPassword }, 'passwords', ['hashPassword']);
   // Resolve the native hashing dependency and both existing seed hashes before
   // loading a database client, so hash/import failures cannot follow a drop.
@@ -40,12 +43,20 @@ async function loadResetDependencies() {
   if (typeof models.Country?.getTableName !== 'function' && !models.Country?.tableName) {
     throw new Error('Country table metadata is required for the E2E reset.');
   }
-  return { sequelize: database, models, adminHash, viewerHash };
+  return {
+    sequelize: database, models, adminHash, viewerHash, credentialMigrationSql,
+    replaceExistingSeedPassword: async (id, transaction, changes) => {
+      const user = await lockCredentialUser(id, transaction);
+      if (!user) throw new Error('Existing seed account disappeared');
+      await invalidateCredentials(user, transaction, changes);
+    },
+  };
 }
 
 export async function reset() {
   return withApprovedDatabase({ authorizeReset: true, load: loadResetDependencies, run: async (dependencies) => {
     sequelize = dependencies.sequelize;
+    replaceExistingSeedPassword = dependencies.replaceExistingSeedPassword;
     ({ Role, User, RolePermission, Country } = dependencies.models);
     console.log('[cypress task] -> reset()');
     await sequelize.authenticate();
@@ -53,7 +64,10 @@ export async function reset() {
     await sequelize.query('DROP SCHEMA IF EXISTS public CASCADE');
     await sequelize.query('CREATE SCHEMA public');
 
-    await sequelize.sync({ force: true });
+    await sequelize.sync({ force: false, alter: false });
+    await sequelize.transaction(transaction =>
+      sequelize.query(dependencies.credentialMigrationSql, { transaction }),
+    );
     await seedRolesAndOperations();
     await seedAdminUser(dependencies.adminHash);
     await seedViewer(dependencies.viewerHash);
@@ -157,11 +171,9 @@ async function seedAdminUser(passwordHash) {
     });
 
     if (!created) {
-      adminUser.firstName = 'Admin';
-      adminUser.lastName = 'User';
-      adminUser.password = passwordHash;
-      adminUser.roleId = adminRole.id;
-      await adminUser.save({ transaction: t });
+      await replaceExistingSeedPassword(adminUser.id, t, {
+        firstName: 'Admin', lastName: 'User', password: passwordHash, roleId: adminRole.id,
+      });
     }
 
     await t.commit();
@@ -195,11 +207,9 @@ async function seedViewer(passwordHash) {
     });
 
     if (!created) {
-      adminUser.firstName = 'Viewer';
-      adminUser.lastName = 'User';
-      adminUser.password = passwordHash;
-      adminUser.roleId = viewerRole.id;
-      await adminUser.save({ transaction: t });
+      await replaceExistingSeedPassword(adminUser.id, t, {
+        firstName: 'Viewer', lastName: 'User', password: passwordHash, roleId: viewerRole.id,
+      });
     }
 
     await t.commit();

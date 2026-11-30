@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { Home, HomeAddress, HomeSearch, Senior } from '../../models/index.js';
 
@@ -6,18 +6,10 @@ import { createRole, createRoleWithOperations } from './factories/role.js';
 
 import { createLocation } from './factories/toponym.js';
 
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'homes-integration-user', role: 'HOMES_TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedRole(operationNames = []) {
   const role = await createRoleWithOperations(new Set(operationNames), { name: 'Homes Test Role' });
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {
@@ -122,7 +114,7 @@ describe('homes API', () => {
   test('returns 403 when the role lacks permission', async () => {
     const role = await createRole({ name: 'No Homes Access Role' });
 
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const location = await createLocation(LOCATION);
 

@@ -1,15 +1,7 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { createRole } from './factories/role.js';
 import { createOperation } from './factories/operation.js';
-
-function makeAccessToken(roleId, overrides = {}) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'integration-user', role: 'TEST_ROLE', ...overrides },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
 
 describe('GET /api/auth/permissions', () => {
   test('returns 401 when Authorization header is missing', async () => {
@@ -54,7 +46,7 @@ describe('GET /api/auth/permissions', () => {
       disabled: false,
     });
 
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const res = await global.api
       .get('/api/auth/permissions')
@@ -84,7 +76,7 @@ describe('GET /api/auth/permissions', () => {
   test('returns an empty list when the role has no permissions', async () => {
     const role = await createRole({ name: 'Role Without Permissions' });
 
-    const token = makeAccessToken(role.id);
+    const token = await makeAccessToken(role.id);
 
     const res = await global.api
       .get('/api/auth/permissions')

@@ -1,9 +1,11 @@
 import type { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { AuthService } from './services/auth.service';
 import { ForbiddenComponent } from './pages/forbidden/forbidden.component';
 import { AuthLayoutComponent } from './shared/auth-layout/auth-layout.component';
 import { SignInComponent } from './pages/sign-in/sign-in.component';
 import { BaseLayoutComponent } from './shared/base-layout/base-layout.component';
-import { authGuard } from './guards/auth.guard';
+import { authGuard, mandatoryPasswordGuard } from './guards/auth.guard';
 import { RolesListComponent } from './pages/roles-list/roles-list.component';
 import { UsersListComponent } from './pages/users-list/users-list.component';
 import { PartnersListComponent } from './pages/partners-list/partners-list.component';
@@ -12,7 +14,7 @@ import { RegionsListComponent } from './pages/toponyms-lists/regions-list/region
 import { DistrictsListComponent } from './pages/toponyms-lists/districts-list/districts-list.component';
 import { LocalitiesListComponent } from './pages/toponyms-lists/localities-list/localities-list.component';
 import { AuditTableComponent } from './pages/audit-table/audit-table.component';
-import { waitAuthReady } from './guards/auth-ready.guard';
+import { waitBusinessAuthReady } from './guards/auth-ready.guard';
 import { requireAnyOp, requireOp } from './guards/route-perms.guard';
 import { VolunteersListComponent } from './pages/volunteers-list/volunteers-list.component';
 import { HomesListComponent } from './pages/homes-list/homes-list.component';
@@ -32,7 +34,15 @@ export const routes: Routes = [
   {
     path: 'session',
     component: AuthLayoutComponent,
-    children: [{ path: 'sign-in', component: SignInComponent }],
+    children: [
+      { path: 'sign-in', component: SignInComponent },
+      {
+        path: 'password-change',
+        canActivate: [mandatoryPasswordGuard],
+        loadComponent: () => import('./pages/mandatory-password/mandatory-password.component')
+          .then(module => module.MandatoryPasswordComponent),
+      },
+    ],
   },
 
   {
@@ -40,9 +50,20 @@ export const routes: Routes = [
     component: BaseLayoutComponent,
     canActivate: [authGuard],
     canActivateChild: [authGuard],
-    canMatch: [waitAuthReady],
+    canMatch: [waitBusinessAuthReady],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'users' },
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: () => {
+          const auth = inject(AuthService);
+          return auth.has('VIEW_FULL_USERS_LIST') || auth.has('VIEW_LIMITED_USERS_LIST') ? 'users' : 'my-profile';
+        },
+      },
+      {
+        path: 'my-profile',
+        loadComponent: () => import('./pages/my-profile/my-profile.component').then(module => module.MyProfileComponent),
+      },
       {
         path: 'users',
         canMatch: [requireAnyOp('VIEW_FULL_USERS_LIST', 'VIEW_LIMITED_USERS_LIST')],

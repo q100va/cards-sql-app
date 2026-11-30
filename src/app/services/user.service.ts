@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import {
   HttpClient,
+  HttpContext,
   HttpErrorResponse,
   HttpParams,
 } from '@angular/common/http';
@@ -16,7 +17,7 @@ import {
   UserOutdatingData,
   OwnerMainService,
   UpdatedOwnerData,
-  User, ChangePassword,
+  User,
   RelationPick
 } from '../interfaces/advanced-model';
 
@@ -29,7 +30,9 @@ import {
 import { ApiResponse, RawApiResponse } from '../interfaces/api-response';
 import { MessageWrapperService } from './message.service';
 import z from 'zod';
-import { userSchema, usersSchema } from '../../../shared/schemas/user.schema';
+import { adminPasswordResetResponseSchema, userSchema, usersSchema } from '../../../shared/schemas/user.schema';
+import { PRIVATE_CREDENTIAL_WRITE } from './auth.service';
+import { ValidationError } from '../utils/validate-response';
 import { duplicatesSchema } from '../../../shared/schemas/common.schema';
 import * as ctrl from '../utils/common-ctrls';
 
@@ -108,23 +111,14 @@ export class UserService implements UserMainService {
       );
   }
 
-  changePassword(
-    userId: number,
-    newPassword: string,
-    currentPassword?: string
-  ): Observable<ApiResponse<null>> {
-    let body: ChangePassword = {
-      userId,
-      newPassword,
-    };
-    if (currentPassword) body.currentPassword = currentPassword;
-    return this.http
-      .patch<RawApiResponse>(`${this.BASE_URL}/change-password/`, body)
-      .pipe(
-        validateNoSchemaResponse<null>('isNull'),
-        this.msgWrapper.messageTap('success'),
-        catchError(this.handleError)
-      );
+  resetPassword(userId: number): Observable<string> {
+    return this.http.patch<unknown>(`${this.BASE_URL}/reset-password`, { userId }, {
+      context: new HttpContext().set(PRIVATE_CREDENTIAL_WRITE, true),
+    }).pipe(map(response => {
+      const result = adminPasswordResetResponseSchema.safeParse(response);
+      if (!result.success) throw new ValidationError('ERRORS.INVALID_SCHEMA');
+      return result.data.data.temporaryPassword;
+    }));
   }
 
   saveUpdatedOwner(

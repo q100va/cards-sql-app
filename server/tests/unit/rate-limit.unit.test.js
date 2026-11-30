@@ -141,7 +141,7 @@ describe('rate-limit', () => {
       redisClients,
     } = await loadRateLimit();
 
-    expect(memoryInstances).toHaveLength(4);
+    expect(memoryInstances).toHaveLength(9);
 
     expect(memoryInstances.map((instance) => instance.options)).toEqual([
       {
@@ -168,6 +168,11 @@ describe('rate-limit', () => {
         duration: 15 * 60,
         blockDuration: 15 * 60,
       },
+      { keyPrefix: 'password-change:actor', points: 5, duration: 15 * 60 },
+      { keyPrefix: 'password-change:ip', points: 20, duration: 15 * 60 },
+      { keyPrefix: 'password-reset:actor', points: 10, duration: 15 * 60 },
+      { keyPrefix: 'password-reset:target', points: 5, duration: 15 * 60 },
+      { keyPrefix: 'password-reset:ip', points: 30, duration: 15 * 60 },
     ]);
 
     expect(redisLimiterInstances).toHaveLength(0);
@@ -205,7 +210,7 @@ describe('rate-limit', () => {
 
     // Insurance limiters exist
     // immediately.
-    expect(memoryInstances).toHaveLength(4);
+    expect(memoryInstances).toHaveLength(9);
 
     // Redis itself is lazy.
     expect(redisClients).toHaveLength(0);
@@ -233,6 +238,22 @@ describe('rate-limit', () => {
     expect(limiter.options.insuranceLimiter).toBe(memoryInstances[3]);
 
     expect(limiter.options.storeClient).toBe(redisClients[0]);
+
+    await mod.passwordChangeActorLimiter.consume('42');
+    await mod.passwordChangeIpLimiter.consume('192.0.2.1');
+    await mod.passwordResetActorLimiter.consume('42');
+    await mod.passwordResetTargetLimiter.consume('56');
+    await mod.passwordResetIpLimiter.consume('192.0.2.1');
+    expect(redisClients).toHaveLength(1);
+    expect(redisLimiterInstances.slice(1).map(instance => instance.options.keyPrefix)).toEqual([
+      'password-change:actor', 'password-change:ip',
+      'password-reset:actor', 'password-reset:target', 'password-reset:ip',
+    ]);
+    expect(redisLimiterInstances[1].options.insuranceLimiter).toBe(memoryInstances[4]);
+    expect(redisLimiterInstances[2].options.insuranceLimiter).toBe(memoryInstances[5]);
+    expect(redisLimiterInstances[3].options.insuranceLimiter).toBe(memoryInstances[6]);
+    expect(redisLimiterInstances[4].options.insuranceLimiter).toBe(memoryInstances[7]);
+    expect(redisLimiterInstances[5].options.insuranceLimiter).toBe(memoryInstances[8]);
   });
 
   test('Redis limiter reset also clears the insurance limiter', async () => {
@@ -278,7 +299,7 @@ describe('rate-limit', () => {
       redisUrl: null,
     });
 
-    expect(memoryInstances).toHaveLength(4);
+    expect(memoryInstances).toHaveLength(9);
 
     await mod.signInGlobalLimiter.consume('global');
 

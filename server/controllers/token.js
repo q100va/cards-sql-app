@@ -147,6 +147,10 @@ export async function mintTokenPair(
     roleName,
     roleId,
   } = assertUserHasRole(user);
+  const { credentialVersion } = user;
+  if (!Number.isInteger(credentialVersion) || credentialVersion < 0 || credentialVersion > 2147483647) {
+    throw new Error('Invalid credential version');
+  }
 
   const jti = uuidv4();
   const now = new Date();
@@ -176,6 +180,7 @@ export async function mintTokenPair(
       uname: user.userName,
       role: roleName,
       roleId: roleId,
+      credentialVersion,
     });
 
   const refreshToken =
@@ -185,6 +190,7 @@ export async function mintTokenPair(
       role: roleName,
       roleId: roleId,
       jti: refresh.id,
+      credentialVersion,
     });
 
   return {

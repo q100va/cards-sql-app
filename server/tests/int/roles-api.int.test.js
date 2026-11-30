@@ -1,4 +1,4 @@
-import jwt from 'jsonwebtoken';
+import { makeAccessToken } from './factories/access-token.js';
 
 import { Role, RolePermission } from '../../models/index.js';
 
@@ -7,18 +7,10 @@ import { OPERATIONS } from '../../shared/operations.js';
 import { createRole, seedOperationsForRole, createRoleWithOperations } from './factories/role.js';
 import { createUserInstance } from './factories/user.js';
 
-function makeAccessToken(roleId) {
-  return jwt.sign(
-    { sub: '42', roleId, uname: 'roles-integration-user', role: 'TEST_ROLE' },
-    process.env.JWT_ACCESS_SECRET,
-    { algorithm: 'HS256', expiresIn: '15m', issuer: 'cards-sql-app', audience: 'web' },
-  );
-}
-
 async function createAuthorizedRole(operationNames = []) {
   const role = await createRoleWithOperations(operationNames);
 
-  return { role, token: makeAccessToken(role.id) };
+  return { role, token: await makeAccessToken(role.id) };
 }
 
 function auth(request, token) {
@@ -37,7 +29,7 @@ describe('roles API', () => {
 
   test('returns 403 when the authenticated role lacks permission', async () => {
     const actorRole = await createRole();
-    const token = makeAccessToken(actorRole.id);
+    const token = await makeAccessToken(actorRole.id);
 
     const res = await auth(global.api.post('/api/roles/create-role'), token).send({
       name: 'Forbidden Role',

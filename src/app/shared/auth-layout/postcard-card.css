@@ -1,0 +1,20 @@
+.main {
+  box-sizing: border-box;
+  min-block-size: 100dvh;
+  padding: 1rem;
+  background: #f2f2f2 url("/sign-in.jpg") center / auto no-repeat fixed;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.sign-in-card {
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  text-align: center;
+}
+
+.sign-in-card .mat-mdc-card-header {
+  display: block;
+  padding: 20px;
+}
