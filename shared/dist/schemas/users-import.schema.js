@@ -1,0 +1,269 @@
+import { z } from 'zod';
+import { emailSchema, phoneNumberSchema, telegramIdSchema, telegramNicknameSchema, } from './common.schema.js';
+import { userBlockingSchema, userDraftSchema } from './user.schema.js';
+export const usersImportRoles = ['Distributor', 'Manager', 'Dobroru', 'Coordinator'];
+const importRole = z.enum(usersImportRoles);
+export const USERS_IMPORT_ISSUE = {
+    fileTooLarge: 'IMPORT.FILE_TOO_LARGE',
+    invalidJson: 'IMPORT.INVALID_JSON',
+    duplicateKey: 'IMPORT.DUPLICATE_KEY',
+    nestingLimit: 'IMPORT.NESTING_LIMIT',
+    invalidRoot: 'IMPORT.INVALID_ROOT',
+    emptyArray: 'IMPORT.EMPTY_ARRAY',
+    recordLimit: 'IMPORT.RECORD_LIMIT',
+    invalidRow: 'IMPORT.INVALID_ROW',
+    required: 'IMPORT.REQUIRED',
+    invalidType: 'IMPORT.INVALID_TYPE',
+    unsupportedField: 'IMPORT.UNSUPPORTED_FIELD',
+    normalized: 'IMPORT.NORMALIZED',
+    invalidUsername: 'USERS_IMPORT.INVALID_USERNAME',
+    duplicateUsername: 'USERS_IMPORT.DUPLICATE_USERNAME',
+    invalidName: 'USERS_IMPORT.INVALID_NAME',
+    invalidContact: 'USERS_IMPORT.INVALID_CONTACT',
+    invalidDate: 'USERS_IMPORT.INVALID_DATE',
+    unsupportedRole: 'USERS_IMPORT.UNSUPPORTED_ROLE',
+    administratorExcluded: 'USERS_IMPORT.ADMINISTRATOR_EXCLUDED',
+    invalidRestrictionCause: 'USERS_IMPORT.INVALID_RESTRICTION_CAUSE',
+    inconsistentRestriction: 'USERS_IMPORT.INCONSISTENT_RESTRICTION',
+};
+const issueCode = USERS_IMPORT_ISSUE;
+const unsafeIdentityCharacters = /[\p{Cc}\p{Cf}\p{Cs}]/u;
+const unsupportedTextCharacters = /[\u0000\p{Cs}]/u;
+const unexpectedPhoneCharacter = /[^+0-9(). -]/;
+const timestamp = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)(?![\s\S])/;
+function validatedString(schema, code) {
+    return z.string().transform((value, ctx) => {
+        const parsed = schema.safeParse(value);
+        if (parsed.success)
+            return parsed.data;
+        ctx.addIssue({ code: 'custom', message: code });
+        return z.NEVER;
+    });
+}
+function strictTimestamp(utcOnly) {
+    return z.string().transform((value, ctx) => {
+        const match = timestamp.exec(value);
+        if (match && !match[1].startsWith('0000') && match[2] !== '-00:00' && (!utcOnly || match[2] === 'Z')) {
+            const calendarDay = new Date(`${match[1]}T00:00:00.000Z`);
+            const instant = new Date(value);
+            if (Number.isFinite(+calendarDay) && calendarDay.toISOString().slice(0, 10) === match[1] &&
+                instant.getUTCFullYear() >= 1 && instant.getUTCFullYear() <= 9999)
+                return instant;
+        }
+        ctx.addIssue({ code: 'custom', message: issueCode.invalidDate });
+        return z.NEVER;
+    });
+}
+const userName = validatedString(userDraftSchema.shape.userName, issueCode.invalidUsername)
+    .refine(value => !unsafeIdentityCharacters.test(value), issueCode.invalidUsername);
+export const legacyUserSourceSchema = z.strictObject({
+    userName,
+    firstName: validatedString(userDraftSchema.shape.firstName, issueCode.invalidName)
+        .refine(value => !unsafeIdentityCharacters.test(value), issueCode.invalidName),
+    lastName: validatedString(userDraftSchema.shape.lastName, issueCode.invalidName)
+        .refine(value => !unsafeIdentityCharacters.test(value), issueCode.invalidName),
+    date_created: z.strictObject({ $date: strictTimestamp(true) }),
+    role: z.string().transform((value, ctx) => {
+        const role = importRole.safeParse(value);
+        if (role.success)
+            return role.data;
+        ctx.addIssue({
+            code: 'custom',
+            message: value.trim().toLowerCase() === 'administrator' ? issueCode.administratorExcluded : issueCode.unsupportedRole,
+        });
+        return z.NEVER;
+    }),
+    isRestricted: z.boolean(),
+    causeOfRestriction: validatedString(userBlockingSchema.shape.causeOfRestriction, issueCode.invalidRestrictionCause)
+        .refine(value => !unsupportedTextCharacters.test(value), issueCode.invalidRestrictionCause).nullish(),
+    dateOfRestriction: strictTimestamp(false).nullish(),
+    phoneNumber: z.string().refine(value => !unexpectedPhoneCharacter.test(value), issueCode.invalidContact)
+        .pipe(validatedString(phoneNumberSchema, issueCode.invalidContact)),
+    // The persistent UserContact email validator also excludes apostrophes.
+    email: validatedString(emailSchema, issueCode.invalidContact)
+        .refine(value => !value.includes("'"), issueCode.invalidContact),
+    telegramId: validatedString(telegramIdSchema, issueCode.invalidContact),
+    telegramNickname: z.string().transform(value => value.trim() || null)
+        .pipe(validatedString(telegramNicknameSchema, issueCode.invalidContact).nullable()).nullish(),
+    id: z.unknown().optional(),
+    _id: z.unknown().optional(),
+    __v: z.unknown().optional(),
+    address: z.unknown().optional(),
+}).superRefine((user, ctx) => {
+    for (const field of ['causeOfRestriction', 'dateOfRestriction']) {
+        if (user.isRestricted !== (user[field] != null)) {
+            ctx.addIssue({ code: 'custom', path: [field], message: issueCode.inconsistentRestriction });
+        }
+    }
+});
+function mapUser(user) {
+    return {
+        userName: user.userName,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        dateOfStart: user.date_created.$date,
+        roleName: user.role,
+        isRestricted: user.isRestricted,
+        causeOfRestriction: user.causeOfRestriction ?? null,
+        dateOfRestriction: user.dateOfRestriction ?? null,
+        patronymic: null,
+        comment: null,
+        draftAddress: { countryId: null, regionId: null, districtId: null, localityId: null },
+        draftContacts: {
+            phoneNumber: [user.phoneNumber],
+            whatsApp: [user.phoneNumber],
+            telegramPhoneNumber: [user.phoneNumber],
+            email: [user.email],
+            telegramId: [user.telegramId],
+            telegramNickname: user.telegramNickname ? [user.telegramNickname] : [],
+            vKontakte: [], instagram: [], facebook: [], website: [], otherContact: [],
+        },
+    };
+}
+export const defaultUsersImportLimits = Object.freeze({
+    maxBytes: 1024 * 1024,
+    maxRecords: 100,
+    maxDepth: 16,
+});
+function fileFailure(code, totalRecords = null) {
+    return {
+        summary: { sourceValid: false, totalRecords, validRecords: 0, invalidRecords: 0,
+            blockingErrors: [{ code, severity: 'error' }], warnings: [] },
+        mappedUsers: null,
+    };
+}
+// JSON.parse establishes grammar first. This pass sees the original property
+// tokens, including keys JSON.parse would overwrite and escape-equivalent keys.
+function inspectJsonStructure(text, maxDepth) {
+    const containers = [];
+    for (const [token] of text.matchAll(/"[^"\\]*(?:\\[\s\S][^"\\]*)*"|[{}\[\],]/g)) {
+        const parent = containers.at(-1);
+        switch (token) {
+            case '{':
+            case '[':
+                if (containers.length === maxDepth)
+                    return issueCode.nestingLimit;
+                containers.push(token === '{' ? { keys: new Set(), expectingKey: true } : null);
+                break;
+            case '}':
+            case ']':
+                containers.pop();
+                break;
+            case ',':
+                if (parent)
+                    parent.expectingKey = true;
+                break;
+            default:
+                if (parent?.expectingKey) {
+                    const key = JSON.parse(token);
+                    if (parent.keys.has(key))
+                        return issueCode.duplicateKey;
+                    parent.keys.add(key);
+                    parent.expectingKey = false;
+                }
+        }
+    }
+    return undefined;
+}
+const fieldPaths = new Set([...Object.keys(legacyUserSourceSchema.shape), 'date_created.$date']);
+const knownCodes = new Set(Object.values(issueCode));
+function rowIssue(issue, source, row) {
+    const path = issue.path.join('.');
+    const field = fieldPaths.has(path) ? path : undefined;
+    let code;
+    if (issue.code === 'unrecognized_keys') {
+        code = issueCode.unsupportedField;
+    }
+    else if (!field) {
+        code = issueCode.invalidRow;
+    }
+    else if (issue.code === 'invalid_type') {
+        const value = field === 'date_created.$date'
+            ? source.date_created.$date
+            : source[field];
+        code = value === undefined ? issueCode.required : issueCode.invalidType;
+    }
+    else if (issue.code === 'custom' && knownCodes.has(issue.message)) {
+        code = issue.message;
+    }
+    else {
+        code = issueCode.invalidType;
+    }
+    return { row, ...(field && { field }), code, severity: 'error' };
+}
+const normalizedFields = [
+    'userName', 'firstName', 'lastName', 'email', 'phoneNumber', 'telegramId', 'telegramNickname', 'causeOfRestriction',
+];
+/** Only summary is suitable for diagnostics. Mappings contain user data for later persistence. */
+export function parseUsersImportSource(text, overrides = {}) {
+    const { maxBytes, maxRecords, maxDepth } = { ...defaultUsersImportLimits, ...overrides };
+    if ([maxBytes, maxRecords, maxDepth].some(limit => !Number.isSafeInteger(limit) || limit < 1)) {
+        throw new RangeError('Users import limits must be positive safe integers.');
+    }
+    if (text.length > maxBytes || new TextEncoder().encode(text).byteLength > maxBytes) {
+        return fileFailure(issueCode.fileTooLarge);
+    }
+    const json = text.replace(/^\uFEFF/, '');
+    let source;
+    try {
+        source = JSON.parse(json);
+    }
+    catch {
+        return fileFailure(issueCode.invalidJson);
+    }
+    if (!Array.isArray(source))
+        return fileFailure(issueCode.invalidRoot);
+    if (!source.length)
+        return fileFailure(issueCode.emptyArray, 0);
+    if (source.length > maxRecords)
+        return fileFailure(issueCode.recordLimit, source.length);
+    const structureError = inspectJsonStructure(json, maxDepth);
+    if (structureError)
+        return fileFailure(structureError, source.length);
+    const blockingErrors = [];
+    const warnings = [];
+    const mappedUsers = [];
+    const usernameRows = new Map();
+    source.forEach((raw, index) => {
+        const row = index + 1;
+        const parsed = legacyUserSourceSchema.safeParse(raw);
+        const candidate = parsed.success
+            ? parsed.data.userName
+            : userName.safeParse(raw?.userName).data;
+        if (candidate !== undefined) {
+            const key = candidate.toLowerCase();
+            const matches = usernameRows.get(key) ?? [];
+            matches.push(row);
+            usernameRows.set(key, matches);
+        }
+        if (!parsed.success) {
+            blockingErrors.push(...parsed.error.issues.map(issue => rowIssue(issue, raw, row)));
+            return;
+        }
+        const validated = parsed.data;
+        for (const field of normalizedFields) {
+            if (raw[field] !== validated[field]) {
+                warnings.push({ row, field, code: issueCode.normalized, severity: 'warning' });
+            }
+        }
+        mappedUsers.push(mapUser(validated));
+    });
+    for (const rows of usernameRows.values()) {
+        if (rows.length < 2)
+            continue;
+        for (const row of rows) {
+            blockingErrors.push({ row, field: 'userName', code: issueCode.duplicateUsername, severity: 'error' });
+        }
+    }
+    const invalidRecords = new Set(blockingErrors.map(issue => issue.row)).size;
+    const summary = {
+        totalRecords: source.length,
+        validRecords: source.length - invalidRecords,
+        invalidRecords,
+        blockingErrors,
+        warnings,
+    };
+    return invalidRecords
+        ? { summary: { ...summary, sourceValid: false }, mappedUsers: null }
+        : { summary: { ...summary, sourceValid: true }, mappedUsers };
+}
