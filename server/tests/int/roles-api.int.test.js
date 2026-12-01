@@ -243,4 +243,40 @@ describe('roles API', () => {
 
     expect(permissions).toBe(0);
   });
+
+  test('returns password reset protection based on actual role permissions', async () => {
+    const { token } = await createAuthorizedRole(['EDIT_USER']);
+
+    const protectedRole = await createRoleWithOperations(
+      ['CHANGE_USER_PASSWORD'],
+      { name: 'Protected Manager' },
+    );
+
+    const ordinaryRole = await createRoleWithOperations(
+      [],
+      { name: 'Ordinary Manager' },
+    );
+
+    const res = await auth(
+      global.api.get('/api/roles/get-roles-names-list'),
+      token,
+    );
+
+    expect(res.status).toBe(200);
+
+    expect(res.body.data).toEqual(
+      expect.arrayContaining([
+        {
+          id: protectedRole.id,
+          name: protectedRole.name,
+          passwordResetProtected: true,
+        },
+        {
+          id: ordinaryRole.id,
+          name: ordinaryRole.name,
+          passwordResetProtected: false,
+        },
+      ]),
+    );
+  });
 });

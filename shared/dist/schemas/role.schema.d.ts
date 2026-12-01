@@ -94,11 +94,18 @@ export declare const rolesListSchema: z.ZodObject<{
         }>>;
     }, z.core.$strict>>;
 }, z.core.$strict>;
+declare const roleShortSchema: z.ZodObject<{
+    id: z.ZodNumber;
+    name: z.ZodString;
+    passwordResetProtected: z.ZodBoolean;
+}, z.core.$strict>;
 export declare const rolesNamesListSchema: z.ZodArray<z.ZodObject<{
     id: z.ZodNumber;
     name: z.ZodString;
+    passwordResetProtected: z.ZodBoolean;
 }, z.core.$strict>>;
 export type Role = z.infer<typeof roleSchema>;
 export type RoleAccess = z.infer<typeof roleAccessSchema>;
 export type Operation = z.infer<typeof operationSchema>;
+export type RoleShort = z.infer<typeof roleShortSchema>;
 export {};

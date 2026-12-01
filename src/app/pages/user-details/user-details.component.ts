@@ -118,10 +118,18 @@ export class UserDetailsComponent extends AdvancedDetailsComponent<'user'> {
   override get passwordAction(): string | null {
     const owner = this.existingOwner;
     const user = this.auth.getCurrentUserSnapshot();
+
     if (!owner || !user || user.mustChangePassword) return null;
     if (owner.id === user.id) return 'PASSWORD_UI.PROFILE';
-    return this.data().operation === 'view-edit' && this.isEditModeSignal() &&
-      this.auth.has('CHANGE_USER_PASSWORD') ? 'PASSWORD_UI.RESET' : null;
+
+    const role = this.roles.find((r) => r.id === owner.roleId);
+
+    return this.data().operation === 'view-edit' &&
+      this.isEditModeSignal() &&
+      this.auth.has('CHANGE_USER_PASSWORD') &&
+      role?.passwordResetProtected === false
+      ? 'PASSWORD_UI.RESET'
+      : null;
   }
 
   override async onChangePasswordClick() {
@@ -136,11 +144,18 @@ export class UserDetailsComponent extends AdvancedDetailsComponent<'user'> {
     this.resetDialogOpen = true;
     const generation = this.auth.getAuthGeneration();
     let destroyed = false;
-    const stopWatchingLoad = this.destroyRef.onDestroy(() => { destroyed = true; });
+    const stopWatchingLoad = this.destroyRef.onDestroy(() => {
+      destroyed = true;
+    });
     try {
-      const { ResetPasswordDialogComponent } = await import('./reset-password-dialog/reset-password-dialog.component');
-      if (destroyed || generation !== this.auth.getAuthGeneration() ||
-          this.existingOwner?.id !== owner.id || this.passwordAction !== action) {
+      const { ResetPasswordDialogComponent } =
+        await import('./reset-password-dialog/reset-password-dialog.component');
+      if (
+        destroyed ||
+        generation !== this.auth.getAuthGeneration() ||
+        this.existingOwner?.id !== owner.id ||
+        this.passwordAction !== action
+      ) {
         this.resetDialogOpen = false;
         return;
       }
@@ -151,10 +166,13 @@ export class UserDetailsComponent extends AdvancedDetailsComponent<'user'> {
         data: { userId: owner.id, userName: owner.userName },
       });
       const closeOnDestroy = this.destroyRef.onDestroy(() => dialog.close());
-      dialog.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-        closeOnDestroy();
-        this.resetDialogOpen = false;
-      });
+      dialog
+        .afterClosed()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => {
+          closeOnDestroy();
+          this.resetDialogOpen = false;
+        });
     } catch {
       this.resetDialogOpen = false;
       if (!destroyed) this.msgWrapper.error('ERRORS.UNKNOWN');

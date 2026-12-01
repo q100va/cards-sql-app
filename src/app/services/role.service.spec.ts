@@ -27,10 +27,10 @@ describe('RoleService', () => {
       (
         _severity?: any,
         _ctxOrFn?: any,
-        _paramsOrFn?: any
+        _paramsOrFn?: any,
       ): MonoTypeOperatorFunction<any> => {
         return (source$) => source$; // просто пропускаем дальше
-      }
+      },
     );
 
     TestBed.configureTestingModule({
@@ -63,7 +63,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/check-role-name/${encodeURIComponent(name)}`
+        `${BASE_URL}/check-role-name/${encodeURIComponent(name)}`,
       );
       expect(req.request.method).toBe('GET');
       req.flush(mock);
@@ -74,7 +74,7 @@ describe('RoleService', () => {
       expect(args[0]).toBe('warn'); // severity
       // ctx мы передавали объект → либо сам объект, либо функция; у нас объект:
       expect(
-        typeof args[1] === 'function' || typeof args[1] === 'object'
+        typeof args[1] === 'function' || typeof args[1] === 'object',
       ).toBeTrue();
       // params не передавали
       expect(args[2]).toBeUndefined();
@@ -89,7 +89,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/check-role-name/${encodeURIComponent(name)}`
+        `${BASE_URL}/check-role-name/${encodeURIComponent(name)}`,
       );
       expect(req.request.method).toBe('GET');
       req.flush(mock);
@@ -105,7 +105,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/check-role-name/${encodeURIComponent(name)}`
+        `${BASE_URL}/check-role-name/${encodeURIComponent(name)}`,
       );
       req.flush('Not Found', { status: 404, statusText: 'Not Found' });
     });
@@ -314,16 +314,32 @@ describe('RoleService', () => {
 
   // ---------- getRolesNamesList ----------
   describe('getRolesNamesList', () => {
-    it('returns id/name pairs (happy path)', () => {
-      const mock = { data: [{ id: 1, name: 'Admin' }] };
+    it('returns roles with password reset protection', () => {
+      const mock = {
+        data: [
+          { id: 1, name: 'Admin', passwordResetProtected: true },
+          { id: 2, name: 'Editor', passwordResetProtected: false },
+        ],
+      };
 
       service.getRolesNamesList().subscribe((res) => {
-        expect(res.data).toEqual([{ id: 1, name: 'Admin' }]);
+        expect(res.data).toEqual(mock.data);
       });
 
       const req = httpMock.expectOne(`${BASE_URL}/get-roles-names-list`);
       expect(req.request.method).toBe('GET');
       req.flush(mock);
+    });
+
+    it('fails when passwordResetProtected is missing', () => {
+      service.getRolesNamesList().subscribe({
+        next: () => fail('expected schema error'),
+        error: (err) =>
+          expect((err as Error).message).toBe('ERRORS.INVALID_SCHEMA'),
+      });
+
+      const req = httpMock.expectOne(`${BASE_URL}/get-roles-names-list`);
+      req.flush({ data: [{ id: 1, name: 'Admin' }] });
     });
 
     it('fails on invalid item shape', () => {
@@ -359,7 +375,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/check-role-before-delete/${encodeURIComponent(String(id))}`
+        `${BASE_URL}/check-role-before-delete/${encodeURIComponent(String(id))}`,
       );
       expect(req.request.method).toBe('GET');
       req.flush(mock);
@@ -383,7 +399,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/check-role-before-delete/${encodeURIComponent(String(id))}`
+        `${BASE_URL}/check-role-before-delete/${encodeURIComponent(String(id))}`,
       );
       // Ошибочное значение типа
       req.flush({ data: 'not-a-number' });
@@ -398,7 +414,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/check-role-before-delete/${encodeURIComponent(String(id))}`
+        `${BASE_URL}/check-role-before-delete/${encodeURIComponent(String(id))}`,
       );
       req.flush('Bad Request', { status: 400, statusText: 'Bad Request' });
     });
@@ -416,7 +432,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/delete-role/${encodeURIComponent(String(id))}`
+        `${BASE_URL}/delete-role/${encodeURIComponent(String(id))}`,
       );
       expect(req.request.method).toBe('DELETE');
       req.flush(mock);
@@ -437,7 +453,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/delete-role/${encodeURIComponent(String(id))}`
+        `${BASE_URL}/delete-role/${encodeURIComponent(String(id))}`,
       );
       req.flush('Server Error', { status: 500, statusText: 'Server Error' });
     });
@@ -452,7 +468,7 @@ describe('RoleService', () => {
       });
 
       const req = httpMock.expectOne(
-        `${BASE_URL}/delete-role/${encodeURIComponent(String(id))}`
+        `${BASE_URL}/delete-role/${encodeURIComponent(String(id))}`,
       );
       req.error(new ProgressEvent('error')); // simulate network error
     });

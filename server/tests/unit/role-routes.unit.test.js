@@ -416,21 +416,20 @@ describe('Role Routes', () => {
   });
 
   describe('GET /get-roles-names-list', () => {
-    test('returns id and name ordered by name', async () => {
+    test('returns roles with password reset protection ordered by name', async () => {
       const roles = [
-        {
-          id: 1,
-          name: 'admin',
-        },
-        {
-          id: 2,
-          name: 'user',
-        },
+        { id: 1, name: 'admin' },
+        { id: 2, name: 'user' },
       ];
 
       Role.findAll.mockResolvedValue(roles);
+      RolePermission.findAll.mockResolvedValue([
+        { roleId: 1 },
+      ]);
 
-      const response = await request(makeApp()).get('/get-roles-names-list').expect(200);
+      const response = await request(makeApp())
+        .get('/get-roles-names-list')
+        .expect(200);
 
       expect(Role.findAll).toHaveBeenCalledWith({
         attributes: ['id', 'name'],
@@ -438,7 +437,21 @@ describe('Role Routes', () => {
         raw: true,
       });
 
-      expect(response.body).toEqual({ data: roles });
+      expect(RolePermission.findAll).toHaveBeenCalledTimes(1);
+
+      expect(RolePermission.findAll).toHaveBeenCalledWith({
+        attributes: ['roleId'],
+        where: { name: 'CHANGE_USER_PASSWORD', access: true },
+        raw: true,
+        transaction: undefined,
+      });
+
+      expect(response.body).toEqual({
+        data: [
+          { id: 1, name: 'admin', passwordResetProtected: true },
+          { id: 2, name: 'user', passwordResetProtected: false },
+        ],
+      });
     });
   });
 

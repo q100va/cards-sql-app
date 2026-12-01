@@ -117,16 +117,20 @@ describe('RoleService (integration)', () => {
     });
   });
 
-  it('getRolesNamesList(): 200 array', () => {
-    svc.getRolesNamesList().subscribe((r) => expect(r.data.length).toBe(2));
+  it('getRolesNamesList(): returns roles with password reset protection', () => {
+    const roles = [
+      { id: 1, name: 'roleA', passwordResetProtected: true },
+      { id: 2, name: 'roleB', passwordResetProtected: false },
+    ];
+
+    svc.getRolesNamesList().subscribe((r) => {
+      expect(r.data).toEqual(roles);
+    });
+
     const req = http.expectOne(`${BASE}/get-roles-names-list`);
     expect(req.request.method).toBe('GET');
-    req.flush({
-      data: [
-        { id: 1, name: 'roleA' },
-        { id: 2, name: 'roleB' },
-      ],
-    });
+
+    req.flush({ data: roles });
   });
 
   it('checkPossibilityToDeleteRole(): warns and returns number', () => {

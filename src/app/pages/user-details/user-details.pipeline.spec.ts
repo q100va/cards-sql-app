@@ -1,13 +1,27 @@
 import { HttpTestingController } from '@angular/common/http/testing';
-import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { of } from 'rxjs';
-import { updateUserDataSchema, userSchema } from '../../../../shared/schemas/user.schema';
+import {
+  TestBed,
+  fakeAsync,
+  flushMicrotasks,
+  tick,
+} from '@angular/core/testing';
+import { delay, of } from 'rxjs';
+import {
+  updateUserDataSchema,
+  userSchema,
+} from '../../../../shared/schemas/user.schema';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
 import { provideComponentTesting } from '../../testing/component-test-providers';
-import { provideResetLookups, resetActor, resetVolunteer } from '../../testing/reset.spec-fixtures';
+import {
+  provideResetLookups,
+  resetActor,
+  resetVolunteer,
+} from '../../testing/reset.spec-fixtures';
 import { UsersListComponent } from '../users-list/users-list.component';
 import { UserDetailsComponent } from './user-details.component';
+import { RoleService } from '../../services/role.service';
+import { AddressService } from '../../services/address.service';
 
 describe('UserDetailsComponent shared save preflight', () => {
   beforeEach(async () => {
@@ -15,9 +29,17 @@ describe('UserDetailsComponent shared save preflight', () => {
       imports: [UserDetailsComponent],
       providers: [
         ...provideComponentTesting(),
-        { provide: AuthService, useValue: {
-          currentUser$: of(resetActor), getCurrentUserSnapshot: () => resetActor, has: () => false,
-        } satisfies Pick<AuthService, 'currentUser$' | 'getCurrentUserSnapshot' | 'has'> },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser$: of(resetActor),
+            getCurrentUserSnapshot: () => resetActor,
+            has: () => false,
+          } satisfies Pick<
+            AuthService,
+            'currentUser$' | 'getCurrentUserSnapshot' | 'has'
+          >,
+        },
       ],
     }).compileComponents();
     provideResetLookups();
@@ -28,29 +50,59 @@ describe('UserDetailsComponent shared save preflight', () => {
   it('requires the username preflight before duplicate checking and allows a corrected username to proceed through saving', fakeAsync(() => {
     const person = resetVolunteer();
     const persisted = userSchema.parse({
-      id: person.id, userName: 'current.user', firstName: person.firstName,
-      patronymic: person.patronymic, lastName: person.lastName, roleId: 1, roleName: 'Editor',
-      isRestricted: false, causeOfRestriction: null, dateOfRestriction: null,
-      dateOfStart: person.dateOfStart, comment: null, address: person.address,
+      id: person.id,
+      userName: 'current.user',
+      firstName: person.firstName,
+      patronymic: person.patronymic,
+      lastName: person.lastName,
+      roleId: 2,
+      roleName: 'Manager',
+      isRestricted: false,
+      causeOfRestriction: null,
+      dateOfRestriction: null,
+      dateOfStart: person.dateOfStart,
+      comment: null,
+      address: person.address,
       orderedContacts: {
-        ...person.orderedContacts, phoneNumber: [{ id: 62, content: '+79991234567' }],
-        telegram: [{ id: 63, content: 'https://t.me/editor' }], telegramId: [{ id: 64, content: '#1234567' }],
+        ...person.orderedContacts,
+        phoneNumber: [{ id: 62, content: '+79991234567' }],
+        telegram: [{ id: 63, content: 'https://t.me/editor' }],
+        telegramId: [{ id: 64, content: '#1234567' }],
         telegramPhoneNumber: [{ id: 65, content: '+79991234567' }],
       },
       outdatedData: { names: [], userNames: [], contacts: {}, addresses: [] },
     });
+
+    const roles = [
+      { id: 1, name: 'Editor', passwordResetProtected: true },
+      { id: 2, name: 'Manager', passwordResetProtected: false },
+    ];
+
+    (
+      TestBed.inject(RoleService).getRolesNamesList as jasmine.Spy
+    ).and.returnValue(of({ data: roles }));
     const fixture = TestBed.createComponent(UserDetailsComponent);
     const component = fixture.componentInstance;
     const config = new UsersListComponent().userDialogConfig;
     fixture.componentRef.setInput('data', {
-      ...config, operation: 'view-edit', controlsDisable: true, object: persisted,
+      ...config,
+      operation: 'view-edit',
+      controlsDisable: true,
+      object: persisted,
       addressFilterParams: { ...config.addressFilterParams, readonly: true },
-      defaultAddressParams: { countryId: 143, regionId: 20, districtId: 30, localityId: 40 },
+      defaultAddressParams: {
+        countryId: 143,
+        regionId: 20,
+        districtId: 30,
+        localityId: 40,
+      },
     } satisfies typeof config);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     const baseUrl = `${environment.apiUrl}/api/users`;
-    const has = spyOn(TestBed.inject(AuthService), 'has').and.callFake(operation => operation === 'CHANGE_USER_PASSWORD');
+    const has = spyOn(TestBed.inject(AuthService), 'has').and.callFake(
+      (operation) => operation === 'CHANGE_USER_PASSWORD',
+    );
     const action = () => fixture.nativeElement.querySelector('button.password');
     expect(action()).toBeNull();
     component.onEditClick();
@@ -63,9 +115,41 @@ describe('UserDetailsComponent shared save preflight', () => {
     has.and.returnValue(false);
     fixture.detectChanges();
     expect(action()).toBeNull();
-    has.and.callFake(operation => operation === 'CHANGE_USER_PASSWORD');
+    has.and.callFake((operation) => operation === 'CHANGE_USER_PASSWORD');
     fixture.detectChanges();
     expect(action()).not.toBeNull();
+    // Hide reset when the target role is protected.
+    component.roles = [roles[0], { ...roles[1], passwordResetProtected: true }];
+    fixture.detectChanges();
+    expect(action()).toBeNull();
+
+    // Hide reset when role information is unavailable.
+    component.roles = [];
+    fixture.detectChanges();
+    expect(action()).toBeNull();
+
+    // Restore the ordinary target role.
+    component.roles = roles;
+    fixture.detectChanges();
+    expect(action()?.textContent).toContain('PASSWORD_UI.RESET');
+
+    // Unsaved role changes must not affect password reset availability.
+    component.mainForm.controls['roleId'].setValue(1);
+    fixture.detectChanges();
+
+    expect(component.existingOwner?.roleId).toBe(2);
+    expect(action()?.textContent).toContain('PASSWORD_UI.RESET');
+
+    // A protected persisted role remains protected.
+    component.roles = [roles[0], { ...roles[1], passwordResetProtected: true }];
+
+    fixture.detectChanges();
+    expect(action()).toBeNull();
+
+    component.mainForm.controls['roleId'].setValue(2);
+    component.roles = roles;
+    fixture.detectChanges();
+
     component.mainForm.controls['userName'].setValue('taken.user');
     component.mainForm.controls['comment'].setValue('Keep my edit');
     tick();
@@ -73,7 +157,9 @@ describe('UserDetailsComponent shared save preflight', () => {
     expect(component.IsSaveDisabledSignal()).toBeFalse();
 
     component.onSaveClick('justSave');
-    const taken = http.expectOne(`${baseUrl}/check-user-name?userName=taken.user&id=10`);
+    const taken = http.expectOne(
+      `${baseUrl}/check-user-name?userName=taken.user&id=10`,
+    );
     expect(taken.request.method).toBe('GET');
     http.expectNone(`${baseUrl}/check-user-data/`);
     http.expectNone(`${baseUrl}/update-user`);
@@ -88,7 +174,9 @@ describe('UserDetailsComponent shared save preflight', () => {
     component.mainForm.controls['userName'].setValue('available.user');
     tick();
     component.onSaveClick('justSave');
-    const available = http.expectOne(`${baseUrl}/check-user-name?userName=available.user&id=10`);
+    const available = http.expectOne(
+      `${baseUrl}/check-user-name?userName=available.user&id=10`,
+    );
     http.expectNone(`${baseUrl}/check-user-data/`);
     available.flush({ data: false });
     const duplicates = http.expectOne(`${baseUrl}/check-user-data/`);
@@ -96,18 +184,47 @@ describe('UserDetailsComponent shared save preflight', () => {
     duplicates.flush({ data: { duplicatesName: [], duplicatesContact: [] } });
     flushMicrotasks();
     const update = http.expectOne(`${baseUrl}/update-user`);
-    expect(updateUserDataSchema.safeParse(update.request.body).success).toBeTrue();
+    expect(
+      updateUserDataSchema.safeParse(update.request.body).success,
+    ).toBeTrue();
     expect(update.request.body).toEqual({
       id: persisted.id,
-      changingData: { main: { userName: 'available.user', comment: 'Keep my edit' }, address: null, contacts: null },
-      restoringData: { names: null, userNames: null, addresses: null, contacts: {} },
-      outdatingData: { names: null, userName: persisted.userName, address: null, contacts: null },
-      deletingData: { names: null, userNames: null, addresses: null, contacts: null },
+      changingData: {
+        main: { userName: 'available.user', comment: 'Keep my edit' },
+        address: null,
+        contacts: null,
+      },
+      restoringData: {
+        names: null,
+        userNames: null,
+        addresses: null,
+        contacts: {},
+      },
+      outdatingData: {
+        names: null,
+        userName: persisted.userName,
+        address: null,
+        contacts: null,
+      },
+      deletingData: {
+        names: null,
+        userNames: null,
+        addresses: null,
+        contacts: null,
+      },
     });
-    update.flush({ data: { ...persisted, userName: 'available.user', comment: 'Keep my edit' } });
+    update.flush({
+      data: {
+        ...persisted,
+        userName: 'available.user',
+        comment: 'Keep my edit',
+      },
+    });
     tick();
     expect(component.existingOwner?.userName).toBe('available.user');
-    expect(component.mainForm.controls['userName'].value).toBe('available.user');
+    expect(component.mainForm.controls['userName'].value).toBe(
+      'available.user',
+    );
     expect(component.isEditModeSignal()).toBeFalse();
     fixture.detectChanges();
     expect(action()).toBeNull();
@@ -118,9 +235,15 @@ describe('UserDetailsComponent shared save preflight', () => {
     spyOn(TestBed.inject(AuthService), 'has').and.returnValue(true);
     const fixture = TestBed.createComponent(UserDetailsComponent);
     const config = new UsersListComponent().userDialogConfig;
-    fixture.componentRef.setInput('data', { ...config, operation: 'create', object: null });
+    fixture.componentRef.setInput('data', {
+      ...config,
+      operation: 'create',
+      object: null,
+    });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('input[type=password]')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('input[type=password]'),
+    ).not.toBeNull();
     expect(fixture.nativeElement.querySelector('button.password')).toBeNull();
   });
 });

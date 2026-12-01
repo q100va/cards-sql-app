@@ -8,42 +8,72 @@ const replacement = 'SyntheticNext123';
 
 function signIn(mustChangePassword: boolean, operations: string[] = []) {
   const user = {
-    id: 123, userName: 'synthetic-reader', firstName: 'Synthetic', lastName: 'Reader',
-    roleId: 7, roleName: 'Reader', mustChangePassword,
+    id: 123,
+    userName: 'synthetic-reader',
+    firstName: 'Synthetic',
+    lastName: 'Reader',
+    roleId: 7,
+    roleName: 'Reader',
+    mustChangePassword,
   };
   cy.intercept('GET', `${API}/auth/permissions`, {
-    body: { data: operations.map((operation, index) => ({
-      id: index + 1, roleId: user.roleId, operation, access: true, disabled: false,
-    })) },
+    body: {
+      data: operations.map((operation, index) => ({
+        id: index + 1,
+        roleId: user.roleId,
+        operation,
+        access: true,
+        disabled: false,
+      })),
+    },
   }).as('passwordPermissions');
   cy.intercept('POST', `${API}/session/sign-in`, {
     body: { data: { user, token: 'synthetic_access_token', expiresIn: 900 } },
   }).as('passwordSignIn');
   cy.visitApp('/session/sign-in');
-  cy.get('[data-cy="sign-in-page"]', { timeout: Cypress.config('pageLoadTimeout') }).should('be.visible');
-  cy.wait('@passwordRefresh', { log: false }).its('response.statusCode').should('eq', 401);
+  cy.get('[data-cy="sign-in-page"]', {
+    timeout: Cypress.config('pageLoadTimeout'),
+  }).should('be.visible');
+  cy.wait('@passwordRefresh', { log: false })
+    .its('response.statusCode')
+    .should('eq', 401);
   cy.fillMatInput('[data-cy="user-input"]', user.userName);
   cy.fillMatInput('[data-cy="pass-input"]', original, { log: false });
   cy.get('[data-cy="submit-btn"]').click();
-  cy.wait('@passwordSignIn', { log: false }).its('response.statusCode').should('eq', 200);
+  cy.wait('@passwordSignIn', { log: false })
+    .its('response.statusCode')
+    .should('eq', 200);
 }
 
 if (String(Cypress.env('USE_STUBS')) === '1') {
   describe('Password management with synthetic API fixtures', () => {
     beforeEach(() => {
       cy.intercept('POST', `${API}/session/refresh`, {
-        statusCode: 401, body: { code: 'ERRORS.UNAUTHORIZED', data: null },
+        statusCode: 401,
+        body: { code: 'ERRORS.UNAUTHORIZED', data: null },
       }).as('passwordRefresh');
-      cy.intercept('POST', `${API}/client-logs`, { statusCode: 204, body: null });
+      cy.intercept('POST', `${API}/client-logs`, {
+        statusCode: 204,
+        body: null,
+      });
     });
 
     for (const mandatory of [false, true]) {
       it(`completes the ${mandatory ? 'mandatory' : 'profile'} password change and returns to sign-in`, () => {
         let attempt = 0;
-        cy.intercept('PATCH', `${API}/session/password`, request => {
-          expect(request.body).to.deep.equal({ currentPassword: original, newPassword: replacement });
+        cy.intercept('PATCH', `${API}/session/password`, (request) => {
+          expect(request.body).to.deep.equal({
+            currentPassword: original,
+            newPassword: replacement,
+          });
           if (++attempt === 1) {
-            request.reply({ statusCode: 422, body: { code: 'ERRORS.USER.CURRENT_PASSWORD_INVALID', data: null } });
+            request.reply({
+              statusCode: 422,
+              body: {
+                code: 'ERRORS.USER.CURRENT_PASSWORD_INVALID',
+                data: null,
+              },
+            });
           } else {
             request.reply({ body: { code: 'SUCCESS.UPDATED', data: null } });
           }
@@ -53,75 +83,142 @@ if (String(Cypress.env('USE_STUBS')) === '1') {
           cy.viewport(375, 667);
           cy.location('pathname').should('eq', '/session/password-change');
           cy.get('[data-cy=profileMenu]').should('not.exist');
-          cy.get('[data-cy=mandatory-password]').should('have.css', 'background-image').and('include', '/sign-in.jpg');
+          cy.get('[data-cy=mandatory-password]')
+            .should('have.css', 'background-image')
+            .and('include', '/sign-in.jpg');
           cy.get('[data-cy=cancel-password-change]').should('not.exist');
         } else {
           cy.location('pathname').should('eq', '/my-profile');
           cy.get('[data-cy=profileMenu]').click();
           cy.get('[data-cy=my-profile-link]').should('be.visible').click();
-          cy.get('[data-cy=my-profile]').should('contain.text', 'synthetic-reader');
+          cy.get('[data-cy=my-profile]').should(
+            'contain.text',
+            'synthetic-reader',
+          );
           cy.get('[data-cy=profile-change-password]').click();
-          cy.fillMatInput('#password-currentPassword', original, { log: false });
+          cy.fillMatInput('#password-currentPassword', original, {
+            log: false,
+          });
           cy.get('button[aria-controls=password-currentPassword]').click();
-          cy.get('#password-currentPassword').should('have.attr', 'type', 'text');
+          cy.get('#password-currentPassword').should(
+            'have.attr',
+            'type',
+            'text',
+          );
           cy.get('[data-cy=cancel-password-change]').click();
           cy.get('[data-cy=profile-change-password]').click();
-          cy.get('#password-currentPassword', { log: false }).should('have.value', '').and('have.attr', 'type', 'password');
+          cy.get('#password-currentPassword', { log: false })
+            .should('have.value', '')
+            .and('have.attr', 'type', 'password');
           cy.get('@selfChange.all').should('have.length', 0);
         }
         const submit = '[data-cy=password-change-form] button[type=submit]';
         cy.get(submit).should('be.disabled');
         cy.fillMatInput('#password-currentPassword', original, { log: false });
-        cy.fillMatInput('#password-newPassword', ' ' + replacement + ' ', { log: false });
+        cy.fillMatInput('#password-newPassword', ' ' + replacement + ' ', {
+          log: false,
+        });
         cy.fillMatInput('#password-confirmation', replacement, { log: false });
         cy.get(submit).should('be.enabled').click();
-        cy.wait('@selfChange', { log: false }).its('response.statusCode').should('eq', 422);
+        cy.wait('@selfChange', { log: false })
+          .its('response.statusCode')
+          .should('eq', 422);
         cy.get('[data-cy=password-change-error]').should('be.visible');
         if (!mandatory) {
           cy.get('[data-cy=cancel-password-change]').click();
-          cy.get('[data-cy=profile-change-password]').should('be.focused').click();
+          cy.get('[data-cy=profile-change-password]')
+            .should('be.focused')
+            .click();
           cy.get('[data-cy=password-change-error]').should('not.exist');
           cy.get(submit).should('be.disabled');
-          cy.fillMatInput('#password-currentPassword', original, { log: false });
-          cy.fillMatInput('#password-newPassword', ' ' + replacement + ' ', { log: false });
-          cy.fillMatInput('#password-confirmation', replacement, { log: false });
+          cy.fillMatInput('#password-currentPassword', original, {
+            log: false,
+          });
+          cy.fillMatInput('#password-newPassword', ' ' + replacement + ' ', {
+            log: false,
+          });
+          cy.fillMatInput('#password-confirmation', replacement, {
+            log: false,
+          });
         }
         cy.get(submit).click();
-        cy.wait('@selfChange', { log: false }).its('response.statusCode').should('eq', 200);
+        cy.wait('@selfChange', { log: false })
+          .its('response.statusCode')
+          .should('eq', 200);
         cy.location('pathname').should('eq', '/session/sign-in');
-        cy.get('[data-cy="sign-in-page"]', { timeout: Cypress.config('pageLoadTimeout') }).should('be.visible');
-        cy.get('[data-cy=password-changed]', { timeout: 10000 }).should('be.visible')
-          .and('contain.text', 'Password changed. Sign in with your new password.');
-        if (mandatory) cy.get('@passwordPermissions.all').should('have.length', 0);
+        cy.get('[data-cy="sign-in-page"]', {
+          timeout: Cypress.config('pageLoadTimeout'),
+        }).should('be.visible');
+        cy.get('[data-cy=password-changed]', { timeout: 10000 })
+          .should('be.visible')
+          .and(
+            'contain.text',
+            'Password changed. Sign in with your new password.',
+          );
+        if (mandatory)
+          cy.get('@passwordPermissions.all').should('have.length', 0);
         cy.get('@passwordRefresh.all').should('have.length', 1);
       });
     }
 
     it('confirms an administrative reset and reveals the temporary password only on request', () => {
-      cy.intercept('POST', `${API}/users/get-users`, { fixture: 'users-permissions.json' }).as('resetUsers');
-      cy.fixture<UsersFixture>('users-permissions.json').then(fixture => {
-        cy.intercept('GET', `${API}/users/get-user-by-id/71`, { body: { data: fixture.data.list[0] } }).as('resetTarget');
+      cy.intercept('GET', `${API}/roles/get-roles-names-list`, {
+        body: {
+          data: [
+            { id: 7, name: 'Reader', passwordResetProtected: true },
+            { id: 999, name: 'Fixture role', passwordResetProtected: false },
+          ],
+        },
+      }).as('resetRoles');
+      cy.intercept('POST', `${API}/users/get-users`, {
+        fixture: 'users-permissions.json',
+      }).as('resetUsers');
+      cy.fixture<UsersFixture>('users-permissions.json').then((fixture) => {
+        cy.intercept('GET', `${API}/users/get-user-by-id/71`, {
+          body: { data: fixture.data.list[0] },
+        }).as('resetTarget');
       });
       const temporaryPassword = 'Ab2'.repeat(8);
-      cy.intercept('PATCH', `${API}/users/reset-password`, request => {
+      cy.intercept('PATCH', `${API}/users/reset-password`, (request) => {
         expect(request.body).to.deep.equal({ userId: 71 });
-        request.reply({ body: { code: 'SUCCESS.UPDATED', data: { temporaryPassword } } });
+        request.reply({
+          body: { code: 'SUCCESS.UPDATED', data: { temporaryPassword } },
+        });
       }).as('passwordReset');
-      signIn(false, ['VIEW_FULL_USERS_LIST', 'EDIT_USER', 'CHANGE_USER_PASSWORD']);
+      signIn(false, [
+        'VIEW_FULL_USERS_LIST',
+        'EDIT_USER',
+        'CHANGE_USER_PASSWORD',
+      ]);
       cy.wait('@resetUsers');
-      cy.contains('app-users-list tr.mat-mdc-row', 'permission-fixture').find('td.mat-column-actions button').click();
+      cy.contains('app-users-list tr.mat-mdc-row', 'permission-fixture')
+        .find('td.mat-column-actions button')
+        .click();
       cy.contains('button.mat-mdc-menu-item', 'open card').click();
       cy.wait('@resetTarget');
-      cy.contains('.mat-mdc-dialog-container button', 'Reset password').should('not.exist');
+      cy.contains('.mat-mdc-dialog-container button', 'Reset password').should(
+        'not.exist',
+      );
       cy.get('.mat-mdc-dialog-container button[title="Edit"]').click();
       cy.contains('.mat-mdc-dialog-container button', 'Reset password').click();
-      cy.get('[data-cy=reset-password-dialog]').should('contain.text', 'permission-fixture');
+      cy.get('[data-cy=reset-password-dialog]').should(
+        'contain.text',
+        'permission-fixture',
+      );
       cy.get('@passwordReset.all').should('have.length', 0);
       cy.get('[data-cy=confirm-password-reset]').click();
-      cy.wait('@passwordReset', { log: false }).its('response.statusCode').should('eq', 200);
-      cy.get('[data-cy=temporary-password]').should('not.contain.text', temporaryPassword);
+      cy.wait('@passwordReset', { log: false })
+        .its('response.statusCode')
+        .should('eq', 200);
+      cy.get('[data-cy=temporary-password]').should(
+        'not.contain.text',
+        temporaryPassword,
+      );
       cy.get('[data-cy=reveal-temporary-password]').click();
-      cy.get('[data-cy=temporary-password]').should('contain.text', temporaryPassword);
+      cy.get('[data-cy=temporary-password]').should(
+        'contain.text',
+        temporaryPassword,
+      );
       cy.get('[data-cy=close-password-reset]').click();
       cy.get('[data-cy=temporary-password]').should('not.exist');
       cy.get('@passwordReset.all').should('have.length', 1);

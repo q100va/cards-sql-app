@@ -13,6 +13,7 @@ import { OPERATIONS, OPERATION_FLAG } from "../shared/operations.js";
 import CustomError from "../shared/customError.js";
 
 import * as roleSchemas from "../../shared/dist/schemas/role.schema.js";
+import { getResetProtectedRoleIds } from "../security/password-reset-authority.js";
 
 
 const router = Router();
@@ -282,17 +283,25 @@ async function changeRoleOperation(
 }
 
 router.get(
-  "/get-roles-names-list",
+  '/get-roles-names-list',
   requireAuth,
   requireAny('ADD_NEW_USER', 'EDIT_USER', 'VIEW_LIMITED_USERS_LIST'),
   async (req, res, next) => {
     try {
       const roles = await Role.findAll({
-        attributes: ["id", "name"],
-        order: [["name", "ASC"]],
+        attributes: ['id', 'name'],
+        order: [['name', 'ASC']],
         raw: true,
       });
-      res.status(200).send({ data: roles });
+
+      const protectedRoleIds = await getResetProtectedRoleIds();
+
+      const data = roles.map((role) => ({
+        ...role,
+        passwordResetProtected: protectedRoleIds.has(role.id),
+      }));
+
+      res.status(200).send({ data });
     } catch (error) {
       error.code = error.code ?? 'ERRORS.DATA_FETCH_FAILED';
       next(error);

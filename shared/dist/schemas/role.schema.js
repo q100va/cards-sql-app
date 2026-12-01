@@ -94,6 +94,7 @@ const roleShortSchema = z
     .object({
     id: positiveInt,
     name: roleNameValueSchema,
+    passwordResetProtected: z.boolean(),
 })
     .strict();
 export const rolesNamesListSchema = z.array(roleShortSchema);

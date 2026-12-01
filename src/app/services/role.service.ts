@@ -13,6 +13,7 @@ import {
   roleAccessesSchema,
   rolesListSchema,
   rolesNamesListSchema,
+  RoleShort,
 } from '../../../shared/schemas/role.schema';
 import {
   validateNoSchemaResponse,
@@ -37,23 +38,23 @@ export class RoleService {
   checkRoleName(name: string): Observable<ApiResponse<boolean>> {
     return this.http
       .get<RawApiResponse>(
-        `${this.BASE_URL}/check-role-name/${encodeURIComponent(name)}`
+        `${this.BASE_URL}/check-role-name/${encodeURIComponent(name)}`,
       )
       .pipe(
-         validateResponse(z.boolean()),
+        validateResponse(z.boolean()),
         this.msgWrapper.messageTap('warn', {
           source: 'CreateRoleDialog',
           stage: 'checkRoleName',
           nameLen: name.length,
         }),
-        catchError(this.handleError)
+        catchError(this.handleError),
       );
   }
 
   // Create a new role.
   createRole(
     name: string,
-    description: string
+    description: string,
   ): Observable<ApiResponse<string>> {
     return this.http
       .post<RawApiResponse>(`${this.BASE_URL}/create-role`, {
@@ -65,14 +66,12 @@ export class RoleService {
         this.msgWrapper.messageTap('success', undefined, (res) => ({
           name: res.data,
         })),
-        catchError(this.handleError)
+        catchError(this.handleError),
       );
   }
 
   // Update role name/description.
-  updateRole(
-    role: Role
-  ): Observable<ApiResponse<Role>> {
+  updateRole(role: Role): Observable<ApiResponse<Role>> {
     return this.http
       .patch<RawApiResponse>(`${this.BASE_URL}/update-role`, role)
       .pipe(
@@ -80,7 +79,7 @@ export class RoleService {
         this.msgWrapper.messageTap('success', undefined, (res) => ({
           name: res.data.name,
         })),
-        catchError(this.handleError)
+        catchError(this.handleError),
       );
   }
 
@@ -88,13 +87,14 @@ export class RoleService {
   updateRoleAccess(
     value: boolean,
     roleId: number,
-    operation: Operation
+    operation: Operation,
   ): Observable<ApiResponse<{ object: string; ops: RoleAccess[] }>> {
     return this.http
-      .patch<RawApiResponse>(
-        `${this.BASE_URL}/update-role-access`,
-        { access: value, roleId, operation }
-      )
+      .patch<RawApiResponse>(`${this.BASE_URL}/update-role-access`, {
+        access: value,
+        roleId,
+        operation,
+      })
       .pipe(validateResponse(roleAccessesSchema), catchError(this.handleError));
   }
 
@@ -103,21 +103,17 @@ export class RoleService {
     ApiResponse<{ roles: Role[]; operations: Operation[] }>
   > {
     return this.http
-      .get<RawApiResponse>(
-        `${this.BASE_URL}/get-roles`
-      )
+      .get<RawApiResponse>(`${this.BASE_URL}/get-roles`)
       .pipe(validateResponse(rolesListSchema), catchError(this.handleError));
   }
 
   // Get id/name pairs for dropdowns.
-  getRolesNamesList(): Observable<ApiResponse<{ id: number; name: string }[]>> {
+  getRolesNamesList(): Observable<ApiResponse<RoleShort[]>> {
     return this.http
-      .get<RawApiResponse>(
-        `${this.BASE_URL}/get-roles-names-list`
-      )
+      .get<RawApiResponse>(`${this.BASE_URL}/get-roles-names-list`)
       .pipe(
         validateResponse(rolesNamesListSchema),
-        catchError(this.handleError)
+        catchError(this.handleError),
       );
   }
 
@@ -126,8 +122,8 @@ export class RoleService {
     return this.http
       .get<RawApiResponse>(
         `${this.BASE_URL}/check-role-before-delete/${encodeURIComponent(
-          String(id)
-        )}`
+          String(id),
+        )}`,
       )
       .pipe(
         validateNoSchemaResponse<number>('isNumber'),
@@ -139,9 +135,9 @@ export class RoleService {
             roleId: id,
             amountOfUsers: res.data,
           }),
-          (res) => ({ count: res.data })
+          (res) => ({ count: res.data }),
         ),
-        catchError(this.handleError)
+        catchError(this.handleError),
       );
   }
 
@@ -149,12 +145,12 @@ export class RoleService {
   deleteRole(id: number): Observable<ApiResponse<null>> {
     return this.http
       .delete<RawApiResponse>(
-        `${this.BASE_URL}/delete-role/${encodeURIComponent(String(id))}`
+        `${this.BASE_URL}/delete-role/${encodeURIComponent(String(id))}`,
       )
       .pipe(
         validateNoSchemaResponse<null>('isNull'),
         this.msgWrapper.messageTap('success'),
-        catchError(this.handleError)
+        catchError(this.handleError),
       );
   }
 }

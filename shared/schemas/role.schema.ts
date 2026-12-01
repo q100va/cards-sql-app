@@ -106,6 +106,7 @@ const roleShortSchema = z
   .object({
     id: positiveInt,
     name: roleNameValueSchema,
+    passwordResetProtected: z.boolean(),
   })
   .strict();
 
@@ -114,3 +115,4 @@ export const rolesNamesListSchema = z.array(roleShortSchema);
 export type Role = z.infer<typeof roleSchema>;
 export type RoleAccess = z.infer<typeof roleAccessSchema>;
 export type Operation = z.infer<typeof operationSchema>;
+export type RoleShort = z.infer<typeof roleShortSchema>;
