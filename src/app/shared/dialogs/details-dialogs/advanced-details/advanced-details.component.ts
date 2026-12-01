@@ -1,9 +1,4 @@
-import {
-  Component,
-  inject,
-  signal,
-  DestroyRef,
-} from '@angular/core';
+import { Component, inject, signal, DestroyRef } from '@angular/core';
 import {
   FormControl,
   FormArray,
@@ -121,12 +116,7 @@ import {
 } from '../../../../../../shared/schemas/user.schema';
 import { zodValidator } from '../../../../utils/zod-validator';
 import { sanitizeText } from '../../../../utils/sanitize-text';
-import {
-  debounceTime,
-  finalize,
-  Observable,
-  of,
-} from 'rxjs';
+import { debounceTime, finalize, Observable, of } from 'rxjs';
 import { DefaultAddressParams } from '../../../../../../shared/schemas/toponym.schema';
 import { AuthUser } from '../../../../../../shared/schemas/auth.schema';
 import { AuthService } from '../../../../services/auth.service';
@@ -137,6 +127,7 @@ import { buildDraft } from '../../../../utils/owner-draft.builder';
 import { reconcileOwnerRestoration } from '../../../../utils/owner-restoration-reconcile.util';
 import { OwnerRestorationGuardService } from '../../../../services/owner-restoration-guard.service';
 import { OwnerChangesPlannerService } from '../../../../services/owner-changes-planner.service';
+import { RoleShort } from '../../../../../../shared/schemas/role.schema';
 
 @Component({
   selector: 'app-advanced-details',
@@ -276,7 +267,7 @@ export class AdvancedDetailsComponent<
   sanitizeText = sanitizeText;
 
   // Data
-  roles!: { id: number; name: string }[];
+  roles: RoleShort[] = [];
 
   restoringDataDraft!: RestoringByKind<K>;
   deletingDataDraft!: DeletingByKind<K>;
@@ -546,8 +537,6 @@ export class AdvancedDetailsComponent<
         !this.deletingSignal() &&
         this.data().operation === 'view-edit');
 
-
-
     this.IsSaveDisabledSignal.set(disabled);
     this.emittedIsSaveDisabled.emit(disabled);
   }
@@ -564,7 +553,8 @@ export class AdvancedDetailsComponent<
       ] as OwnerContacts;
 
       for (const type of this.contactTypes) {
-        const current: (string | null | undefined)[] = this.getFormArray(type).getRawValue();
+        const current: (string | null | undefined)[] =
+          this.getFormArray(type).getRawValue();
         if (hasContactChanges(ordered?.[type] ?? [], current)) return true;
       }
       return false;
@@ -574,8 +564,12 @@ export class AdvancedDetailsComponent<
 
   // Compare address selection against original address (country/region/district/locality)
   addressChangeValidation(): boolean {
-    return hasAddressSelectionChanges(this.existingOwner!.address, this.addressFilter()) ||
-      this.homeAddressChangeValidation();
+    return (
+      hasAddressSelectionChanges(
+        this.existingOwner!.address,
+        this.addressFilter(),
+      ) || this.homeAddressChangeValidation()
+    );
   }
 
   homeAddressChangeValidation() {
@@ -638,7 +632,6 @@ export class AdvancedDetailsComponent<
       'names' in this.restoringDataDraft &&
       'names' in this.existingOwner!.outdatedData
     ) {
-
       if (this.restoringDataDraft.names !== null) {
         const nameId = this.restoringDataDraft.names![0];
         const restoredValue = this.existingOwner!.outdatedData.names.find(
@@ -646,7 +639,6 @@ export class AdvancedDetailsComponent<
         );
         if ('names' in this.outdatedDataDraft && restoredValue) {
           this.outdatedDataDraft.names.push(restoredValue);
-
         }
       }
 
@@ -667,7 +659,10 @@ export class AdvancedDetailsComponent<
   }
 
   protected setHomePostalAddress(
-    address: Pick<Home['address'], 'postalCode' | 'postalName' | 'postalAddressPart'>,
+    address: Pick<
+      Home['address'],
+      'postalCode' | 'postalName' | 'postalAddressPart'
+    >,
   ) {
     this.mainForm.patchValue({
       postalCode: address.postalCode,
@@ -890,7 +885,8 @@ export class AdvancedDetailsComponent<
                 await this.savingFlow(intent);
               },
               reject: () => {
-                if (this.isCurrentSaveIntent(intent)) this.emitShowSpinner(false);
+                if (this.isCurrentSaveIntent(intent))
+                  this.emitShowSpinner(false);
               },
             });
           } else {
@@ -977,7 +973,6 @@ export class AdvancedDetailsComponent<
 
     // Names
     if (this.isPersonContext()) {
-
       const res = await this.ownerRestorationGuardService.checkNames(
         this.outdatedDataDraft.names,
         this.ownerDraft,
@@ -1172,7 +1167,8 @@ export class AdvancedDetailsComponent<
           ...changes,
         };
       // The planner keeps a form string; archival requests use the schema's object wrapper.
-      this.outdatingData.officialName = outdating === null ? null : { officialName: outdating };
+      this.outdatingData.officialName =
+        outdating === null ? null : { officialName: outdating };
     }
 
     // Contacts
@@ -1328,12 +1324,15 @@ export class AdvancedDetailsComponent<
     ) as OutdatedByKind<K>;
   }
 
-  saveUpdatedOwner(upgradedOwnerData: {
-    changingData: ChangingByKind<K>;
-    restoringData: RestoringByKind<K>;
-    outdatingData: OutdatingByKind<K>;
-    deletingData: DeletingByKind<K>;
-  }, intent = this.saveIntent) {
+  saveUpdatedOwner(
+    upgradedOwnerData: {
+      changingData: ChangingByKind<K>;
+      restoringData: RestoringByKind<K>;
+      outdatingData: OutdatingByKind<K>;
+      deletingData: DeletingByKind<K>;
+    },
+    intent = this.saveIntent,
+  ) {
     if (!this.isCurrentSaveIntent(intent)) return;
     const service = this.getService();
     service
@@ -1395,13 +1394,8 @@ export class AdvancedDetailsComponent<
               this.outdatedDataDraft.addresses.length > 0,
           );
 
-          this.addressFilterComponent.onChangeMode(
-            'view',
-            this.data().defaultAddressParams!,
-          );
-
           this.emitShowSpinner(false);
-          this.changeToViewMode(null);
+          this.changeToViewMode(this.data().defaultAddressParams!);
           this.setInitialValues('view');
         },
         error: (err) => {
@@ -1453,7 +1447,9 @@ export class AdvancedDetailsComponent<
   }
 
   checkUserName(_intent = this.saveIntent) {}
-  get passwordAction(): string | null { return null; }
+  get passwordAction(): string | null {
+    return null;
+  }
   onChangePasswordClick() {}
   onAddInstituteClick() {}
   getRowSpanForUserNames() {

@@ -246,4 +246,167 @@ describe('UserDetailsComponent shared save preflight', () => {
     ).not.toBeNull();
     expect(fixture.nativeElement.querySelector('button.password')).toBeNull();
   });
+
+  it('preserves the address and resets the initial values after saving a role change', fakeAsync(() => {
+    const person = resetVolunteer();
+    const persisted = userSchema.parse({
+      id: person.id,
+      userName: 'current.user',
+      firstName: person.firstName,
+      patronymic: person.patronymic,
+      lastName: person.lastName,
+      roleId: 2,
+      roleName: 'Manager',
+      isRestricted: false,
+      causeOfRestriction: null,
+      dateOfRestriction: null,
+      dateOfStart: person.dateOfStart,
+      comment: null,
+      address: person.address,
+      orderedContacts: {
+        ...person.orderedContacts,
+        phoneNumber: [{ id: 62, content: '+79991234567' }],
+        telegram: [{ id: 63, content: 'https://t.me/editor' }],
+        telegramId: [{ id: 64, content: '#1234567' }],
+        telegramPhoneNumber: [{ id: 65, content: '+79991234567' }],
+      },
+      outdatedData: { names: [], userNames: [], contacts: {}, addresses: [] },
+    });
+
+    const roles = [
+      { id: 1, name: 'Editor', passwordResetProtected: true },
+      { id: 2, name: 'Manager', passwordResetProtected: false },
+    ];
+
+    (
+      TestBed.inject(RoleService).getRolesNamesList as jasmine.Spy
+    ).and.returnValue(of({ data: roles }));
+
+    (
+      TestBed.inject(AddressService).getListOfToponyms as jasmine.Spy
+    ).and.callFake(
+      (_ids, type: 'countries' | 'regions' | 'districts' | 'localities') =>
+        of({
+          data: [
+            {
+              id: {
+                countries: 143,
+                regions: 20,
+                districts: 30,
+                localities: 40,
+              }[type],
+              name: type,
+            },
+          ],
+        }).pipe(delay(10)),
+    );
+
+    const fixture = TestBed.createComponent(UserDetailsComponent);
+    const component = fixture.componentInstance;
+    const config = new UsersListComponent().userDialogConfig;
+
+    const addressParams = {
+      countryId: 143,
+      regionId: 20,
+      districtId: 30,
+      localityId: 40,
+    };
+
+    fixture.componentRef.setInput('data', {
+      ...config,
+      operation: 'view-edit',
+      controlsDisable: true,
+      object: persisted,
+      addressFilterParams: { ...config.addressFilterParams, readonly: true },
+      defaultAddressParams: { ...addressParams },
+    } satisfies typeof config);
+
+    fixture.detectChanges();
+    tick(100);
+    fixture.detectChanges();
+
+    const addressFilter = component['addressFilterComponent'];
+    expect(addressFilter).toBeDefined();
+
+    const expectAddressPreserved = () => {
+      expect(addressFilter.form.getRawValue()).toEqual(
+        jasmine.objectContaining({
+          country: 143,
+          region: 20,
+          district: 30,
+          locality: 40,
+        }),
+      );
+    };
+
+    // Verify the original address in view mode.
+    expectAddressPreserved();
+
+    component.onEditClick();
+    tick(100);
+    fixture.detectChanges();
+
+    expectAddressPreserved();
+
+    // Change only the user's role.
+    component.mainForm.controls['roleId'].setValue(1);
+    tick();
+    fixture.detectChanges();
+
+    expect(component.mainForm.valid).toBeTrue();
+    expect(component.IsSaveDisabledSignal()).toBeFalse();
+
+    const http = TestBed.inject(HttpTestingController);
+    const baseUrl = `${environment.apiUrl}/api/users`;
+
+    component.onSaveClick('justSave');
+
+    const preflight = http.match((req) =>
+      req.url.startsWith(`${baseUrl}/check-user-name`),
+    );
+
+    preflight.forEach((req) => req.flush({ data: false }));
+
+    const duplicates = http.expectOne(`${baseUrl}/check-user-data/`);
+    duplicates.flush({
+      data: { duplicatesName: [], duplicatesContact: [] },
+    });
+
+    flushMicrotasks();
+
+    const update = http.expectOne(`${baseUrl}/update-user`);
+
+    expect(
+      updateUserDataSchema.safeParse(update.request.body).success,
+    ).toBeTrue();
+
+    expect(update.request.body.changingData.main.roleId).toBe(1);
+    expect(update.request.body.changingData.address).toBeNull();
+
+    update.flush({
+      data: {
+        ...persisted,
+        roleId: 1,
+        roleName: 'Editor',
+      },
+    });
+
+    tick(100);
+    fixture.detectChanges();
+
+    // Verify the saved user and restored view state.
+    expect(component.existingOwner?.roleId).toBe(1);
+    expect(component.isEditModeSignal()).toBeFalse();
+    expect(component.showSpinner()).toBeFalse();
+    expectAddressPreserved();
+
+    // Re-enter edit mode without making any changes.
+    component.onEditClick();
+    tick(100);
+    fixture.detectChanges();
+
+    expectAddressPreserved();
+    expect(component.mainForm.controls['roleId'].value).toBe(1);
+    expect(component.IsSaveDisabledSignal()).toBeTrue();
+  }));
 });
