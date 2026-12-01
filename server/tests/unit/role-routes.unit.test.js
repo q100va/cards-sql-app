@@ -5,7 +5,7 @@ import express from 'express';
 import request from 'supertest';
 import { Op } from 'sequelize';
 
-import { OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
+import { MANAGED_OPERATIONS as OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
 
 const fakeTx = { id: 'test-transaction' };
 

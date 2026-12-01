@@ -9,7 +9,7 @@ import { requireOperation, requireAny } from '../middlewares/require-permission.
 
 import { withTransaction } from "../controllers/with-transaction.js";
 
-import { OPERATIONS, OPERATION_FLAG } from "../shared/operations.js";
+import { MANAGED_OPERATIONS, OPERATION_FLAG } from "../shared/operations.js";
 import CustomError from "../shared/customError.js";
 
 import * as roleSchemas from "../../shared/dist/schemas/role.schema.js";
@@ -60,7 +60,7 @@ router.post(
         const role = await Role.create({ name, description }, { transaction: t });
 
         // Seed all operations for the role
-        const permissionRows = OPERATIONS.map((operation) => ({
+        const permissionRows = MANAGED_OPERATIONS.map((operation) => ({
           name: operation.operation,
           roleId: role.id,
           access: false,
@@ -116,7 +116,10 @@ router.patch(
   validateRequest(roleSchemas.roleChangeAccessSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { access, roleId, operation } = req.body;
+      const { access, roleId } = req.body;
+      // Group membership and flags come from the registry, not request metadata.
+      const operation = MANAGED_OPERATIONS.find(item => item.operation === req.body.operation.operation);
+      if (!operation) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
       const updatedOperationsMap = await withTransaction(async (t) => {
         const opsMap = new Map();
@@ -125,10 +128,10 @@ router.patch(
         await changeRoleOperation(roleId, operation, access, opsMap, t);
 
         // Find related ops for the same object and the "super" (ALL_OPS) op
-        const relatedOps = OPERATIONS.filter(
+        const relatedOps = MANAGED_OPERATIONS.filter(
           (item) => item.object === operation.object && !item.accessToAllOps
         );
-        const superAccessOperation = OPERATIONS.find(
+        const superAccessOperation = MANAGED_OPERATIONS.find(
           (item) => item.object === operation.object && item.accessToAllOps
         );
 
@@ -340,7 +343,7 @@ router.get(
       });
 
       // Start with a copy of all available operations
-      const listOfOperations = OPERATIONS.map((op) => ({
+      const listOfOperations = MANAGED_OPERATIONS.map((op) => ({
         ...op,
         rolesAccesses: [],
       }));

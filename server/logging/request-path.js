@@ -1,5 +1,6 @@
 export const VOLUNTEERS_API_PATH = '/api/volunteers';
 export const CONTACT_SEARCH_ROUTE = '/search-contacts/:q';
+export const USERS_IMPORT_PREVIEW_PATH = '/api/users/import/preview';
 const contactNamespace = VOLUNTEERS_API_PATH + '/search-contacts';
 const contactPath = /\/api\/volunteers\/search-contacts(?=\/|\?|$)/i;
 
@@ -15,6 +16,11 @@ export function isContactSearchRequest(req) {
 export function isCredentialRequest(req) {
   const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '');
   return /^\/api\/(?:session(?:\/|$)|users\/(?:create-user|change-password|reset-password)\/?$)/i.test(path);
+}
+
+export function isUsersImportPreviewRequest(req) {
+  const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '');
+  return path.toLowerCase().replace(/\/$/, '') === USERS_IMPORT_PREVIEW_PATH;
 }
 
 export function requestLogPath(req) {

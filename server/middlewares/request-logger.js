@@ -1,7 +1,7 @@
 import pinoHttp from 'pino-http';
 
 import logger from '../logging/logger.js';
-import { isContactSearchRequest, isCredentialRequest, requestLogPath } from '../logging/request-path.js';
+import { isContactSearchRequest, isCredentialRequest, isUsersImportPreviewRequest, requestLogPath } from '../logging/request-path.js';
 
 export const requestLoggerOptions = {
   logger,
@@ -53,10 +53,11 @@ export const requestLoggerOptions = {
     `ERROR ${req.method} ${requestLogPath(req)} → ${
       res.statusCode || 500
     }: ${isContactSearchRequest(req) ? 'Contact search request failed' :
-      isCredentialRequest(req) ? 'Credential request failed' : (error?.message ?? 'Unknown error')}`,
+      isCredentialRequest(req) ? 'Credential request failed' :
+      isUsersImportPreviewRequest(req) ? 'Users import preview failed' : (error?.message ?? 'Unknown error')}`,
 
   customErrorObject: (req, _res, _error, entry) => {
-    if (!isContactSearchRequest(req) && !isCredentialRequest(req)) return entry;
+    if (!isContactSearchRequest(req) && !isCredentialRequest(req) && !isUsersImportPreviewRequest(req)) return entry;
     const { err, ...safeEntry } = entry;
     return safeEntry;
   },

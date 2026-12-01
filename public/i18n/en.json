@@ -1471,6 +1471,7 @@
   },
 
   "OBJECT": {
+    "DATA_IMPORT": "Data import",
     "RECIPIENTS": "Greeting recipients",
     "REPORTS": "Reports",
     "TOPONYMS": "Countries\nRegions\nDistricts\nLocalities",
@@ -1484,6 +1485,9 @@
     "OCCASIONS": "Occasions"
   },
   "OPS": {
+    "IMPORT_USERS": {
+      "NAME": "Import users"
+    },
     "BULK_CREATE": {
       "NAME": "Create a list"
     },

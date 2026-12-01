@@ -2,7 +2,8 @@ import { makeAccessToken } from './factories/access-token.js';
 
 import { Role, RolePermission } from '../../models/index.js';
 
-import { OPERATIONS } from '../../shared/operations.js';
+import { IMPORT_USERS_OPERATION, MANAGED_OPERATIONS as OPERATIONS, OPERATIONS as bootstrapOperations } from '../../shared/operations.js';
+import { syncRolePermissionsFor } from '../../controllers/sync-permissions.js';
 
 import { createRole, seedOperationsForRole, createRoleWithOperations } from './factories/role.js';
 import { createUserInstance } from './factories/user.js';
@@ -86,6 +87,32 @@ describe('roles API', () => {
 
     expect(fullView.disabled).toBe(true);
     expect(limitedView.disabled).toBe(false);
+  });
+
+  test('syncs import access off and requires an explicit Roles UI grant', async () => {
+    const target = await createRole();
+    const { token } = await createAuthorizedRole(['EDIT_ROLE', 'VIEW_LIMITED_ROLES_LIST']);
+    const endpoint = '/api/roles/update-role-access';
+    const importAccess = () => RolePermission.findOne({ where: { roleId: target.id, name: IMPORT_USERS_OPERATION } });
+    const usersGroup = OPERATIONS.find(operation => operation.operation === 'ALL_OPS_USERS');
+
+    expect(bootstrapOperations.some(operation => operation.operation === IMPORT_USERS_OPERATION)).toBe(false);
+    await syncRolePermissionsFor(target.id);
+    expect(await importAccess()).toMatchObject({ access: false, disabled: false });
+    const roles = await auth(global.api.get('/api/roles/get-roles'), token).expect(200);
+    const importOperation = roles.body.data.operations.find(operation => operation.operation === IMPORT_USERS_OPERATION);
+    expect(importOperation).toMatchObject({ object: 'data-import', accessToAllOps: false });
+
+    await auth(global.api.patch(endpoint), token).send({
+      access: true, roleId: target.id, operation: { ...usersGroup, object: importOperation.object, rolesAccesses: [] },
+    }).expect(200);
+    expect(await importAccess()).toMatchObject({ access: false });
+
+    await auth(global.api.patch(endpoint), token).send({
+      access: true, roleId: target.id, operation: importOperation,
+    }).expect(200);
+    await syncRolePermissionsFor(target.id);
+    expect(await importAccess()).toMatchObject({ access: true });
   });
 
   test('updates an existing role', async () => {

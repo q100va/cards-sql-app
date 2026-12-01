@@ -32,14 +32,13 @@ import { changeOwnPassword } from '../security/password-change.js';
 import { RESET_PASSWORD_OPERATION, resetUserPassword } from '../security/password-reset.js';
 import * as userSchemas from "../../shared/dist/schemas/user.schema.js";
 
-import { buildUserSearchContent } from '../controllers/ctrl-user-search-content.js';
+import { persistNewUser } from '../controllers/create-user.js';
 import { hashPassword } from "../security/passwords.mjs";
 import { withTransaction } from "../controllers/with-transaction.js";
 import {
   collectFlatContacts,
   findDuplicateContacts,
   fullName,
-  saveOwnerContactsAndAddress,
 } from "../controllers/ctrl-create-owner-contacts-address.js";
 import {
   createOutdatedSearchStringFor,
@@ -180,37 +179,8 @@ router.post(
         const role = await Role.findByPk(creatingUser.roleId, { transaction });
         if (!role) throw new CustomError('ERRORS.USER.ROLE_REQUIRED', 422);
 
-        const hashed = await hashPassword(creatingUser.password);
-        const user = await User.create(
-          {
-            userName: creatingUser.userName,
-            password: hashed,
-            firstName: creatingUser.firstName,
-            patronymic: creatingUser.patronymic,
-            lastName: creatingUser.lastName,
-            roleId: creatingUser.roleId,
-            comment: creatingUser.comment,
-            isRestricted: creatingUser.isRestricted,
-            causeOfRestriction: creatingUser.causeOfRestriction,
-            dateOfRestriction: creatingUser.dateOfRestriction,
-          },
-          { transaction },
-        );
-
-        await saveOwnerContactsAndAddress(
-          'user',
-          user,
-          creatingUser,
-          { UserContact, UserAddress },
-          transaction,
-        );
-
-        const searchString = await buildUserSearchContent(user.id, transaction);
-        await UserSearch.create(
-          { userId: user.id, content: searchString },
-          { transaction },
-        );
-
+        const passwordHash = await hashPassword(creatingUser.password);
+        const user = await persistNewUser(creatingUser, { passwordHash, roleId: role.id }, transaction);
         return user.userName;
       });
 

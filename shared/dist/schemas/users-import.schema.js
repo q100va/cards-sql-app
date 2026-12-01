@@ -1,8 +1,26 @@
 import { z } from 'zod';
 import { emailSchema, phoneNumberSchema, telegramIdSchema, telegramNicknameSchema, } from './common.schema.js';
+import { importIssueSchema, importSourceSummarySchema } from './import.schema.js';
 import { userBlockingSchema, userDraftSchema } from './user.schema.js';
 export const usersImportRoles = ['Distributor', 'Manager', 'Dobroru', 'Coordinator'];
 const importRole = z.enum(usersImportRoles);
+export const USERS_IMPORT_PREVIEW_ISSUE = {
+    missingRole: 'USERS_IMPORT.MISSING_ROLE',
+    protectedRole: 'USERS_IMPORT.PROTECTED_ROLE',
+    existingUsername: 'USERS_IMPORT.EXISTING_USERNAME',
+    equivalentUsername: 'USERS_IMPORT.DATABASE_EQUIVALENT_USERNAME',
+};
+export const usersImportPreviewSchema = importSourceSummarySchema.extend({
+    databaseValidation: z.enum(['not_checked', 'failed', 'passed']),
+    databaseErrors: z.array(importIssueSchema.extend({ severity: z.literal('error') })),
+    roleSummary: z.array(z.strictObject({
+        roleName: importRole,
+        records: z.number().int().positive(),
+        status: z.enum(['allowed', 'missing', 'protected']),
+    })),
+    eligibleForConfirmation: z.boolean(),
+});
+export const usersImportPreviewResponseSchema = z.strictObject({ data: usersImportPreviewSchema });
 export const USERS_IMPORT_ISSUE = {
     fileTooLarge: 'IMPORT.FILE_TOO_LARGE',
     invalidJson: 'IMPORT.INVALID_JSON',

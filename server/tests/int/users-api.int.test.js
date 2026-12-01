@@ -4,12 +4,15 @@ import { makeAccessToken } from './factories/access-token.js';
 import {
   RefreshToken,
   User,
+  UserAddress,
   UserContact,
   UserSearch,
   VolunteerSubscription,
 } from '../../models/index.js';
 
 import { hashPassword, verify } from '../../security/passwords.mjs';
+import { persistNewUser } from '../../controllers/create-user.js';
+import { withTransaction } from '../../controllers/with-transaction.js';
 
 import { createRole, createRoleWithOperations } from './factories/role.js';
 import { createOperation } from './factories/operation.js';
@@ -180,12 +183,15 @@ describe('users API', () => {
     const user = await User.findOne({ where: { userName: 'created_user' } });
 
     expect(user).not.toBeNull();
+    expect(user).toMatchObject({ credentialVersion: 0, mustChangePassword: false });
+    expect(user.dateOfStart).toBeInstanceOf(Date);
     expect(user.password).not.toBe(PASSWORD);
     expect(await verify(user.password, PASSWORD)).toBe(true);
 
     const contacts = await UserContact.findAll({ where: { userId: user.id }, raw: true });
 
     expect(contacts).toHaveLength(4);
+    expect(await UserAddress.count({ where: { userId: user.id } })).toBe(0);
 
     const searchRow = await UserSearch.findOne({
       where: { userId: user.id, isRestricted: false },
@@ -194,6 +200,31 @@ describe('users API', () => {
 
     expect(searchRow).not.toBeNull();
     expect(typeof searchRow.content).toBe('string');
+  });
+
+  test('persists explicit initialization in the caller transaction and rolls back all rows', async () => {
+    const role = await createRole();
+    const draft = userDraft(role.id);
+    const initial = {
+      roleId: role.id, passwordHash, dateOfStart: new Date('2022-06-13T12:28:01.662Z'),
+      mustChangePassword: true, credentialVersion: 0,
+    };
+    const failure = new Error('Synthetic transaction failure');
+    await expect(withTransaction(async transaction => {
+      const user = await persistNewUser(draft, initial, transaction);
+      const where = { userId: user.id };
+      expect(user).toMatchObject({
+        dateOfStart: initial.dateOfStart, mustChangePassword: true, credentialVersion: 0,
+      });
+      expect(await User.findByPk(user.id)).toBeNull();
+      expect(await UserContact.count({ where, transaction })).toBe(4);
+      expect(await UserSearch.count({ where, transaction })).toBe(1);
+      expect(await UserAddress.count({ where, transaction })).toBe(0);
+      throw failure;
+    })).rejects.toBe(failure);
+    expect(await User.count()).toBe(0);
+    expect(await UserContact.count()).toBe(0);
+    expect(await UserSearch.count()).toBe(0);
   });
 
   test('returns 409 when creating a duplicate user name', async () => {

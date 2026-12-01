@@ -8,7 +8,7 @@ import cookieParser from 'cookie-parser';
 import sequelize from './database.js';
 import { syncUsersWithCredentialState } from './migrations/sync-users.mjs';
 import logger from './logging/logger.js';
-import { VOLUNTEERS_API_PATH } from './logging/request-path.js';
+import { isUsersImportPreviewRequest, USERS_IMPORT_PREVIEW_PATH, VOLUNTEERS_API_PATH } from './logging/request-path.js';
 
 import { initAuditHooks } from './audit/audit-hooks.js';
 import requestLogger from './middlewares/request-logger.js';
@@ -25,6 +25,7 @@ import SessionApi from './routes/session-api.js';
 import ToponymsApi from './routes/toponyms-api.js';
 import FilesApi from './routes/files-api.js';
 import UsersApi from './routes/users-api.js';
+import UsersImportPreviewApi from './routes/users-import-preview-api.js';
 import HomesApi from './routes/homes-api.js';
 import SeniorsApi from './routes/seniors-api.js';
 import PartnersApi from './routes/partners-api.js';
@@ -93,10 +94,17 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Request infrastructure must run before API routes.
+app.use((req, res, next) => {
+  if (isUsersImportPreviewRequest(req)) res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use(corsMiddleware);
 app.use(correlationId());
 app.use(requestLogger);
 app.use(withRequestContext);
+
+// Run authorization and the bounded raw upload parser before global parsers.
+app.post(USERS_IMPORT_PREVIEW_PATH, UsersImportPreviewApi);
 
 // Client logs use a smaller payload limit than regular API requests.
 app.use(

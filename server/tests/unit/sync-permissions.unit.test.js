@@ -45,7 +45,7 @@ jest.unstable_mockModule('../../models/index.js', () => ({
   RolePermission,
 }));
 
-jest.unstable_mockModule('../../shared/operations.js', () => ({ OPERATIONS }));
+jest.unstable_mockModule('../../shared/operations.js', () => ({ MANAGED_OPERATIONS: OPERATIONS }));
 
 jest.unstable_mockModule('../../controllers/apply-all-ops-rule.js', () => ({ applyAllOpsRule }));
 

@@ -13,12 +13,15 @@ export const objects = [
   'orders', // orders
 ];
 
+export const IMPORT_USERS_OPERATION = 'IMPORT_USERS';
+
 export const OPERATION_FLAG = {
   FULL: 'FULL',
   LIMITED: 'LIMITED',
 };
 
 // List of operations available for each object type in the system
+// Baseline grants used by the existing first-administrator bootstrap.
 export const OPERATIONS = [
   // --- Toponyms ---
   {
@@ -814,6 +817,20 @@ export const OPERATIONS = [
     description: 'View reports list with full access',
     objectName: 'OBJECT.REPORTS',
     flag: OPERATION_FLAG.FULL,
+  },
+];
+
+// Sensitive grants are seeded off by role creation and permission synchronization.
+// They stay outside the bootstrap grants and every existing bulk operation group.
+export const MANAGED_OPERATIONS = [
+  ...OPERATIONS,
+  {
+    operation: IMPORT_USERS_OPERATION,
+    object: 'data-import',
+    accessToAllOps: false,
+    operationName: 'OPS.IMPORT_USERS.NAME',
+    description: 'Preview and import users from a legacy export',
+    objectName: 'OBJECT.DATA_IMPORT',
   },
 ];
 

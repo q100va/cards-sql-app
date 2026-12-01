@@ -177,6 +177,18 @@ export const passwordResetIpLimiter = buildLimiter({
   duration: 15 * 60,
 });
 
+export const usersImportActorLimiter = buildLimiter({
+  keyPrefix: 'users-import-preview:actor',
+  points: 12,
+  duration: 60,
+});
+
+export const usersImportIpLimiter = buildLimiter({
+  keyPrefix: 'users-import-preview:ip',
+  points: 60,
+  duration: 60,
+});
+
 export function loginKey(userName) {
   return String(userName ?? '')
     .trim()

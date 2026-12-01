@@ -1,7 +1,103 @@
 import { z } from 'zod';
-import type { ImportSourceSummary } from './import.schema.js';
+import { type ImportSourceSummary } from './import.schema.js';
 import { type UserDraft } from './user.schema.js';
 export declare const usersImportRoles: readonly ["Distributor", "Manager", "Dobroru", "Coordinator"];
+export declare const USERS_IMPORT_PREVIEW_ISSUE: {
+    readonly missingRole: "USERS_IMPORT.MISSING_ROLE";
+    readonly protectedRole: "USERS_IMPORT.PROTECTED_ROLE";
+    readonly existingUsername: "USERS_IMPORT.EXISTING_USERNAME";
+    readonly equivalentUsername: "USERS_IMPORT.DATABASE_EQUIVALENT_USERNAME";
+};
+export declare const usersImportPreviewSchema: z.ZodObject<{
+    sourceValid: z.ZodBoolean;
+    totalRecords: z.ZodNullable<z.ZodNumber>;
+    validRecords: z.ZodNumber;
+    invalidRecords: z.ZodNumber;
+    blockingErrors: z.ZodArray<z.ZodObject<{
+        row: z.ZodOptional<z.ZodNumber>;
+        field: z.ZodOptional<z.ZodString>;
+        code: z.ZodString;
+        severity: z.ZodLiteral<"error">;
+    }, z.core.$strict>>;
+    warnings: z.ZodArray<z.ZodObject<{
+        row: z.ZodOptional<z.ZodNumber>;
+        field: z.ZodOptional<z.ZodString>;
+        code: z.ZodString;
+        severity: z.ZodLiteral<"warning">;
+    }, z.core.$strict>>;
+    databaseValidation: z.ZodEnum<{
+        not_checked: "not_checked";
+        failed: "failed";
+        passed: "passed";
+    }>;
+    databaseErrors: z.ZodArray<z.ZodObject<{
+        row: z.ZodOptional<z.ZodNumber>;
+        field: z.ZodOptional<z.ZodString>;
+        code: z.ZodString;
+        severity: z.ZodLiteral<"error">;
+    }, z.core.$strict>>;
+    roleSummary: z.ZodArray<z.ZodObject<{
+        roleName: z.ZodEnum<{
+            Coordinator: "Coordinator";
+            Distributor: "Distributor";
+            Manager: "Manager";
+            Dobroru: "Dobroru";
+        }>;
+        records: z.ZodNumber;
+        status: z.ZodEnum<{
+            allowed: "allowed";
+            missing: "missing";
+            protected: "protected";
+        }>;
+    }, z.core.$strict>>;
+    eligibleForConfirmation: z.ZodBoolean;
+}, z.core.$strict>;
+export declare const usersImportPreviewResponseSchema: z.ZodObject<{
+    data: z.ZodObject<{
+        sourceValid: z.ZodBoolean;
+        totalRecords: z.ZodNullable<z.ZodNumber>;
+        validRecords: z.ZodNumber;
+        invalidRecords: z.ZodNumber;
+        blockingErrors: z.ZodArray<z.ZodObject<{
+            row: z.ZodOptional<z.ZodNumber>;
+            field: z.ZodOptional<z.ZodString>;
+            code: z.ZodString;
+            severity: z.ZodLiteral<"error">;
+        }, z.core.$strict>>;
+        warnings: z.ZodArray<z.ZodObject<{
+            row: z.ZodOptional<z.ZodNumber>;
+            field: z.ZodOptional<z.ZodString>;
+            code: z.ZodString;
+            severity: z.ZodLiteral<"warning">;
+        }, z.core.$strict>>;
+        databaseValidation: z.ZodEnum<{
+            not_checked: "not_checked";
+            failed: "failed";
+            passed: "passed";
+        }>;
+        databaseErrors: z.ZodArray<z.ZodObject<{
+            row: z.ZodOptional<z.ZodNumber>;
+            field: z.ZodOptional<z.ZodString>;
+            code: z.ZodString;
+            severity: z.ZodLiteral<"error">;
+        }, z.core.$strict>>;
+        roleSummary: z.ZodArray<z.ZodObject<{
+            roleName: z.ZodEnum<{
+                Coordinator: "Coordinator";
+                Distributor: "Distributor";
+                Manager: "Manager";
+                Dobroru: "Dobroru";
+            }>;
+            records: z.ZodNumber;
+            status: z.ZodEnum<{
+                allowed: "allowed";
+                missing: "missing";
+                protected: "protected";
+            }>;
+        }, z.core.$strict>>;
+        eligibleForConfirmation: z.ZodBoolean;
+    }, z.core.$strict>;
+}, z.core.$strict>;
 export declare const USERS_IMPORT_ISSUE: {
     readonly fileTooLarge: "IMPORT.FILE_TOO_LARGE";
     readonly invalidJson: "IMPORT.INVALID_JSON";
