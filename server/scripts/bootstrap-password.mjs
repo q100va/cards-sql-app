@@ -13,7 +13,7 @@ export async function readPassword(input = process.stdin, output = process.stdou
   return password;
 }
 
-export function readHiddenFields(labels, input = process.stdin, output = process.stdout) {
+export function readHiddenFields(labels, input = process.stdin, output = process.stdout, { strictLimit } = {}) {
   return new Promise((resolve, reject) => {
     const previousRaw = input.isRaw ?? false;
     const wasPaused = input.isPaused();
@@ -27,6 +27,10 @@ export function readHiddenFields(labels, input = process.stdin, output = process
       input.off('data', onData);
       input.off('error', onError);
       input.off('end', onEnd);
+      if (strictLimit !== undefined) {
+        process.off('SIGINT', onCancel);
+        output.off('error', onError);
+      }
       try {
         input.setRawMode(previousRaw);
       } catch (restoreError) {
@@ -46,6 +50,10 @@ export function readHiddenFields(labels, input = process.stdin, output = process
       finish(new BootstrapError('Hidden input ended before all fields were entered.'));
     }
 
+    function onCancel() {
+      finish(new BootstrapError('Cancelled.'));
+    }
+
     function onData(chunk) {
       const data = typeof chunk === 'string' ? chunk : decoder.write(chunk);
       if (data.includes('\x03')) {
@@ -58,6 +66,13 @@ export function readHiddenFields(labels, input = process.stdin, output = process
         const ignoreLineFeed = skipLineFeed && character === '\n';
         skipLineFeed = false;
         if (ignoreLineFeed) continue;
+
+        if (strictLimit !== undefined && !['\r', '\n', '\x7f', '\b'].includes(character) &&
+            (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(character) || values[field].length >= strictLimit)) {
+          output.write('\n');
+          finish(new BootstrapError('Hidden input contains unsupported characters or exceeds its limit.'));
+          return;
+        }
 
         // Ignore terminal key sequences, including bracketed paste markers.
         if (character === '\x1b') {
@@ -100,6 +115,10 @@ export function readHiddenFields(labels, input = process.stdin, output = process
     input.on('data', onData);
     input.once('error', onError);
     input.once('end', onEnd);
+    if (strictLimit !== undefined) {
+      process.once('SIGINT', onCancel);
+      output.once('error', onError);
+    }
     input.resume();
   });
 }
