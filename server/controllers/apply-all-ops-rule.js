@@ -90,7 +90,6 @@ async function normalizeObjectOps(roleId, codes, transaction) {
       set(all, { access: true });
       if (full) set(full, { disabled: false });
       if (limited) set(limited, { disabled: true });
-      for (const code of allCodes) if (code !== all) set(code, { access: true });
     }
 
     if (!effectiveAll && allRec?.access !== false) {

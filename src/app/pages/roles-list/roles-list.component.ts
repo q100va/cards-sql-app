@@ -30,6 +30,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../services/auth.service';
 import { RoleAccess } from '../../../../shared/schemas/role.schema';
 import { HasOpDirective } from '../../directives/has-op.directive';
+import { ADMINISTRATOR_ROLE_NAME, reservedAdministrativeOperations } from '../../../../shared/constants/administration';
 
 @Component({
   selector: 'app-roles-list',
@@ -75,6 +76,13 @@ export class RolesListComponent implements OnInit {
   // Utils & schemas (exposed to template)
   sanitizeText = sanitizeText;
   roleDraftSchema = roleDraftSchema;
+  protected readonly administratorRoleName = ADMINISTRATOR_ROLE_NAME;
+
+  protected isAccessLocked(operation: Operation, access: RoleAccess): boolean {
+    if (!reservedAdministrativeOperations.has(operation.operation)) return access.disabled;
+    const administrator = this.originalRoles?.find(role => role.id === access.roleId)?.name === ADMINISTRATOR_ROLE_NAME;
+    return administrator ? operation.operation !== 'IMPORT_USERS' && access.access : !access.access;
+  }
 
   // Lifecycle
   ngOnInit(): void {

@@ -5,7 +5,7 @@ import { hashPassword, verify } from '../../security/passwords.mjs';
 import { passwordResetActorLimiter, passwordResetIpLimiter, passwordResetTargetLimiter } from '../../security/rate-limit.js';
 import { adminPasswordResetResponseSchema } from '../../../shared/dist/schemas/user.schema.js';
 import { createOperation } from './factories/operation.js';
-import { createRole } from './factories/role.js';
+import { createAdministrator, createRole } from './factories/role.js';
 import { makeAccessToken } from './factories/access-token.js';
 import { withLockGate } from './helpers/credential-lock-gate.js';
 
@@ -17,9 +17,9 @@ const issuerLock = options => options.include?.length && !resetLock(options);
 let sequence = 0;
 
 async function fixture() {
-  const actorRole = await createRole({ name: 'Reset operator' });
+  const actorRole = await createAdministrator();
   const targetRole = await createRole({ name: 'Ordinary role' });
-  await createOperation({ roleId: actorRole.id, name: 'CHANGE_USER_PASSWORD', access: true, disabled: true });
+  await RolePermission.update({ disabled: true }, { where: { roleId: actorRole.id, name: 'CHANGE_USER_PASSWORD' } });
   const password = await hashPassword(original);
   const actor = await User.create({ userName: 'operator', firstName: 'Synthetic', lastName: 'Actor', roleId: actorRole.id, password });
   const target = await User.create({ userName: 'ordinary', firstName: 'Synthetic', lastName: 'Target', roleId: targetRole.id, password });

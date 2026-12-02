@@ -104,6 +104,13 @@ describe('UserDetailsComponent shared save preflight', () => {
       (operation) => operation === 'CHANGE_USER_PASSWORD',
     );
     const action = () => fixture.nativeElement.querySelector('button.password');
+    expect(component.canSelectRole({ id: 3, name: 'Administrator', passwordResetProtected: true })).toBeFalse();
+    expect(component.canSelectRole({ id: 4, name: 'Ordinary', passwordResetProtected: false })).toBeTrue();
+    const actor = spyOn(TestBed.inject(AuthService), 'getCurrentUserSnapshot')
+      .and.returnValue({ ...resetActor, id: persisted.id });
+    expect(component.canSelectRole({ id: 4, name: 'Ordinary', passwordResetProtected: false })).toBeFalse();
+    expect(component.canSelectRole(roles[1])).toBeTrue();
+    actor.and.returnValue(resetActor);
     expect(action()).toBeNull();
     component.onEditClick();
     fixture.detectChanges();

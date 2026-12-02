@@ -134,6 +134,24 @@ describe('DetailsDialogComponent', () => {
     delete (PERMISSIONS_COMPONENT_REGISTRY as any)['spec'];
   });
 
+  it('keeps a peer Administrator card in view mode and permits the current user to edit their own card', () => {
+    spyOn(TestBed.inject(AuthService), 'getCurrentUserSnapshot').and.returnValue({
+      id: 999, userName: 'synthetic-admin', firstName: 'Synthetic', lastName: 'Admin',
+      roleId: 1, roleName: 'Administrator', mustChangePassword: false,
+    });
+    const dialog = fixture.componentInstance;
+    const edit = spyOn(FakeDetailsComponent.last, 'onEditClick');
+    const save = spyOn(FakeDetailsComponent.last, 'onSaveClick');
+    dialog.dataSignal.set({ ...dialog.data, componentType: 'user', object: { id: 12, roleName: 'Administrator' } });
+    dialog.onEditClick();
+    dialog.onSaveClick('justSave');
+    expect(edit).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    dialog.dataSignal.set({ ...dialog.data, componentType: 'user', object: { id: 999, roleName: 'Administrator' } });
+    dialog.onEditClick();
+    expect(edit).toHaveBeenCalledTimes(1);
+  });
+
   it('closes with refresh=true when the child finishes saving', () => {
     FakeDetailsComponent.last.closeDialogDataSignal.set('Saved');
     fixture.detectChanges();

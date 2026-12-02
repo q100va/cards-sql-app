@@ -269,6 +269,14 @@ export class AdvancedDetailsComponent<
   // Data
   roles: RoleShort[] = [];
 
+  canSelectRole(_role: RoleShort): boolean {
+    return true;
+  }
+
+  get canChangeRestriction(): boolean {
+    return true;
+  }
+
   restoringDataDraft!: RestoringByKind<K>;
   deletingDataDraft!: DeletingByKind<K>;
   outdatedDataDraft!: OutdatedByKind<K>;

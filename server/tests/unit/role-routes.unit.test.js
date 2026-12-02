@@ -35,6 +35,11 @@ jest.unstable_mockModule('../../models/index.js', () => ({
 }));
 
 jest.unstable_mockModule('../../controllers/with-transaction.js', () => ({ withTransaction }));
+jest.unstable_mockModule('../../security/administrator-authority.js', () => ({
+  isAdministratorName: name => name.toLowerCase() === 'administrator',
+  isReservedOperation: code => code === 'IMPORT_USERS',
+  lockAdministration: async () => ({ administratorRoleId: 9999 }),
+}));
 
 jest.unstable_mockModule('../../middlewares/check-auth.js', () =>
 ({
@@ -261,6 +266,7 @@ describe('Role Routes', () => {
         where: { id: 1 },
         individualHooks: true,
         returning: ['id', 'name', 'description'],
+        transaction: fakeTx,
       });
 
       expect(response.body).toEqual({

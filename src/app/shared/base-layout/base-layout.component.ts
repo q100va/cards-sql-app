@@ -72,8 +72,8 @@ export class BaseLayoutComponent {
   menu: Menu = [
     {
       params: {
-        codes: ['ALL_OPS_ROLES'],
-        mode: 'all',
+        codes: ['VIEW_LIMITED_ROLES_LIST', 'ALL_OPS_ROLES'],
+        mode: 'any',
       },
       dataCy: 'nav-roles',
       icon: 'verified_user',

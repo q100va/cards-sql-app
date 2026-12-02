@@ -27,6 +27,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { UserMainService, UserService } from '../../services/user.service';
 import { of } from 'rxjs';
+import { ADMINISTRATOR_ROLE_NAME } from '../../../../shared/constants/administration';
+import { RoleShort } from '../../../../shared/schemas/role.schema';
 @Component({
   selector: 'app-user-details',
   imports: [
@@ -115,6 +117,20 @@ export class UserDetailsComponent extends AdvancedDetailsComponent<'user'> {
       contacts: null,
     };
   }
+  override canSelectRole(role: RoleShort): boolean {
+    const owner = this.existingOwner;
+    return this.data().operation === 'create' || role.id === owner?.roleId ||
+      (owner?.id !== this.auth.getCurrentUserSnapshot()?.id && role.name !== ADMINISTRATOR_ROLE_NAME &&
+        !this.roles.find(item => item.id === owner?.roleId)?.passwordResetProtected);
+  }
+
+  override get canChangeRestriction(): boolean {
+    const roleId = this.mainForm.controls['roleId']?.value;
+    if (this.existingOwner?.roleName === ADMINISTRATOR_ROLE_NAME ||
+        this.roles.some(role => role.id === roleId && role.name === ADMINISTRATOR_ROLE_NAME)) return false;
+    return this.auth.has(this.existingOwner?.isRestricted ? 'UNBLOCK_USER' : 'BLOCK_USER');
+  }
+
   override get passwordAction(): string | null {
     const owner = this.existingOwner;
     const user = this.auth.getCurrentUserSnapshot();
@@ -126,7 +142,7 @@ export class UserDetailsComponent extends AdvancedDetailsComponent<'user'> {
 
     return this.data().operation === 'view-edit' &&
       this.isEditModeSignal() &&
-      this.auth.has('CHANGE_USER_PASSWORD') &&
+      this.auth.has('CHANGE_USER_PASSWORD') && owner.roleName !== ADMINISTRATOR_ROLE_NAME &&
       role?.passwordResetProtected === false
       ? 'PASSWORD_UI.RESET'
       : null;

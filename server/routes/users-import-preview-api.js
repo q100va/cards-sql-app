@@ -49,10 +49,10 @@ async function preview(req, res, next) {
 
   try {
     const source = parseUsersImportSource(text);
-    const data = await previewUsersImport(source);
+    const data = await previewUsersImport(source, req.user);
     return res.status(200).json({ data });
-  } catch {
-    return next(new CustomError('ERRORS.USERS_IMPORT.PREVIEW_FAILED', 500));
+  } catch (error) {
+    return next(error instanceof CustomError ? error : new CustomError('ERRORS.USERS_IMPORT.PREVIEW_FAILED', 500));
   }
 }
 

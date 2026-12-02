@@ -4,6 +4,7 @@ import sequelize from '../database.js';
 import { Role } from '../models/index.js';
 import { getImportProtectedRoleIds } from '../security/users-import-role-policy.js';
 import { withTransaction } from './with-transaction.js';
+import { checkPreviewAdministrator } from '../security/administrator-authority.js';
 
 // Lower the typed column value so the batch uses the same collation as the
 // lower("userName") index, including a column collation other than the default.
@@ -20,7 +21,7 @@ const usernameConflicts = `
   ORDER BY position
 `;
 
-export function previewUsersImport({ summary, mappedUsers }) {
+export function previewUsersImport({ summary, mappedUsers }, actor) {
   if (!mappedUsers) return {
     ...summary, databaseValidation: 'not_checked', databaseErrors: [], roleSummary: [],
     eligibleForConfirmation: false,
@@ -29,6 +30,7 @@ export function previewUsersImport({ summary, mappedUsers }) {
   return withTransaction(async transaction => {
     await sequelize.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY', { transaction });
     await sequelize.query("SET LOCAL statement_timeout = '5s'", { transaction });
+    await checkPreviewAdministrator(actor, ['IMPORT_USERS', 'ADD_NEW_USER'], transaction);
     const counts = new Map();
     for (const { roleName } of mappedUsers) counts.set(roleName, (counts.get(roleName) ?? 0) + 1);
     const roles = await Role.findAll({

@@ -96,7 +96,7 @@ export const routes: Routes = [
       },
       {
         path: 'roles',
-        canMatch: [requireOp('ALL_OPS_ROLES')],
+        canMatch: [requireAnyOp('VIEW_LIMITED_ROLES_LIST', 'ALL_OPS_ROLES')],
         component: RolesListComponent,
       },
       {

@@ -14,6 +14,7 @@ import CustomError from "../shared/customError.js";
 
 import * as roleSchemas from "../../shared/dist/schemas/role.schema.js";
 import { getResetProtectedRoleIds } from "../security/password-reset-authority.js";
+import { isAdministratorName, isReservedOperation, lockAdministration } from '../security/administrator-authority.js';
 
 
 const router = Router();
@@ -56,7 +57,8 @@ router.post(
       const { name, description } = req.body;
 
       const roleName = await withTransaction(async (t) => {
-
+        await lockAdministration(req.user, ['ADD_NEW_ROLE'], t, { roleWrite: true });
+        if (isAdministratorName(name)) throw new CustomError('ERRORS.ROLE.ALREADY_EXISTS', 409);
         const role = await Role.create({ name, description }, { transaction: t });
 
         // Seed all operations for the role
@@ -88,14 +90,23 @@ router.patch(
     try {
       const { id, name, description } = req.body;
 
-      const [, [updatedRole]] = await Role.update(
+      const updatedRole = await withTransaction(async transaction => {
+        const { administratorRoleId } = await lockAdministration(req.user, ['EDIT_ROLE'], transaction, { roleWrite: true });
+        if (isAdministratorName(name) !== (id === administratorRoleId) ||
+            (id === administratorRoleId && name !== 'Administrator')) {
+          throw new CustomError('ERRORS.FORBIDDEN', 403);
+        }
+        const [, [role]] = await Role.update(
         { name, description },
         {
           where: { id },
           individualHooks: true,
           returning: ["id", "name", "description"],
+          transaction,
         }
-      );
+        );
+        return role;
+      });
 
       if (!updatedRole) {
         throw new CustomError('ERRORS.ROLE.NOT_FOUND', 404);
@@ -122,6 +133,13 @@ router.patch(
       if (!operation) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
       const updatedOperationsMap = await withTransaction(async (t) => {
+        const { administratorRoleId } = await lockAdministration(req.user, ['EDIT_ROLE'], t, { roleWrite: true });
+        if (isReservedOperation(operation.operation)) {
+          const canonical = roleId === administratorRoleId;
+          if ((!canonical && access) || (canonical && !access && operation.operation !== 'IMPORT_USERS')) {
+            throw new CustomError('ERRORS.FORBIDDEN', 403);
+          }
+        }
         const opsMap = new Map();
 
         // Update the requested operation
@@ -129,7 +147,7 @@ router.patch(
 
         // Find related ops for the same object and the "super" (ALL_OPS) op
         const relatedOps = MANAGED_OPERATIONS.filter(
-          (item) => item.object === operation.object && !item.accessToAllOps
+          (item) => item.object === operation.object && !item.accessToAllOps && !isReservedOperation(item.operation)
         );
         const superAccessOperation = MANAGED_OPERATIONS.find(
           (item) => item.object === operation.object && item.accessToAllOps
@@ -142,7 +160,7 @@ router.patch(
               changeRoleOperation(roleId, op, access, opsMap, t)
             )
           );
-        } else {
+        } else if (!isReservedOperation(operation.operation)) {
           if (!access) {
             // Turning off any op should also turn off ALL_OPS
             if (superAccessOperation) {
@@ -418,6 +436,8 @@ router.delete(
       const roleId = req.params.id;
 
       await withTransaction(async (t) => {
+        const { administratorRoleId } = await lockAdministration(req.user, ['DELETE_ROLE'], t, { roleWrite: true });
+        if (roleId === administratorRoleId) throw new CustomError('ERRORS.FORBIDDEN', 403);
         const connectedUsersAmount = await User.count({
           where: { roleId },
           transaction: t,

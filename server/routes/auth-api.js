@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { RolePermission } from '../models/index.js';
 import { requireAuth } from '../middlewares/check-auth.js';
+import { getAdministratorRoleId, isReservedOperation } from '../security/administrator-authority.js';
 
 const router = Router();
 
@@ -31,10 +32,12 @@ router.get(
         raw: true,
       });
 
+      const administrator = rows.some(row => row.access && isReservedOperation(row.name)) &&
+        roleId === await getAdministratorRoleId();
       const list = rows.map((row) => ({
         id: row.id,
         operation: row.name,
-        access: row.access,
+        access: row.access && (administrator || !isReservedOperation(row.name)),
         disabled: row.disabled,
         roleId: row.roleId,
       }));

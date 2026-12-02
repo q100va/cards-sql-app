@@ -5,11 +5,14 @@ import { Role, RolePermission } from '../../models/index.js';
 import { IMPORT_USERS_OPERATION, MANAGED_OPERATIONS as OPERATIONS, OPERATIONS as bootstrapOperations } from '../../shared/operations.js';
 import { syncRolePermissionsFor } from '../../controllers/sync-permissions.js';
 
-import { createRole, seedOperationsForRole, createRoleWithOperations } from './factories/role.js';
+import { createAdministrator, createRole, seedOperationsForRole, createRoleWithOperations } from './factories/role.js';
+import { reservedAdministrativeOperations } from '../../../shared/dist/constants/administration.js';
 import { createUserInstance } from './factories/user.js';
 
 async function createAuthorizedRole(operationNames = []) {
-  const role = await createRoleWithOperations(operationNames);
+  const role = operationNames.some(code => reservedAdministrativeOperations.has(code))
+    ? await createAdministrator(operationNames)
+    : await createRoleWithOperations(operationNames);
 
   return { role, token: await makeAccessToken(role.id) };
 }
@@ -89,9 +92,40 @@ describe('roles API', () => {
     expect(limitedView.disabled).toBe(false);
   });
 
+  test('protects the canonical role and permits explicit stale grant revocation only', async () => {
+    const { role, token } = await createAuthorizedRole(['DELETE_ROLE']);
+    const target = await createRole();
+    await seedOperationsForRole(target.id);
+    await RolePermission.update({ access: true }, { where: { roleId: target.id, name: 'BLOCK_USER' } });
+    const set = (roleId, code, access) => auth(global.api.patch('/api/roles/update-role-access'), token).send({
+      roleId, access, operation: { ...OPERATIONS.find(op => op.operation === code), rolesAccesses: [] },
+    });
+    const grant = code => RolePermission.findOne({ where: { roleId: target.id, name: code } });
+    await auth(global.api.post('/api/roles/create-role'), token)
+      .send({ name: 'ADMINISTRATOR', description: 'Synthetic role' }).expect(409);
+    await auth(global.api.patch('/api/roles/update-role'), token)
+      .send({ id: target.id, name: 'administrator', description: 'Synthetic role' }).expect(403);
+    await auth(global.api.patch('/api/roles/update-role'), token)
+      .send({ id: role.id, name: 'Renamed', description: 'Synthetic role' }).expect(403);
+    await auth(global.api.delete('/api/roles/delete-role/' + role.id), token).expect(403);
+    await set(role.id, 'EDIT_ROLE', false).expect(403);
+    await set(target.id, 'EDIT_USER', true).expect(403);
+    await set(target.id, 'ALL_OPS_USERS', true).expect(200);
+    await set(target.id, 'ALL_OPS_ROLES', true).expect(200);
+    await syncRolePermissionsFor(target.id);
+    expect((await grant('VIEW_FULL_USERS_LIST')).access).toBe(true);
+    expect((await grant('EDIT_USER')).access).toBe(false);
+    expect((await grant('EDIT_ROLE')).access).toBe(false);
+    expect((await grant('BLOCK_USER')).access).toBe(true);
+    await set(target.id, 'BLOCK_USER', false).expect(200);
+    expect((await grant('BLOCK_USER')).access).toBe(false);
+    await createRole({ name: 'administrator' });
+    await set(role.id, 'IMPORT_USERS', true).expect(403);
+  });
+
   test('syncs import access off and requires an explicit Roles UI grant', async () => {
     const target = await createRole();
-    const { token } = await createAuthorizedRole(['EDIT_ROLE', 'VIEW_LIMITED_ROLES_LIST']);
+    const { role: admin, token } = await createAuthorizedRole(['EDIT_ROLE', 'VIEW_LIMITED_ROLES_LIST']);
     const endpoint = '/api/roles/update-role-access';
     const importAccess = () => RolePermission.findOne({ where: { roleId: target.id, name: IMPORT_USERS_OPERATION } });
     const usersGroup = OPERATIONS.find(operation => operation.operation === 'ALL_OPS_USERS');
@@ -110,9 +144,20 @@ describe('roles API', () => {
 
     await auth(global.api.patch(endpoint), token).send({
       access: true, roleId: target.id, operation: importOperation,
+    }).expect(403);
+    await syncRolePermissionsFor(admin.id);
+    await auth(global.api.patch(endpoint), token).send({
+      access: true, roleId: admin.id, operation: importOperation,
     }).expect(200);
-    await syncRolePermissionsFor(target.id);
-    expect(await importAccess()).toMatchObject({ access: true });
+    await syncRolePermissionsFor(admin.id);
+    expect(await RolePermission.findOne({ where: { roleId: admin.id, name: IMPORT_USERS_OPERATION } }))
+      .toMatchObject({ access: true });
+    await auth(global.api.patch(endpoint), token).send({
+      access: false, roleId: admin.id, operation: importOperation,
+    }).expect(200);
+    expect(await RolePermission.findOne({ where: { roleId: admin.id, name: IMPORT_USERS_OPERATION } }))
+      .toMatchObject({ access: false });
+    expect(await importAccess()).toMatchObject({ access: false });
   });
 
   test('updates an existing role', async () => {

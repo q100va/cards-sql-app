@@ -4,7 +4,7 @@ import sequelize from '../../database.js';
 import { RefreshToken, RolePermission, User } from '../../models/index.js';
 import { SECURITY } from '../../domain/auth-throttle.js';
 import { hashPassword, verify } from '../../security/passwords.mjs';
-import { createRole } from './factories/role.js';
+import { createAdministrator, createRole } from './factories/role.js';
 import { createOperation } from './factories/operation.js';
 import { withLockGate } from './helpers/credential-lock-gate.js';
 import { passwordChangeActorLimiter } from '../../security/rate-limit.js';
@@ -144,8 +144,9 @@ test.each(['sign-in', 'refresh'])('password replacement invalidates a session wh
 });
 
 test('restriction racing sign-in cannot reactivate old sessions on unblock', async () => {
-  const { user, role } = await fixture();
+  const { user } = await fixture();
   const first = session(await signIn(user).expect(200));
+  const role = await createAdministrator(['BLOCK_USER', 'UNBLOCK_USER']);
   const operator = await User.create({
     userName: 'operator', firstName: 'Synthetic', lastName: 'Operator', roleId: role.id, password: user.password,
   });
@@ -153,6 +154,8 @@ test('restriction racing sign-in cannot reactivate old sessions on unblock', asy
   await withLockGate(options => Boolean(options.include?.length), 1, async (ready, release) => {
     const pending = signIn(user).then(response => response.status);
     await ready;
+    // The issuer is already paused. Do not pause the administrative row locks.
+    User.removeHook('beforeFind', 'credential-test-barrier');
     await auth(global.api.patch('/api/users/block-user'), access)
       .send({ id: user.id, causeOfRestriction: 'Synthetic block' }).expect(200);
     release();

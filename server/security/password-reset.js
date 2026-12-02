@@ -6,6 +6,7 @@ import CustomError from '../shared/customError.js';
 import { adminPasswordResetResponseSchema } from '../../shared/dist/schemas/user.schema.js';
 import { credentialRole, hasCurrentIdentity, invalidateCredentials, lockCredentialUser } from './credential-state.js';
 import { hasResetAuthority } from './password-reset-authority.js';
+import { assertAdministration, lockAdministrationGrants } from './administrator-authority.js';
 import { hashPassword } from './passwords.mjs';
 import { consumeCredentialLimit } from './credential-limit.js';
 import { passwordResetActorLimiter, passwordResetIpLimiter, passwordResetTargetLimiter } from './rate-limit.js';
@@ -60,18 +61,13 @@ export async function resetUserPassword(req, res, next) {
       }
       const actor = users.get(actorId);
       const target = users.get(targetId);
-      if (!hasCurrentIdentity(actor) || actor.isRestricted || actor.credentialVersion !== req.user.credentialVersion) {
-        throw new CustomError('ERRORS.UNAUTHORIZED', 401);
-      }
-      if (actor.mustChangePassword) throw new CustomError('ERRORS.PASSWORD_CHANGE_REQUIRED', 403);
+      await lockAdministrationGrants(transaction);
+      await assertAdministration(actor, req.user, ['CHANGE_USER_PASSWORD'], transaction);
       if (!hasCurrentIdentity(target)) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
       if (target.credentialVersion !== snapshot.credentialVersion || target.password !== snapshot.password) {
         throw new CustomError('ERRORS.USER.PASSWORD_NOT_CHANGED', 409);
       }
 
-      // Stabilize grants, including an absent target grant, through commit.
-      await sequelize.query('LOCK TABLE "role-permissions" IN SHARE MODE', { transaction });
-      if (!await hasResetAuthority(actor.roleId, transaction)) throw new CustomError('ERRORS.FORBIDDEN', 403);
       await rejectPrivilegedTarget(target, transaction);
       await invalidateCredentials(target, transaction, { password, mustChangePassword: true });
       await record('success', null, transaction);

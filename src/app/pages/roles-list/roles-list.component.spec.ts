@@ -128,6 +128,23 @@ describe('RolesListComponent', () => {
     expect(actual).toBeCloseTo(expected, 2);
   });
 
+  it('locks required Administrator grants and ordinary reserved grants but allows explicit stale revocation and import management', () => {
+    component.originalRoles = [
+      { id: 1, name: 'Administrator', description: 'Canonical role' },
+      { id: 2, name: 'Ordinary', description: 'Ordinary role' },
+    ];
+    const locked = (operation: string, roleId: number, access: boolean) => component['isAccessLocked']({
+      operation, description: 'Synthetic', accessToAllOps: false, object: 'users',
+      objectName: 'OBJECT.USERS', operationName: operation, rolesAccesses: [],
+    }, { id: roleId, roleId, access, disabled: false });
+    expect(locked('EDIT_USER', 1, true)).toBeTrue();
+    expect(locked('IMPORT_USERS', 1, false)).toBeFalse();
+    expect(locked('IMPORT_USERS', 1, true)).toBeFalse();
+    expect(locked('EDIT_USER', 2, false)).toBeTrue();
+    expect(locked('EDIT_USER', 2, true)).toBeFalse();
+    expect(locked('VIEW_USER', 2, false)).toBeFalse();
+  });
+
   //#endregion
 
   //#region getRoles()
