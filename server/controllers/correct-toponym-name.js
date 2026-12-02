@@ -163,6 +163,10 @@ const ADDRESS_TYPES = {
       shortName: "ж/д казарм.",
     },
     {
+      name: "ж.д. платформа",
+      shortName: "ж/д платф.",
+    },
+    {
       name: "населенный пункт",
       shortName: "нп",
     },
