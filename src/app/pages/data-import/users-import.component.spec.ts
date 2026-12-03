@@ -9,7 +9,7 @@ import type { AuthUser } from '../../../../shared/schemas/auth.schema';
 import type { ImportReceipt } from '../../../../shared/schemas/import.schema';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
-import { clearPendingImport, readPendingImport } from './pending-users-import';
+import { clearPendingImport, fingerprintImportFile, readPendingImport } from './pending-users-import';
 import type { UsersImportPreview } from './users-import-api.service';
 import { UsersImportComponent } from './users-import.component';
 
@@ -35,7 +35,25 @@ function eligible(validFor = 900_000): UsersImportPreview {
   };
 }
 
-const source = () => new File([new Uint8Array([0xef, 0xbb, 0xbf]), '[ \r\n  {} ]'], 'synthetic.json', { type: 'application/json' });
+const sourceBytes = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('[ \r\n  {} ]')]);
+const pendingStorageKey = `cards.users-import.pending.v1:${environment.apiUrl}:${actor.id}`;
+
+function source(name = 'synthetic.json', bytes = sourceBytes): File {
+  const contents = new Uint8Array(bytes).buffer;
+  const file = new File([contents], name, { type: 'application/json' });
+  // Keep the async sequence deterministic in fakeAsync tests that drive the dialog and HTTP together.
+  spyOn(file, 'arrayBuffer').and.callFake(async () => contents.slice(0));
+  return file;
+}
+
+describe('Users Import fingerprint', () => {
+  it('hashes exact file bytes with SHA-256 independently of the filename', async () => {
+    const expected = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    expect(await fingerprintImportFile(new File(['abc'], 'first.json'))).toBe(expected);
+    expect(await fingerprintImportFile(new File(['abc'], 'renamed.json'))).toBe(expected);
+    expect(await fingerprintImportFile(new File(['abc\n'], 'first.json'))).not.toBe(expected);
+  });
+});
 
 describe('Users Import page', () => {
   let fixture: ComponentFixture<UsersImportComponent>;
@@ -47,6 +65,11 @@ describe('Users Import page', () => {
   const base = `${environment.apiUrl}/api/users/import`;
 
   beforeEach(() => {
+    spyOn(crypto.subtle, 'digest').and.callFake(async (_algorithm, input) => {
+      const bytes = new Uint8Array(input as ArrayBuffer);
+      const same = bytes.length === sourceBytes.length && bytes.every((byte, index) => byte === sourceBytes[index]);
+      return new Uint8Array(32).fill(same ? 0x11 : 0x22).buffer;
+    });
     currentUser$ = new BehaviorSubject<AuthUser | null>(actor);
     sessionChanged$ = new Subject<void>();
     generation = 1;
@@ -70,7 +93,7 @@ describe('Users Import page', () => {
 
   afterEach(() => {
     fixture.destroy();
-    const key = readPendingImport(actor.id);
+    const key = readPendingImport(actor.id)?.key;
     if (key) clearPendingImport(actor.id, key);
     http.verify();
   });
@@ -125,6 +148,27 @@ describe('Users Import page', () => {
     tick();
     action('commit-users-import');
     return request('commit');
+  }
+
+  function missingReceipt(): void {
+    const lookup = request('receipt');
+    expect(lookup.request.headers.get('Idempotency-Key')).toBe(readPendingImport(actor.id)?.key ?? null);
+    lookup.flush({ code: 'ERRORS.USERS_IMPORT.RECEIPT_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+  }
+
+  function interruptAndResume(): string {
+    preview();
+    const original = sendCommit();
+    const key = original.request.headers.get('Idempotency-Key')!;
+    fixture.destroy();
+    expect(original.cancelled).toBeTrue();
+    createPage();
+    http.expectNone(req => req.url.startsWith(base));
+    click('check-import-receipt');
+    missingReceipt();
+    click('resume-users-import');
+    return key;
   }
 
   it('keeps the filename local, validates the size, and transmits the selected file with its original bytes', async () => {
@@ -199,7 +243,7 @@ describe('Users Import page', () => {
     expect(upload.request.headers.get('Import-Confirmation')).toBe(token);
     const key = upload.request.headers.get('Idempotency-Key');
     expect(key).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(readPendingImport(actor.id)).toBe(key);
+    expect(JSON.parse(sessionStorage.getItem(pendingStorageKey)!)).toEqual({ key, fingerprint: '11'.repeat(32) });
     expect(find('input[type=file]')).toBeNull();
     http.expectNone(`${base}/commit`);
     upload.flush(confirmedResponse, { status: 201, statusText: 'Created' });
@@ -264,7 +308,7 @@ describe('Users Import page', () => {
   it('reconciles after a reload and a closed import window, and leaves a 404 unresolved', fakeAsync(() => {
     preview();
     const commit = sendCommit();
-    const key = commit.request.headers.get('Idempotency-Key');
+    const key = commit.request.headers.get('Idempotency-Key')!;
     commit.error(new ProgressEvent('error'));
     fixture.detectChanges();
     expect(find('input[type=file]')).toBeNull();
@@ -279,7 +323,7 @@ describe('Users Import page', () => {
     expect(missing.request.body).toBeNull();
     missing.flush({ code: 'ERRORS.USERS_IMPORT.RECEIPT_NOT_FOUND' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
-    expect(readPendingImport(actor.id)).toBe(key);
+    expect(readPendingImport(actor.id)?.key).toBe(key);
     expect(find('input[type=file]')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('DATA_IMPORT.FEEDBACK.RECEIPT_NOT_FOUND');
     click('check-import-receipt');
@@ -293,11 +337,11 @@ describe('Users Import page', () => {
   it('displays a disabled-window error without clearing another actor’s unresolved request', fakeAsync(() => {
     preview();
     const old = sendCommit();
-    const key = old.request.headers.get('Idempotency-Key');
+    const key = old.request.headers.get('Idempotency-Key')!;
     currentUser$.next({ ...actor, id: 42 });
     fixture.detectChanges();
     expect(old.cancelled).toBeTrue();
-    expect(readPendingImport(actor.id)).toBe(key);
+    expect(readPendingImport(actor.id)?.key).toBe(key);
     expect(button('check-import-receipt')).toBeNull();
     select(source());
     click('preview-users-import');
@@ -317,7 +361,7 @@ describe('Users Import page', () => {
       { status: 201, statusText: 'Created' });
     fixture.detectChanges();
     expect(find('app-imported-credentials')).toBeNull();
-    const key = readPendingImport(actor.id)!;
+    const key = readPendingImport(actor.id)!.key;
     expect(key).toBeTruthy();
     clearPendingImport(actor.id, key);
     currentUser$.next(null);
@@ -356,5 +400,118 @@ describe('Users Import page', () => {
     expect(fixture.nativeElement.textContent).not.toContain(temporaryPassword);
     expect(log).not.toHaveBeenCalled();
     http.expectNone(`${base}/commit`);
+  }));
+
+  it('resumes an uncommitted request after refresh using the original key and a fresh explicit confirmation', fakeAsync(() => {
+    const key = interruptAndResume();
+    const original = source('renamed-copy.json');
+    select(original);
+    tick();
+    fixture.detectChanges();
+    expect(button('preview-users-import')?.disabled).toBeFalse();
+    http.expectNone(req => req.url.startsWith(base));
+    click('preview-users-import');
+    const refreshed = eligible();
+    refreshed.confirmation = { ...refreshed.confirmation!, token: 'cards-import-v1.cmVzdW1lZA.' + 'D'.repeat(43) };
+    request('preview').flush({ data: refreshed });
+    missingReceipt();
+    http.expectNone(`${base}/commit`);
+    const resumed = sendCommit();
+    expect(resumed.request.body).toBe(original);
+    expect(resumed.request.headers.get('Idempotency-Key')).toBe(key);
+    expect(resumed.request.headers.get('Import-Confirmation')).toBe(refreshed.confirmation.token);
+    resumed.flush(confirmedResponse, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(readPendingImport(actor.id)).toBeNull();
+    expect(find('app-imported-credentials')).not.toBeNull();
+  }));
+
+  it('rejects different bytes under the same filename and preserves the pending reference', fakeAsync(() => {
+    const key = interruptAndResume();
+    const changed = new Uint8Array(sourceBytes);
+    changed[4] = 9;
+    select(source('synthetic.json', changed));
+    tick();
+    fixture.detectChanges();
+    expect(find('[role=alert]')?.textContent).toContain('FILE_MISMATCH');
+    expect(button('preview-users-import')?.disabled).toBeTrue();
+    expect(readPendingImport(actor.id)).toEqual({ key, fingerprint: '11'.repeat(32) });
+    http.expectNone(req => req.url.startsWith(base));
+  }));
+
+  it('reconciles when preview sees usernames created by the original request', fakeAsync(() => {
+    const key = interruptAndResume();
+    select(source());
+    tick();
+    fixture.detectChanges();
+    click('preview-users-import');
+    request('preview').flush({ data: { ...eligible(), eligibleForConfirmation: false, confirmation: undefined,
+      databaseValidation: 'failed', databaseErrors: [
+        { code: 'USERS_IMPORT.EXISTING_USERNAME', row: 1, field: 'userName', severity: 'error' },
+      ],
+    } });
+    const lookup = request('receipt');
+    expect(lookup.request.headers.get('Idempotency-Key')).toBe(key);
+    lookup.flush({ data: receipt });
+    fixture.detectChanges();
+    expect(readPendingImport(actor.id)).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain(receipt.id);
+    expect(find('app-imported-credentials')).toBeNull();
+    http.expectNone(`${base}/commit`);
+  }));
+
+  it('displays only the receipt when the original commit wins the race after the recovery preview', fakeAsync(() => {
+    const key = interruptAndResume();
+    select(source());
+    tick();
+    fixture.detectChanges();
+    click('preview-users-import');
+    request('preview').flush({ data: eligible() });
+    missingReceipt();
+    const resumed = sendCommit();
+    expect(resumed.request.headers.get('Idempotency-Key')).toBe(key);
+    resumed.flush({ data: { receipt, replayed: true } });
+    fixture.detectChanges();
+    expect(find('app-imported-credentials')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('DATA_IMPORT.RECEIPT_ONLY');
+    expect(readPendingImport(actor.id)).toBeNull();
+  }));
+
+  it('keeps a legacy key usable for receipt lookup without treating an arbitrary file as the original', fakeAsync(() => {
+    const legacyKey = 'abcdef01-2345-4678-8abc-0123456789ab';
+    sessionStorage.setItem(pendingStorageKey, legacyKey);
+    fixture.destroy();
+    createPage();
+    click('check-import-receipt');
+    missingReceipt();
+    expect(button('resume-users-import')).toBeNull();
+    expect(find('input[type=file]')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('DATA_IMPORT.LEGACY_PENDING');
+    expect(sessionStorage.getItem(pendingStorageKey)).toBe(legacyKey);
+    click('check-import-receipt');
+    request('receipt').flush({ data: receipt });
+    fixture.detectChanges();
+    expect(readPendingImport(actor.id)).toBeNull();
+    expect(find('app-imported-credentials')).toBeNull();
+    http.expectNone(`${base}/commit`);
+  }));
+
+  it('preserves the original pending reference when the window closes during recovery', fakeAsync(() => {
+    const key = interruptAndResume();
+    select(source());
+    tick();
+    fixture.detectChanges();
+    click('preview-users-import');
+    request('preview').flush({ data: eligible() });
+    missingReceipt();
+    sendCommit().flush({ code: 'ERRORS.USERS_IMPORT.DISABLED' }, { status: 403, statusText: 'Forbidden' });
+    fixture.detectChanges();
+    expect(readPendingImport(actor.id)?.key).toBe(key);
+    expect(find('[role=alert]')?.textContent).toContain('DATA_IMPORT.FEEDBACK.DISABLED');
+    click('check-import-receipt');
+    request('receipt').flush({ data: receipt });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(receipt.id);
+    expect(find('app-imported-credentials')).toBeNull();
   }));
 });

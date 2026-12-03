@@ -20,17 +20,22 @@
       </div>
     </mat-card-content>
   </mat-card>
-} @else if (hasPending()) {
+} @else if (activity() === 'commit') {
   <mat-card appearance="outlined" class="import-card" aria-labelledby="reconcile-title">
     <mat-card-content>
-      @if (activity() === 'commit') {
-        <h2 id="reconcile-title">{{ 'DATA_IMPORT.COMMIT_PENDING' | translate }}</h2>
-        <p role="status">{{ 'DATA_IMPORT.COMMIT_PENDING_DETAIL' | translate }}</p>
-        <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.COMMIT_PENDING' | translate" />
-      } @else {
+      <h2 id="reconcile-title">{{ 'DATA_IMPORT.COMMIT_PENDING' | translate }}</h2>
+      <p role="status">{{ 'DATA_IMPORT.COMMIT_PENDING_DETAIL' | translate }}</p>
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.COMMIT_PENDING' | translate" />
+    </mat-card-content>
+  </mat-card>
+} @else {
+  @if (hasPending()) {
+    <mat-card appearance="outlined" class="import-card" aria-labelledby="reconcile-title">
+      <mat-card-content>
         <h2 id="reconcile-title">{{ 'DATA_IMPORT.RECONCILE' | translate }}</h2>
         <p>{{ 'DATA_IMPORT.RECONCILE_DETAIL' | translate }}</p>
-        @if (notice()) { <p role="status">{{ 'DATA_IMPORT.FEEDBACK.' + notice() | translate }}</p> }
+        @if (!resuming() && notice()) { <p role="status">{{ 'DATA_IMPORT.FEEDBACK.' + notice() | translate }}</p> }
+        @if (legacyPending()) { <p>{{ 'DATA_IMPORT.LEGACY_PENDING' | translate }}</p> }
         @if (activity() === 'receipt') {
           <p role="status">{{ 'DATA_IMPORT.CHECKING_RECEIPT' | translate }}</p>
           <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.CHECKING_RECEIPT' | translate" />
@@ -39,27 +44,38 @@
           <button mat-flat-button type="button" [disabled]="!!activity()" (click)="checkReceipt()" data-cy="check-import-receipt">
             {{ 'DATA_IMPORT.CHECK_RECEIPT' | translate }}
           </button>
+          @if (canResume()) {
+            <button mat-stroked-button type="button" [disabled]="!!activity()" (click)="resumeImport()" data-cy="resume-users-import">
+              {{ 'DATA_IMPORT.RESUME_IMPORT' | translate }}
+            </button>
+          }
         </div>
-      }
-    </mat-card-content>
-  </mat-card>
-} @else {
-  <mat-card appearance="outlined" class="import-card" aria-labelledby="file-title">
-    <mat-card-content>
-      <h2 id="file-title">{{ 'DATA_IMPORT.USERS' | translate }}</h2>
-      <app-import-file [file]="file()" [disabled]="fileLocked()" (selection)="selectFile($event)" />
-      @if (notice()) { <p role="alert">{{ 'DATA_IMPORT.FEEDBACK.' + notice() | translate }}</p> }
-      <div class="actions">
-        <button mat-stroked-button type="button" [disabled]="!file() || !!activity()" (click)="runPreview()" data-cy="preview-users-import">
-          {{ (preview() ? 'DATA_IMPORT.REFRESH_PREVIEW' : 'DATA_IMPORT.PREVIEW') | translate }}
-        </button>
-      </div>
-      @if (activity() === 'preview') {
-        <p role="status">{{ 'DATA_IMPORT.PREVIEW_PENDING' | translate }}</p>
-        <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.PREVIEW_PENDING' | translate" />
-      }
-    </mat-card-content>
-  </mat-card>
+      </mat-card-content>
+    </mat-card>
+  }
+  @if (!hasPending() || resuming()) {
+    <mat-card appearance="outlined" class="import-card" aria-labelledby="file-title">
+      <mat-card-content>
+        <h2 id="file-title">{{ (resuming() ? 'DATA_IMPORT.RESUME_IMPORT' : 'DATA_IMPORT.USERS') | translate }}</h2>
+        @if (resuming()) { <p>{{ 'DATA_IMPORT.RESUME_DETAIL' | translate }}</p> }
+        <app-import-file [file]="file()" [disabled]="fileLocked()" (selection)="selectFile($event)" />
+        @if (notice()) { <p role="alert">{{ 'DATA_IMPORT.FEEDBACK.' + notice() | translate }}</p> }
+        <div class="actions">
+          <button mat-stroked-button type="button" [disabled]="!file() || !!activity()" (click)="runPreview()" data-cy="preview-users-import">
+            {{ (preview() ? 'DATA_IMPORT.REFRESH_PREVIEW' : 'DATA_IMPORT.PREVIEW') | translate }}
+          </button>
+        </div>
+        @if (activity() === 'preview') {
+          <p role="status">{{ 'DATA_IMPORT.PREVIEW_PENDING' | translate }}</p>
+          <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.PREVIEW_PENDING' | translate" />
+        }
+        @if (activity() === 'verifying') {
+          <p role="status">{{ 'DATA_IMPORT.VERIFYING_FILE' | translate }}</p>
+          <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.VERIFYING_FILE' | translate" />
+        }
+      </mat-card-content>
+    </mat-card>
+  }
 
   @if (preview(); as summary) {
     <mat-card appearance="outlined" class="import-card" aria-labelledby="preview-title">
