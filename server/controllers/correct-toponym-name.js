@@ -75,6 +75,10 @@ const ADDRESS_TYPES = {
       shortName: "дп",
     },
     {
+      name: "городской поселок",
+      shortName: "гп",
+    },
+    {
       name: "поселок станции",
       shortName: "п.ст.",
     },
