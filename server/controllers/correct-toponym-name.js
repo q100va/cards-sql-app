@@ -79,12 +79,20 @@ const ADDRESS_TYPES = {
       shortName: "дп",
     },
     {
+      name: "городской поселок",
+      shortName: "гп",
+    },
+    {
       name: "поселок станции",
       shortName: "п.ст.",
     },
     {
       name: "курортный поселок",
       shortName: "кп",
+    },
+    {
+      name: "поселок совхоза",
+      shortName: "п. свх.",
     },
     {
       name: "поселок",
@@ -169,6 +177,14 @@ const ADDRESS_TYPES = {
     {
       name: "ж.д. платформа",
       shortName: "ж/д платф.",
+    },
+    {
+      name: "ж.д. площадка",
+      shortName: "ж/д пл-ка",
+    },
+     {
+      name: "станция ж.д. комбинат",
+      shortName: "ст. ж/д комбинат",
     },
     {
       name: "населенный пункт",
