@@ -3,7 +3,7 @@ import { saveOwnerContactsAndAddress } from './ctrl-create-owner-contacts-addres
 import { buildUserSearchContent } from './ctrl-user-search-content.js';
 
 /** Persist a validated new user inside the caller's transaction. */
-export async function persistNewUser(draft, { passwordHash, roleId, dateOfStart, mustChangePassword, credentialVersion }, transaction) {
+export async function persistNewUser(draft, { passwordHash, roleId, dateOfStart, mustChangePassword, credentialVersion }, transaction, { skipAudit = false } = {}) {
   if (!transaction) throw new TypeError('User creation requires a transaction.');
 
   const user = await User.create({
@@ -20,11 +20,11 @@ export async function persistNewUser(draft, { passwordHash, roleId, dateOfStart,
     dateOfStart,
     mustChangePassword,
     credentialVersion,
-  }, { transaction });
+  }, { transaction, skipAudit });
 
-  await saveOwnerContactsAndAddress('user', user, draft, { UserContact, UserAddress }, transaction);
+  await saveOwnerContactsAndAddress('user', user, draft, { UserContact, UserAddress }, transaction, { skipAudit });
   const content = await buildUserSearchContent(user.id, transaction);
-  await UserSearch.create({ userId: user.id, content }, { transaction });
+  await UserSearch.create({ userId: user.id, content }, { transaction, skipAudit });
 
   return user;
 }

@@ -30,6 +30,7 @@ function maskPII(value) {
     /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
 
   return redactContactSearchPath(value)
+    .replace(/cards-import-v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[REDACTED]')
     .replace(
       email,
       (_, first, domain) =>
@@ -57,6 +58,8 @@ function sanitizeLogValue(
     'token',
     'authorization',
     'cookie',
+    'idempotency',
+    'confirmation',
   ];
 
   const normalizedKey =

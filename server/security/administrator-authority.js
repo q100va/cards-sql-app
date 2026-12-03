@@ -28,6 +28,16 @@ export function isAdministratorName(name) {
   return name.toLowerCase() === ADMINISTRATOR_ROLE_NAME.toLowerCase();
 }
 
+export async function isAdministratorForPermissionSync(roleId, transaction) {
+  const administratorRoleId = await getAdministratorRoleId(transaction);
+  if (administratorRoleId === null) {
+    const role = await Role.findByPk(roleId, { attributes: ['name'], transaction });
+    // Preserve identity grants for Administrator candidates until their configuration is repaired.
+    if (role && isAdministratorName(role.name)) throw new CustomError('ERRORS.FORBIDDEN', 403);
+  }
+  return roleId === administratorRoleId;
+}
+
 export async function assertAdministration(actor, session, operations, transaction) {
   if (!hasCurrentIdentity(actor) || actor.isRestricted || actor.credentialVersion !== session.credentialVersion) {
     throw new CustomError('ERRORS.UNAUTHORIZED', 401);
@@ -71,5 +81,5 @@ export function assertMutableUser(target, administratorRoleId, selfId) {
 
 export async function checkPreviewAdministrator(session, operations, transaction) {
   const actor = await User.findByPk(session.id, { include: [credentialRole()], transaction });
-  await assertAdministration(actor, session, operations, transaction);
+  return assertAdministration(actor, session, operations, transaction);
 }

@@ -28,3 +28,30 @@ export declare const importSourceSummarySchema: z.ZodObject<{
 }, z.core.$strict>;
 export type ImportIssue = z.infer<typeof importIssueSchema>;
 export type ImportSourceSummary = z.infer<typeof importSourceSummarySchema>;
+export declare const importConfirmationSchema: z.ZodObject<{
+    token: z.ZodString;
+    expiresAt: z.ZodISODateTime;
+}, z.core.$strict>;
+export declare const importReceiptSchema: z.ZodObject<{
+    id: z.ZodUUID;
+    entityType: z.ZodString;
+    actorUserId: z.ZodNumber;
+    completedAt: z.ZodISODateTime;
+    policyVersion: z.ZodNumber;
+    recordCount: z.ZodNumber;
+    outcome: z.ZodLiteral<"committed">;
+    correlationId: z.ZodUUID;
+}, z.core.$strict>;
+export declare const importReceiptResponseSchema: z.ZodObject<{
+    data: z.ZodObject<{
+        id: z.ZodUUID;
+        entityType: z.ZodString;
+        actorUserId: z.ZodNumber;
+        completedAt: z.ZodISODateTime;
+        policyVersion: z.ZodNumber;
+        recordCount: z.ZodNumber;
+        outcome: z.ZodLiteral<"committed">;
+        correlationId: z.ZodUUID;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export type ImportReceipt = z.infer<typeof importReceiptSchema>;

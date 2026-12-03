@@ -18,7 +18,7 @@ let signInSequence = 0;
 
 async function fixture() {
   const role = await createRole({ name: 'Credential test role' });
-  for (const name of ['CHANGE_USER_PASSWORD', 'BLOCK_USER', 'UNBLOCK_USER', 'DELETE_USER', 'VIEW_LIMITED_ROLES_LIST']) {
+  for (const name of ['CHANGE_USER_PASSWORD', 'BLOCK_USER', 'UNBLOCK_USER', 'DELETE_USER', 'VIEW_LIMITED_USERS_LIST']) {
     await createOperation({ roleId: role.id, name, access: true });
   }
   const user = await User.create({
@@ -181,11 +181,11 @@ test('automatic restriction invalidates refresh rows and previously issued acces
 test('live role changes, live permission changes and deletion affect the next request', async () => {
   const { user, role } = await fixture();
   const first = session(await signIn(user).expect(200));
-  const list = () => auth(global.api.get('/api/roles/get-roles'), first.access);
+  const list = () => auth(global.api.get('/api/roles/get-roles-names-list'), first.access);
   await list().expect(200);
-  await RolePermission.update({ access: false }, { where: { roleId: role.id, name: 'VIEW_LIMITED_ROLES_LIST' } });
+  await RolePermission.update({ access: false }, { where: { roleId: role.id, name: 'VIEW_LIMITED_USERS_LIST' } });
   await list().expect(403);
-  await RolePermission.update({ access: true }, { where: { roleId: role.id, name: 'VIEW_LIMITED_ROLES_LIST' } });
+  await RolePermission.update({ access: true }, { where: { roleId: role.id, name: 'VIEW_LIMITED_USERS_LIST' } });
   const limited = await createRole({ name: 'No role grants' });
   await user.update({ roleId: limited.id });
   await list().expect(403);
@@ -212,6 +212,8 @@ test.each([undefined, -1, 0.5, '0', 1])('refresh rejects invalid or stale versio
 
 test('measures the added live lookup on representative protected endpoints', async () => {
   const { user } = await fixture();
+  const administrator = await createAdministrator(['VIEW_LIMITED_ROLES_LIST']);
+  await user.update({ roleId: administrator.id });
   const first = session(await signIn(user).expect(200));
   const starts = new WeakMap();
   const measurements = [];

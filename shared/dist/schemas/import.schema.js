@@ -13,3 +13,18 @@ export const importSourceSummarySchema = z.strictObject({
     blockingErrors: z.array(importIssueSchema.extend({ severity: z.literal('error') })),
     warnings: z.array(importIssueSchema.extend({ severity: z.literal('warning') })),
 });
+export const importConfirmationSchema = z.strictObject({
+    token: z.string().max(1024).regex(/^cards-import-v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/),
+    expiresAt: z.iso.datetime(),
+});
+export const importReceiptSchema = z.strictObject({
+    id: z.uuid(),
+    entityType: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+    actorUserId: z.number().int().positive(),
+    completedAt: z.iso.datetime(),
+    policyVersion: z.number().int().positive(),
+    recordCount: z.number().int().positive(),
+    outcome: z.literal('committed'),
+    correlationId: z.uuid(),
+});
+export const importReceiptResponseSchema = z.strictObject({ data: importReceiptSchema });

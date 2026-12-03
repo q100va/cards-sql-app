@@ -4,7 +4,7 @@ import { Observable, throwError } from 'rxjs';
 import { catchError, switchMap, tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 import { AuthService, PASSWORD_CHANGE_REQUIRED, PRIVATE_CREDENTIAL_WRITE, SKIP_AUTH_RECOVERY } from '../services/auth.service';
-import { isClientLogTransport } from '../utils/http-diagnostics';
+import { isClientLogTransport, isUsersImportRequest } from '../utils/http-diagnostics';
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -22,7 +22,7 @@ export class AuthInterceptor implements HttpInterceptor {
     const response = next.handle(authenticated).pipe(
       tap({ error: error => this.observeMandatoryDenial(error, generation) }),
     );
-    if (req.context.get(SKIP_AUTH_RECOVERY) || req.context.get(PRIVATE_CREDENTIAL_WRITE)) return response;
+    if (isUsersImportRequest(req) || req.context.get(SKIP_AUTH_RECOVERY) || req.context.get(PRIVATE_CREDENTIAL_WRITE)) return response;
 
     return response.pipe(
       catchError((error: unknown) => {

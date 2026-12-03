@@ -51,7 +51,7 @@ export function corsMiddleware(
 
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type,Authorization,x-lang',
+    'Content-Type,Authorization,x-lang,Import-Confirmation,Idempotency-Key',
   );
 
   res.setHeader(

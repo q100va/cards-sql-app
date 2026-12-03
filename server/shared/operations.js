@@ -1,3 +1,5 @@
+import { isOrdinaryMatrixPermissionLocked, reservedAdministrativeOperations } from '../../shared/dist/constants/administration.js';
+
 // List of available object types in the system
 export const objects = [
   'toponyms', // geographical entities (countries, regions, districts, localities)
@@ -833,4 +835,12 @@ export const MANAGED_OPERATIONS = [
     objectName: 'OBJECT.DATA_IMPORT',
   },
 ];
+
+export const ordinaryMatrixLockedCodes = new Set(
+  MANAGED_OPERATIONS.filter(isOrdinaryMatrixPermissionLocked).map(({ operation }) => operation),
+);
+
+export function isAdministratorOnlyOperation(code) {
+  return ordinaryMatrixLockedCodes.has(code) || reservedAdministrativeOperations.has(code);
+}
 

@@ -14,6 +14,8 @@ import { RoleService } from '../../services/role.service';
 import { MessageWrapperService } from '../../services/message.service';
 import { ConfirmationService } from 'primeng/api';
 import { MatDialog } from '@angular/material/dialog';
+import { MatCheckbox } from '@angular/material/checkbox';
+import { By } from '@angular/platform-browser';
 
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 
@@ -143,6 +145,37 @@ describe('RolesListComponent', () => {
     expect(locked('EDIT_USER', 2, false)).toBeTrue();
     expect(locked('EDIT_USER', 2, true)).toBeFalse();
     expect(locked('VIEW_USER', 2, false)).toBeFalse();
+  });
+
+  it('renders stale ordinary Roles and ALL_OPS_USERS grants unchecked and disabled', () => {
+    auth.grant('EDIT_ROLE');
+    const roles = [
+      { id: 1, name: 'Administrator', description: 'Canonical role' },
+      { id: 2, name: 'Ordinary', description: 'Ordinary role' },
+    ];
+    const codes = ['ALL_OPS_ROLES', 'ADD_NEW_ROLE', 'EDIT_ROLE', 'DELETE_ROLE', 'VIEW_AUDIT_LOG',
+      'VIEW_LIMITED_ROLES_LIST', 'VIEW_FULL_ROLES_LIST'];
+    const operation = (code: string, object: string) => ({
+      operation: code, object, description: 'Fixture', accessToAllOps: code.startsWith('ALL_OPS'),
+      objectName: object, operationName: code,
+      rolesAccesses: roles.map(({ id }) => ({ id, roleId: id, access: true, disabled: false })),
+    });
+    const operations = [...codes.map(code => operation(code, 'roles')), operation('ALL_OPS_USERS', 'users'),
+      operation('VIEW_USER', 'users'), operation('VIEW_HOME', 'homes')];
+    roleServiceSpy.getRoles.and.returnValue(of({ data: { roles, operations } }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(RolesListComponent);
+    fixture.detectChanges();
+
+    const checkboxes = (group: string, roleId: number) => fixture.debugElement.queryAll(By.directive(MatCheckbox))
+      .filter(element => element.nativeElement.getAttribute('data-cy') === `access-${group}-role-${roleId}`)
+      .map(element => element.injector.get(MatCheckbox));
+    expect(checkboxes('roles', 2).map(({ checked, disabled }) => [checked, disabled]))
+      .toEqual(codes.map(() => [false, true]));
+    expect(checkboxes('users', 2).map(({ checked, disabled }) => [checked, disabled])).toEqual([[false, true], [true, false]]);
+    expect(checkboxes('homes', 2).map(({ checked, disabled }) => [checked, disabled])).toEqual([[true, false]]);
+    expect(checkboxes('roles', 1).map(({ checked }) => checked)).toEqual(codes.map(() => true));
+    expect(checkboxes('users', 1).map(({ checked }) => checked)).toEqual([true, true]);
   });
 
   //#endregion

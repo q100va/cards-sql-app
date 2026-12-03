@@ -27,9 +27,12 @@ const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
+      'req.headers["import-confirmation"]',
+      'req.headers["idempotency-key"]',
 
       // Covers objects such as user, body, prev, before, and after.
       '*.password',
+      '*.temporaryPassword',
 
       // Cover direct request-body logging if it is added later.
       'req.body.password',

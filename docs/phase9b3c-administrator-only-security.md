@@ -2,11 +2,13 @@
 
 CARDS verifies the single canonical `Administrator` role by exact spelling, absence of a case-insensitive duplicate, and effective `ADD_NEW_USER`, `EDIT_USER`, `ADD_NEW_ROLE`, `EDIT_ROLE`, and `CHANGE_USER_PASSWORD` grants. This is the identity check used by offline blocking. Online operations also require their specific effective grant. Live user state and the session credential version are rechecked when authorizing mutations. Password recovery keeps its existing effective reset-authority policy.
 
-The reserved operations are `ADD_NEW_USER`, `EDIT_USER`, `DELETE_USER`, `BLOCK_USER`, `UNBLOCK_USER`, `CHANGE_USER_PASSWORD`, `ADD_NEW_ROLE`, `EDIT_ROLE`, `DELETE_ROLE`, and `IMPORT_USERS`. Users and Roles bulk toggles update ordinary group access without granting or removing reserved operations. Permission synchronization seeds new grants off and normalizes group and view flags. Stored stale reserved grants are preserved until an administrator explicitly revokes them. The permissions response reports those grants as ineffective for ordinary users.
+The reserved mutations and import operations are `ADD_NEW_USER`, `EDIT_USER`, `DELETE_USER`, `BLOCK_USER`, `UNBLOCK_USER`, `CHANGE_USER_PASSWORD`, `ADD_NEW_ROLE`, `EDIT_ROLE`, `DELETE_ROLE`, and `IMPORT_USERS`. Access to the entire Roles group, including the Roles list and audit log, also requires verified Administrator identity. Ordinary roles have `ALL_OPS_USERS` fixed off and can configure `VIEW_USER`, `VIEW_LIMITED_USERS_LIST`, and `VIEW_FULL_USERS_LIST` under the existing dependencies.
 
 ## Review existing grants
 
-No production grant inventory was read or modified during implementation. A verified Administrator can review the Roles matrix before import. A checked reserved permission on any ordinary role is a conflicting stored grant. Revoke it individually in the Roles matrix if authorized, and verify the value is cleared after reloading. Clearing a stored `CHANGE_USER_PASSWORD` grant also removes the legacy effective-grant reset protection for members of that ordinary role. Review those accounts before revoking it. The canonical role retains its administrative grants and supports explicit grant and revocation of `IMPORT_USERS`.
+No production grant inventory was read or modified during implementation. `npm run perms:sync` persists `access: false` and `disabled: true` for `ALL_OPS_USERS` and all Roles operations on ordinary roles. New ordinary roles start with those values. The API and matrix treat those entries as fixed off even before synchronization. Synchronization fences role writes and stops before modifying an Administrator-named role whose identity cannot be verified.
+
+Other stored stale reserved grants are ineffective for ordinary administration and remain eligible for explicit revocation. Clearing a stored `CHANGE_USER_PASSWORD` grant removes legacy reset protection for members of that ordinary role. Review those accounts before revoking it. The canonical role retains its protected grants and explicit `IMPORT_USERS` management. Authorized Users viewers still receive the role-name lookup needed for filtering and user details.
 
 ## Account protection and transaction ordering
 
@@ -31,4 +33,14 @@ The canonical role has no immutable schema marker. Direct database changes can a
 - The full Angular suite passed, 762 tests. The final run used longer local Karma heartbeat and inactivity timeouts after headless browser disconnects. Repository Karma configuration stayed unchanged.
 - Shared compilation, Angular application TypeScript checking, and Git whitespace checks passed.
 
-Phase 9B.4 can proceed with transactional Users Import. Carry the live Administrator, operation grant, and approved target-role checks into the same transaction as import writes.
+Phase 9B.4 carried the live Administrator, operation grant, and approved target-role checks into the import write transaction. See the [transactional Users Import report](phase9b4-transactional-users-import.md).
+
+## Final permission matrix correction
+
+- Updated `shared/constants/administration.ts` and its compiled files, `server/shared/operations.js`, and `server/security/administrator-authority.js` to share the matrix policy and reuse canonical identity verification.
+- Updated `require-permission.js`, `auth-api.js`, and `roles-api.js` to enforce the policy for API access, new roles, matrix responses and updates. The audit endpoint uses the same permission middleware.
+- Updated `apply-all-ops-rule.js` and `sync-permissions.js` to persist the fixed settings while keeping the existing Users view dependencies.
+- Updated the Angular Roles list component and template. The existing Roles and Audit route guards consume the effective permissions returned by the server.
+- Added coverage in the Roles, audit and credential-session integration suites, permission normalization, synchronization and role route unit suites, and the Angular Roles list spec.
+
+Verification passed with 526 server unit tests, 106 PostgreSQL integration tests across the final successful suite runs, and 74 focused Angular tests. The PostgreSQL tests exercised the permission-sync command on a disposable database and included all 34 import commit and preview tests. Shared compilation, Angular TypeScript, and Git whitespace checks passed.

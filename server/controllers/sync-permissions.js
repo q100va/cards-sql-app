@@ -2,6 +2,7 @@ import sequelize from '../database.js';
 import { Role, RolePermission } from '../models/index.js';
 import { MANAGED_OPERATIONS } from '../shared/operations.js';
 import { applyAllOpsRule } from './apply-all-ops-rule.js';
+import { lockAdministrationGrants } from '../security/administrator-authority.js';
 
 // Cache all configured operation codes.
 const ALL_CODES = new Set(
@@ -17,6 +18,7 @@ export async function syncRolePermissionsFor(roleId) {
         'SELECT pg_advisory_xact_lock(42042)',
         { transaction },
       );
+      await lockAdministrationGrants(transaction, true);
 
       const current =
         await RolePermission.findAll({

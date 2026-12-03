@@ -2,8 +2,8 @@ import { z } from 'zod';
 import {
   emailSchema, phoneNumberSchema, telegramIdSchema, telegramNicknameSchema,
 } from './common.schema.js';
-import { importIssueSchema, importSourceSummarySchema, type ImportSourceSummary } from './import.schema.js';
-import { userBlockingSchema, userDraftSchema, type UserDraft } from './user.schema.js';
+import { importConfirmationSchema, importIssueSchema, importReceiptSchema, importSourceSummarySchema, type ImportSourceSummary } from './import.schema.js';
+import { temporaryPasswordSchema, userBlockingSchema, userDraftSchema, type UserDraft } from './user.schema.js';
 
 export const usersImportRoles = ['Distributor', 'Manager', 'Dobroru', 'Coordinator'] as const;
 const importRole = z.enum(usersImportRoles);
@@ -24,9 +24,30 @@ export const usersImportPreviewSchema = importSourceSummarySchema.extend({
     status: z.enum(['allowed', 'missing', 'protected']),
   })),
   eligibleForConfirmation: z.boolean(),
+  confirmation: importConfirmationSchema.optional(),
 });
 
-export const usersImportPreviewResponseSchema = z.strictObject({ data: usersImportPreviewSchema });
+export const usersImportPreviewResponseSchema = z.strictObject({ data: usersImportPreviewSchema }).refine(
+  ({ data }) => Boolean(data.confirmation) === data.eligibleForConfirmation &&
+    (!data.confirmation || (data.sourceValid && data.databaseValidation === 'passed')),
+);
+
+const usersImportReceipt = importReceiptSchema.extend({ entityType: z.literal('users') });
+export const usersImportReceiptResponseSchema = z.strictObject({ data: usersImportReceipt });
+export const usersImportCommitResponseSchema = z.strictObject({
+  data: z.discriminatedUnion('replayed', [
+    z.strictObject({ receipt: usersImportReceipt, replayed: z.literal(true) }),
+    z.strictObject({
+      receipt: usersImportReceipt,
+      replayed: z.literal(false),
+      credentials: z.array(z.strictObject({
+        userName: userDraftSchema.shape.userName,
+        temporaryPassword: temporaryPasswordSchema,
+        isRestricted: z.boolean(),
+      })).min(1).max(100),
+    }),
+  ]),
+}).refine(({ data }) => data.replayed || data.credentials.length === data.receipt.recordCount);
 
 export const USERS_IMPORT_ISSUE = {
   fileTooLarge: 'IMPORT.FILE_TOO_LARGE',

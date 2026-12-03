@@ -1,5 +1,5 @@
 import logger from '../logging/logger.js';
-import { isContactSearchRequest, isCredentialRequest, isUsersImportPreviewRequest, requestLogPath } from '../logging/request-path.js';
+import { isContactSearchRequest, isCredentialRequest, isUsersImportRequest, requestLogPath } from '../logging/request-path.js';
 
 // Maps common HTTP statuses to stable API error codes.
 function statusToDefaultCode(status) {
@@ -55,9 +55,9 @@ export function handleError(
 ) {
   const privateLookup = isContactSearchRequest(req);
   const privateCredentials = isCredentialRequest(req);
-  const privateImport = isUsersImportPreviewRequest(req);
+  const privateImport = isUsersImportRequest(req);
   const privateError = privateLookup || privateCredentials || privateImport;
-  const safeMessage = privateImport ? 'Users import preview failed' :
+  const safeMessage = privateImport ? 'Users import request failed' :
     privateLookup ? 'Contact search request failed' : 'Credential request failed';
   // Delegate to Express when the response has already started.
   if (res.headersSent) {

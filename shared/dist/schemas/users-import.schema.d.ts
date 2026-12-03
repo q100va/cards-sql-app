@@ -51,6 +51,10 @@ export declare const usersImportPreviewSchema: z.ZodObject<{
         }>;
     }, z.core.$strict>>;
     eligibleForConfirmation: z.ZodBoolean;
+    confirmation: z.ZodOptional<z.ZodObject<{
+        token: z.ZodString;
+        expiresAt: z.ZodISODateTime;
+    }, z.core.$strict>>;
 }, z.core.$strict>;
 export declare const usersImportPreviewResponseSchema: z.ZodObject<{
     data: z.ZodObject<{
@@ -96,7 +100,55 @@ export declare const usersImportPreviewResponseSchema: z.ZodObject<{
             }>;
         }, z.core.$strict>>;
         eligibleForConfirmation: z.ZodBoolean;
+        confirmation: z.ZodOptional<z.ZodObject<{
+            token: z.ZodString;
+            expiresAt: z.ZodISODateTime;
+        }, z.core.$strict>>;
     }, z.core.$strict>;
+}, z.core.$strict>;
+export declare const usersImportReceiptResponseSchema: z.ZodObject<{
+    data: z.ZodObject<{
+        id: z.ZodUUID;
+        actorUserId: z.ZodNumber;
+        completedAt: z.ZodISODateTime;
+        policyVersion: z.ZodNumber;
+        recordCount: z.ZodNumber;
+        outcome: z.ZodLiteral<"committed">;
+        correlationId: z.ZodUUID;
+        entityType: z.ZodLiteral<"users">;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export declare const usersImportCommitResponseSchema: z.ZodObject<{
+    data: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        receipt: z.ZodObject<{
+            id: z.ZodUUID;
+            actorUserId: z.ZodNumber;
+            completedAt: z.ZodISODateTime;
+            policyVersion: z.ZodNumber;
+            recordCount: z.ZodNumber;
+            outcome: z.ZodLiteral<"committed">;
+            correlationId: z.ZodUUID;
+            entityType: z.ZodLiteral<"users">;
+        }, z.core.$strict>;
+        replayed: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+        receipt: z.ZodObject<{
+            id: z.ZodUUID;
+            actorUserId: z.ZodNumber;
+            completedAt: z.ZodISODateTime;
+            policyVersion: z.ZodNumber;
+            recordCount: z.ZodNumber;
+            outcome: z.ZodLiteral<"committed">;
+            correlationId: z.ZodUUID;
+            entityType: z.ZodLiteral<"users">;
+        }, z.core.$strict>;
+        replayed: z.ZodLiteral<false>;
+        credentials: z.ZodArray<z.ZodObject<{
+            userName: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
+            temporaryPassword: z.ZodString;
+            isRestricted: z.ZodBoolean;
+        }, z.core.$strict>>;
+    }, z.core.$strict>], "replayed">;
 }, z.core.$strict>;
 export declare const USERS_IMPORT_ISSUE: {
     readonly fileTooLarge: "IMPORT.FILE_TOO_LARGE";

@@ -13,6 +13,7 @@ import { MANAGED_OPERATIONS, OPERATION_FLAG } from "../shared/operations.js";
 import CustomError from "../shared/customError.js";
 
 import * as roleSchemas from "../../shared/dist/schemas/role.schema.js";
+import { isOrdinaryMatrixPermissionLocked } from '../../shared/dist/constants/administration.js';
 import { getResetProtectedRoleIds } from "../security/password-reset-authority.js";
 import { isAdministratorName, isReservedOperation, lockAdministration } from '../security/administrator-authority.js';
 
@@ -66,7 +67,7 @@ router.post(
           name: operation.operation,
           roleId: role.id,
           access: false,
-          disabled: operation.flag === OPERATION_FLAG.FULL,
+          disabled: isOrdinaryMatrixPermissionLocked(operation) || operation.flag === OPERATION_FLAG.FULL,
         }));
         await RolePermission.bulkCreate(permissionRows, { transaction: t });
 
@@ -134,8 +135,9 @@ router.patch(
 
       const updatedOperationsMap = await withTransaction(async (t) => {
         const { administratorRoleId } = await lockAdministration(req.user, ['EDIT_ROLE'], t, { roleWrite: true });
+        const canonical = roleId === administratorRoleId;
+        if (!canonical && isOrdinaryMatrixPermissionLocked(operation)) throw new CustomError('ERRORS.FORBIDDEN', 403);
         if (isReservedOperation(operation.operation)) {
-          const canonical = roleId === administratorRoleId;
           if ((!canonical && access) || (canonical && !access && operation.operation !== 'IMPORT_USERS')) {
             throw new CustomError('ERRORS.FORBIDDEN', 403);
           }
@@ -150,7 +152,8 @@ router.patch(
           (item) => item.object === operation.object && !item.accessToAllOps && !isReservedOperation(item.operation)
         );
         const superAccessOperation = MANAGED_OPERATIONS.find(
-          (item) => item.object === operation.object && item.accessToAllOps
+          (item) => item.object === operation.object && item.accessToAllOps &&
+            (canonical || !isOrdinaryMatrixPermissionLocked(item))
         );
 
         if (operation.accessToAllOps) {
@@ -375,11 +378,12 @@ router.get(
             permissionMap.get(key);
 
           if (permission) {
+            const locked = role.id !== req.user.roleId && isOrdinaryMatrixPermissionLocked(op);
             op.rolesAccesses.push({
               id: permission.id,
               roleId: permission.roleId,
-              access: permission.access,
-              disabled: permission.disabled,
+              access: !locked && permission.access,
+              disabled: locked || permission.disabled,
             });
           }
         });

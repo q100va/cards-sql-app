@@ -14,3 +14,7 @@ export function isClientLogTransport(req: HttpRequest<unknown>): boolean {
   // The endpoint fallback also protects callers that send diagnostic batches directly.
   return req.context.get(CLIENT_LOG_TRANSPORT) || diagnosticPath(req.url) === '/api/client-logs';
 }
+
+export function isUsersImportRequest(req: HttpRequest<unknown>): boolean {
+  return /^\/api\/users\/import(?:\/|$)/i.test(diagnosticPath(req.url));
+}

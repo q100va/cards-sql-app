@@ -19,6 +19,7 @@ const RolePermission = {
 };
 
 const applyAllOpsRule = jest.fn();
+const lockAdministrationGrants = jest.fn();
 
 const OPERATIONS = [
   {
@@ -48,6 +49,7 @@ jest.unstable_mockModule('../../models/index.js', () => ({
 jest.unstable_mockModule('../../shared/operations.js', () => ({ MANAGED_OPERATIONS: OPERATIONS }));
 
 jest.unstable_mockModule('../../controllers/apply-all-ops-rule.js', () => ({ applyAllOpsRule }));
+jest.unstable_mockModule('../../security/administrator-authority.js', () => ({ lockAdministrationGrants }));
 
 const {
   syncRolePermissionsFor,
@@ -95,6 +97,7 @@ describe('sync-permissions', () => {
       await syncRolePermissionsFor(roleId);
 
       expect(transaction).toHaveBeenCalledTimes(1);
+      expect(lockAdministrationGrants).toHaveBeenCalledWith(fakeTx, true);
 
       expect(query).toHaveBeenCalledWith('SELECT pg_advisory_xact_lock(42042)', {
         transaction: fakeTx,

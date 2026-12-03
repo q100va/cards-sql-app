@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
 import {
   defaultUsersImportLimits, USERS_IMPORT_ISSUE as sourceIssue, USERS_IMPORT_PREVIEW_ISSUE as issue,
   usersImportPreviewResponseSchema,
@@ -22,10 +23,16 @@ const row = (overrides = {}) => ({
   ...overrides,
 });
 
-beforeEach(() => { process.env.USERS_IMPORT_ENABLED = 'true'; });
+beforeEach(() => {
+  process.env.USERS_IMPORT_ENABLED = 'true';
+  process.env.USERS_IMPORT_CONFIRMATION_KEY = randomBytes(32).toString('base64url');
+  process.env.USERS_IMPORT_DEPLOYMENT_ID = 'synthetic-preview';
+});
 afterEach(async () => {
   if (originalGate === undefined) delete process.env.USERS_IMPORT_ENABLED;
   else process.env.USERS_IMPORT_ENABLED = originalGate;
+  delete process.env.USERS_IMPORT_CONFIRMATION_KEY;
+  delete process.env.USERS_IMPORT_DEPLOYMENT_ID;
   jest.restoreAllMocks();
   await resetKey(usersImportActorLimiter, String(actorId));
 });
@@ -110,6 +117,7 @@ test('previews allowed roles and duplicate personal data in a read-only snapshot
     sourceValid: true, totalRecords: 2, validRecords: 2, invalidRecords: 0, blockingErrors: [],
     warnings: [{ row: 1, field: 'email', code: sourceIssue.normalized, severity: 'warning' }],
     databaseValidation: 'passed', databaseErrors: [], eligibleForConfirmation: true,
+    confirmation: { token: expect.any(String), expiresAt: expect.any(String) },
     roleSummary: [
       { roleName: 'Distributor', records: 1, status: 'allowed' },
       { roleName: 'Coordinator', records: 1, status: 'allowed' },
@@ -210,6 +218,6 @@ test('sanitizes source and dependency errors, including unexpected contents', as
     options.where?.name ? Promise.reject(new Error(marker)) : findRoles(options));
   const failure = await upload(token, JSON.stringify([row()])).expect(500);
   expect(failure.body).toMatchObject({ data: null, code: 'ERRORS.USERS_IMPORT.PREVIEW_FAILED' });
-  expect(errorLog).toHaveBeenCalledWith(expect.objectContaining({ status: 500 }), 'Users import preview failed');
+  expect(errorLog).toHaveBeenCalledWith(expect.objectContaining({ status: 500 }), 'Users import request failed');
   expect(JSON.stringify([malformed.body, duplicate.body, failure.body, errorLog.mock.calls])).not.toContain(marker);
 });

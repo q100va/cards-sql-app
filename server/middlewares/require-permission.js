@@ -1,12 +1,12 @@
 import { Op } from 'sequelize';
 import { RolePermission } from '../models/index.js';
-import { reservedAdministrativeOperations } from '../../shared/dist/constants/administration.js';
+import { isAdministratorOnlyOperation } from '../shared/operations.js';
 
 async function permittedCodes(roleId, codes) {
-  if (!codes.some(code => reservedAdministrativeOperations.has(code))) return codes;
+  if (!codes.some(isAdministratorOnlyOperation)) return codes;
   const { getAdministratorRoleId } = await import('../security/administrator-authority.js');
   return roleId === await getAdministratorRoleId()
-    ? codes : codes.filter(code => !reservedAdministrativeOperations.has(code));
+    ? codes : codes.filter(code => !isAdministratorOnlyOperation(code));
 }
 
 function unauthorized() {
