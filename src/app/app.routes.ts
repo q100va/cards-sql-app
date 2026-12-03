@@ -15,7 +15,7 @@ import { DistrictsListComponent } from './pages/toponyms-lists/districts-list/di
 import { LocalitiesListComponent } from './pages/toponyms-lists/localities-list/localities-list.component';
 import { AuditTableComponent } from './pages/audit-table/audit-table.component';
 import { waitBusinessAuthReady } from './guards/auth-ready.guard';
-import { requireAnyOp, requireOp } from './guards/route-perms.guard';
+import { requireAllOps, requireAnyOp, requireOp } from './guards/route-perms.guard';
 import { VolunteersListComponent } from './pages/volunteers-list/volunteers-list.component';
 import { HomesListComponent } from './pages/homes-list/homes-list.component';
 import { SeniorsListComponent } from './pages/seniors-list/seniors-list.component';
@@ -98,6 +98,11 @@ export const routes: Routes = [
         path: 'roles',
         canMatch: [requireAnyOp('VIEW_LIMITED_ROLES_LIST', 'ALL_OPS_ROLES')],
         component: RolesListComponent,
+      },
+      {
+        path: 'data-import',
+        canMatch: [requireAllOps('IMPORT_USERS', 'ADD_NEW_USER')],
+        loadChildren: () => import('./pages/data-import/data-import.routes').then(module => module.dataImportRoutes),
       },
       {
         path: 'occasions',

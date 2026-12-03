@@ -47,13 +47,13 @@ New write errors are returned with fixed codes and correlation only. Generic sta
 
 ## Legacy relationship handoff
 
-The approved User source accepts optional legacy `id` and `_id` fields and discards them. It has no authenticated legacy ID contract, and the available source specification does not establish how dependent MongoDB documents identify their users. PostgreSQL orders, volunteer subscriptions and volunteer cooperations reference users by foreign key. Before real Users Import, inspect authorized, redacted representative dependent exports to determine whether they reference usernames or stable legacy IDs. If they use usernames, validate normalized lookups and any rename history. If they use legacy IDs, preserve an approved mapping before importing the source. Receipts alone cannot reconstruct that relationship.
+The product owner confirmed that dependent legacy MongoDB collections reference users by username. The approved Users source accepts and discards optional `id` and `_id` fields. Users Import requires no legacy user ID mapping table. Future dependent imports must look up the approved username against PostgreSQL using the same case-insensitive `lower("userName")` semantics and column collation as the uniqueness index, then use the returned PostgreSQL user ID for foreign keys. Validate unresolved references and any username rename history during the dependent entity's preview and recheck them inside its commit transaction.
 
-The extension point is the entity-specific write callback inside `executeImportTransaction`. Once source identifiers and dependent entity references have been verified, persist the approved source namespace and ID to target ID mapping alongside the entity and receipt in that transaction. Keep mappings outside public receipts and audits. This phase leaves the approved mapping and the relationship schema intact.
+For other entity types that later require a verified legacy ID mapping, the extension point remains the entity-specific write callback inside `executeImportTransaction`. Keep any such mapping outside public receipts and audits.
 
 ## Phase 9B.5
 
-Build the Angular flow around a definite user action for commit. Keep the selected `File` bytes and confirmation in memory, create one idempotency key for that action, preserve it for explicit reconciliation, and use the receipt endpoint after an uncertain response. Handle the stable codes in RU/EN. For the first committed response, use masked temporary credentials with explicit reveal and copy and lifecycle cleanup. Manage the migration window separately and complete the dependent-export identity check before real import.
+The Angular Data Import Center implements this workflow. See the [Phase 9B.5 report and local acceptance steps](phase9b5-data-import-center.md).
 
 ## Changed files
 
