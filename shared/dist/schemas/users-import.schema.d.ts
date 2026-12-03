@@ -38,10 +38,10 @@ export declare const usersImportPreviewSchema: z.ZodObject<{
     }, z.core.$strict>>;
     roleSummary: z.ZodArray<z.ZodObject<{
         roleName: z.ZodEnum<{
-            Coordinator: "Coordinator";
             Distributor: "Distributor";
             Manager: "Manager";
             Dobroru: "Dobroru";
+            Coordinator: "Coordinator";
         }>;
         records: z.ZodNumber;
         status: z.ZodEnum<{
@@ -87,10 +87,10 @@ export declare const usersImportPreviewResponseSchema: z.ZodObject<{
         }, z.core.$strict>>;
         roleSummary: z.ZodArray<z.ZodObject<{
             roleName: z.ZodEnum<{
-                Coordinator: "Coordinator";
                 Distributor: "Distributor";
                 Manager: "Manager";
                 Dobroru: "Dobroru";
+                Coordinator: "Coordinator";
             }>;
             records: z.ZodNumber;
             status: z.ZodEnum<{
@@ -180,7 +180,7 @@ export declare const legacyUserSourceSchema: z.ZodObject<{
     date_created: z.ZodObject<{
         $date: z.ZodPipe<z.ZodString, z.ZodTransform<Date, string>>;
     }, z.core.$strict>;
-    role: z.ZodPipe<z.ZodString, z.ZodTransform<"Coordinator" | "Distributor" | "Manager" | "Dobroru", string>>;
+    role: z.ZodPipe<z.ZodString, z.ZodTransform<"Distributor" | "Manager" | "Dobroru" | "Coordinator", string>>;
     isRestricted: z.ZodBoolean;
     causeOfRestriction: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>>>;
     dateOfRestriction: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodString, z.ZodTransform<Date, string>>>>;
