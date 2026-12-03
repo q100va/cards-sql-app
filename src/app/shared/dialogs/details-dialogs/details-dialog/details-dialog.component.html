@@ -16,7 +16,7 @@
     </mat-grid-tile>
 
     <mat-grid-tile colspan="2" rowspan="1">
-      @if (data.operation == 'view-edit' && isEditMode()) {
+      @if (canEditOwner && data.operation == 'view-edit' && isEditMode()) {
       <button mat-icon-button [title]="'DETAILS_DIALOG.CARD_SAVE' | translate" [disabled]="isSaveDisabled()"
         (click)="onSaveClick('justSave')" *hasOp="permissions.edit">
         <mat-icon fontSet="material-icons-outlined">save</mat-icon>
@@ -24,7 +24,7 @@
       }
     </mat-grid-tile>
     <mat-grid-tile colspan="2" rowspan="1">
-      @if (data.operation == 'view-edit' && !isEditMode()) {
+      @if (canEditOwner && data.operation == 'view-edit' && !isEditMode()) {
       <button mat-icon-button [title]="'DETAILS_DIALOG.CARD_EDIT' | translate" (click)="onEditClick()"
         *hasOp="permissions.edit">
         <mat-icon fontSet="material-icons-outlined">edit_square</mat-icon>
@@ -54,7 +54,7 @@
   <mat-grid-tile colspan="6" rowspan="1"></mat-grid-tile>
   <mat-grid-tile colspan="3" rowspan="1">
     <mat-dialog-actions>
-      @if (data.operation == 'create' || isEditMode()){
+      @if (canEditOwner && (data.operation == 'create' || isEditMode())){
       <button class="dialog-submit-button" mat-button [disabled]="isSaveDisabled()" (click)="onSaveClick('saveAndExit')"
         *hasOp="permissions.createOrEdit">{{ 'DETAILS_DIALOG.CARD_SAVE_AND_EXIT' | translate }}</button>}
     </mat-dialog-actions>

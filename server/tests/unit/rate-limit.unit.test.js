@@ -141,7 +141,7 @@ describe('rate-limit', () => {
       redisClients,
     } = await loadRateLimit();
 
-    expect(memoryInstances).toHaveLength(9);
+    expect(memoryInstances).toHaveLength(11);
 
     expect(memoryInstances.map((instance) => instance.options)).toEqual([
       {
@@ -173,6 +173,8 @@ describe('rate-limit', () => {
       { keyPrefix: 'password-reset:actor', points: 10, duration: 15 * 60 },
       { keyPrefix: 'password-reset:target', points: 5, duration: 15 * 60 },
       { keyPrefix: 'password-reset:ip', points: 30, duration: 15 * 60 },
+      { keyPrefix: 'users-import-preview:actor', points: 12, duration: 60 },
+      { keyPrefix: 'users-import-preview:ip', points: 60, duration: 60 },
     ]);
 
     expect(redisLimiterInstances).toHaveLength(0);
@@ -210,7 +212,7 @@ describe('rate-limit', () => {
 
     // Insurance limiters exist
     // immediately.
-    expect(memoryInstances).toHaveLength(9);
+    expect(memoryInstances).toHaveLength(11);
 
     // Redis itself is lazy.
     expect(redisClients).toHaveLength(0);
@@ -299,7 +301,7 @@ describe('rate-limit', () => {
       redisUrl: null,
     });
 
-    expect(memoryInstances).toHaveLength(9);
+    expect(memoryInstances).toHaveLength(11);
 
     await mod.signInGlobalLimiter.consume('global');
 

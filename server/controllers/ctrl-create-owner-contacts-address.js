@@ -175,6 +175,7 @@ export async function findDuplicateContacts({
  * @param {object} draft Owner draft data.
  * @param {object} models Required contact and address models.
  * @param {object} transaction Sequelize transaction.
+ * @param {object} options Optional audit-hook configuration.
  */
 export async function saveOwnerContactsAndAddress(
   ownerKind,
@@ -182,6 +183,7 @@ export async function saveOwnerContactsAndAddress(
   draft,
   models,
   transaction,
+  { skipAudit = false } = {},
 ) {
   const CONFIG = {
     user: {
@@ -265,6 +267,7 @@ export async function saveOwnerContactsAndAddress(
       validate: true,
       individualHooks: true,
       transaction,
+      skipAudit,
     });
   }
 
@@ -289,7 +292,7 @@ export async function saveOwnerContactsAndAddress(
         [config.idField]: ownerId,
         ...addressData,
       },
-      { transaction },
+      { transaction, skipAudit },
     );
   }
 }

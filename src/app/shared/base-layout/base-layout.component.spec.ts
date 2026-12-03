@@ -141,6 +141,26 @@ afterEach(() => {
     expect(queryMenuItem('nav-users')).toBeNull(); // requires VIEW_*_USERS_LIST
   }));
 
+  it('shows Data Import navigation only when both grants are effective', fakeAsync(() => {
+    const add = { operation: 'ADD_NEW_USER', access: true, disabled: false };
+    const importGrant = { operation: 'IMPORT_USERS', access: true, disabled: false };
+    auth.setPerms([add]);
+    auth.setPermsReady(true);
+    fixture.detectChanges();
+    openProfileMenu();
+    expect(queryMenuItem('nav-data-import')).toBeNull();
+
+    auth.setPerms([add, importGrant]);
+    fixture.detectChanges();
+    tick();
+    expect(queryMenuItem('nav-data-import')).not.toBeNull();
+
+    auth.setPerms([importGrant]);
+    fixture.detectChanges();
+    tick();
+    expect(queryMenuItem('nav-data-import')).toBeNull();
+  }));
+
   it('shows items after permissions arrive (ALL_OPS_ROLES & VIEW_*_USERS_LIST)', fakeAsync(() => {
     // simulate permissions load
     auth.setPerms([

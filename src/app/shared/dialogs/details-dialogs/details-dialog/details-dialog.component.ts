@@ -30,6 +30,8 @@ import { BaseModel } from '../../../../interfaces/base-model';
 
 import { TranslateModule } from '@ngx-translate/core';
 import { HasOpDirective } from '../../../../directives/has-op.directive';
+import { AuthService } from '../../../../services/auth.service';
+import { ADMINISTRATOR_ROLE_NAME } from '../../../../../../shared/constants/administration';
 
 interface DetailsHostContract {
   readonly showSpinner: Signal<boolean>;
@@ -66,6 +68,13 @@ export class DetailsDialogComponent<T extends BaseModel>
 
   private readonly dialogRef = inject(MatDialogRef<DetailsDialogComponent<T>>);
   readonly data = inject<DialogData<T>>(MAT_DIALOG_DATA);
+  private readonly auth = inject(AuthService);
+
+  protected get canEditOwner(): boolean {
+    const { componentType, object: owner } = this.dataSignal();
+    return componentType !== 'user' || !owner || !('roleName' in owner) ||
+      owner.roleName !== ADMINISTRATOR_ROLE_NAME || owner.id === this.auth.getCurrentUserSnapshot()?.id;
+  }
 
   // UI state signals (mirrored from child)
   readonly isEditMode = signal<boolean>(false);
@@ -130,10 +139,10 @@ export class DetailsDialogComponent<T extends BaseModel>
 
   // Toolbar actions simply proxy to child
   onSaveClick(action: 'justSave' | 'saveAndExit') {
-    this.getChild().onSaveClick(action);
+    if (this.canEditOwner) this.getChild().onSaveClick(action);
   }
   onEditClick() {
-    this.getChild().onEditClick();
+    if (this.canEditOwner) this.getChild().onEditClick();
   }
   onViewClick() {
     this.getChild().onViewClick();

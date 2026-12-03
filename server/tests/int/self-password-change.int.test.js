@@ -19,10 +19,12 @@ beforeEach(async () => {
   await passwordChangeIpLimiter.delete(passwordIp);
 });
 
+const adminGrants = ['ADD_NEW_USER', 'EDIT_USER', 'ADD_NEW_ROLE', 'EDIT_ROLE', 'CHANGE_USER_PASSWORD', 'BLOCK_USER'];
+
 async function fixture({ current = original, admin = false } = {}) {
   const role = await createRole({ name: admin ? 'Administrator' : 'Ordinary account' });
   if (admin) {
-    for (const name of ['CHANGE_USER_PASSWORD', 'BLOCK_USER']) {
+    for (const name of adminGrants) {
       await createOperation({ roleId: role.id, name, access: true });
     }
   }
@@ -81,7 +83,8 @@ test.each([false, true])('self-service succeeds with administrator grant = %s', 
   await signIn(user, current).expect(401);
   const next = session(await signIn(user, replacement).expect(200));
   const grants = await access(next.token).expect(200);
-  expect(grants.body.data.map(entry => entry.operation).sort()).toEqual(admin ? ['BLOCK_USER', 'CHANGE_USER_PASSWORD'] : []);
+  expect(grants.body.data.filter(entry => entry.access).map(entry => entry.operation).sort())
+    .toEqual(admin ? adminGrants.toSorted() : []);
   const [entry] = await events(user);
   expect(entry).toMatchObject({
     actorUserId: user.id, entityId: String(user.id), userAgent: null,

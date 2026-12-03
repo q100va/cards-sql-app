@@ -48,6 +48,7 @@
                 <input [attr.data-cy]="'role-name-'+role.id"
                   [class]="roleDraftSchema.shape.name.safeParse(role.name).success ? 'valid' : 'ng-invalid ng-dirty'"
                   [placeholder]="'ROLE.TABLE_NAME_PLACEHOLDER' | translate" pInputText type="text"
+                  [readonly]="originalRoles?.[index]?.name === administratorRoleName"
                   [(ngModel)]="role.name" (blur)="onInputChange(index)" (keydown.enter)="onInputChange(index)" />
               </ng-template>
               <ng-template #output>
@@ -65,6 +66,7 @@
           </th>
           <th [class.right-bordered]="index !== roles.length - 1" class="width-5rem">
             <button [attr.data-cy]="'delete-role-'+role.id" class="delete-button" mat-icon-button
+              [disabled]="originalRoles?.[index]?.name === administratorRoleName"
               [title]="'ROLE.TABLE_DELETE_ROLE' | translate" (click)="onDeleteRoleClick(index)"
               *hasOp="{codes:['DELETE_ROLE'], mode:'all'}">
               <mat-icon>delete_outlined</mat-icon>
@@ -119,12 +121,12 @@
           <td [class.right-bordered]="index !== roles.length - 1" class="center" colspan="2"
             [class.bottom-bordered]="operation.operation.startsWith('VIEW_FULL')">
             <mat-checkbox [attr.data-cy]="'access-' + operation.object + '-role-' + roleAccess.roleId"
-              [disabled]="roleAccess.disabled" [checked]="roleAccess.access"
+              [disabled]="isAccessLocked(operation, roleAccess)" [checked]="isAccessChecked(operation, roleAccess)"
               (change)="onAccessChangeCheck($event.checked, roleAccess.roleId, operation)"
               *hasOp="{codes:['EDIT_ROLE'], mode:'all'}; else disabledCheck">
             </mat-checkbox>
             <ng-template #disabledCheck>
-              <mat-checkbox disabled=true [checked]="roleAccess.access"></mat-checkbox>
+              <mat-checkbox disabled=true [checked]="isAccessChecked(operation, roleAccess)"></mat-checkbox>
             </ng-template>
           </td>
           }

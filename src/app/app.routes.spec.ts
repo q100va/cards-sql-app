@@ -30,10 +30,11 @@ class RouteSession {
 
 // Replace only rendered page bodies; preserve production matching, redirects, and guards.
 function routingOnly(definitions: Routes): Routes {
-  return definitions.map(({ loadComponent, ...route }) => ({
+  return definitions.map(({ loadComponent, loadChildren, ...route }) => ({
     ...route,
-    ...(route.component || loadComponent ? { component: RoutePolicyPage } : {}),
+    ...(route.component || loadComponent || loadChildren ? { component: RoutePolicyPage } : {}),
     ...(route.children ? { children: routingOnly(route.children) } : {}),
+    ...(loadChildren ? { children: [{ path: '**', component: RoutePolicyPage }] } : {}),
   }));
 }
 
@@ -89,6 +90,21 @@ describe('production routing denial destination', () => {
     auth.grant('VIEW_FULL_USERS_LIST');
     expect(await router.navigateByUrl('/audit')).toBeTrue();
     expectTerminalDenial(router);
+  });
+
+  it('protects direct Users Import links unless both effective grants are present', async () => {
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    auth.grant('IMPORT_USERS');
+    await router.navigateByUrl('/data-import/users');
+    expectTerminalDenial(router);
+
+    auth.grant('ADD_NEW_USER');
+    expect(await router.navigateByUrl('/data-import/users')).toBeTrue();
+    expect(router.url).toBe('/data-import/users');
+
+    auth.currentUser$.next({ ...auth.currentUser$.value!, mustChangePassword: true });
+    await router.navigateByUrl('/data-import');
+    expect(router.url).toBe('/session/password-change');
   });
 
   it('redirects a flagged administrator away from business routes without a forbidden loop', async () => {

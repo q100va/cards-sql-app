@@ -5,6 +5,8 @@ import { jest } from '@jest/globals';
 const transaction = { id: 'tx-1' };
 
 const sequelize = { transaction: jest.fn() };
+const isAdministratorForPermissionSync = jest.fn();
+const lockAdministrationGrants = jest.fn();
 
 const RolePermission = {
   findAll: jest.fn(),
@@ -38,6 +40,10 @@ jest.unstable_mockModule('../../database.js', () => ({ default: sequelize }));
 jest.unstable_mockModule('../../models/index.js', () => ({ RolePermission }));
 
 jest.unstable_mockModule('../../shared/operations.js', () => ({ OPERATIONS }));
+jest.unstable_mockModule('../../security/administrator-authority.js', () => ({
+  isAdministratorForPermissionSync,
+  lockAdministrationGrants,
+}));
 
 const { applyAllOpsRule } = await import('../../controllers/apply-all-ops-rule.js');
 
@@ -63,11 +69,24 @@ function expectUpdate(callNumber, name, values, tx = transaction) {
 
 describe('applyAllOpsRule', () => {
   beforeEach(() => {
+    isAdministratorForPermissionSync.mockReset().mockResolvedValue(true);
+    lockAdministrationGrants.mockClear();
     RolePermission.findAll.mockReset();
 
     RolePermission.update.mockReset().mockResolvedValue([1]);
 
     sequelize.transaction.mockReset().mockImplementation(async (callback) => callback(transaction));
+  });
+
+  test('locks every Roles operation even when all stale permissions are granted', async () => {
+    isAdministratorForPermissionSync.mockResolvedValue(false);
+    RolePermission.findAll.mockResolvedValue(OPERATIONS.map(op => permission(op.operation, true)));
+
+    await applyAllOpsRule(7);
+
+    expect(lockAdministrationGrants).toHaveBeenCalledWith(transaction, true);
+    expect(RolePermission.update).toHaveBeenCalledTimes(OPERATIONS.length);
+    OPERATIONS.forEach((op, index) => expectUpdate(index + 1, op.operation, { access: false, disabled: true }));
   });
 
   test('turns ALL_OPS off when any related permission is off', async () => {

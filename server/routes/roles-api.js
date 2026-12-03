@@ -9,11 +9,13 @@ import { requireOperation, requireAny } from '../middlewares/require-permission.
 
 import { withTransaction } from "../controllers/with-transaction.js";
 
-import { OPERATIONS, OPERATION_FLAG } from "../shared/operations.js";
+import { MANAGED_OPERATIONS, OPERATION_FLAG } from "../shared/operations.js";
 import CustomError from "../shared/customError.js";
 
 import * as roleSchemas from "../../shared/dist/schemas/role.schema.js";
+import { isOrdinaryMatrixPermissionLocked } from '../../shared/dist/constants/administration.js';
 import { getResetProtectedRoleIds } from "../security/password-reset-authority.js";
+import { isAdministratorName, isReservedOperation, lockAdministration } from '../security/administrator-authority.js';
 
 
 const router = Router();
@@ -56,15 +58,16 @@ router.post(
       const { name, description } = req.body;
 
       const roleName = await withTransaction(async (t) => {
-
+        await lockAdministration(req.user, ['ADD_NEW_ROLE'], t, { roleWrite: true });
+        if (isAdministratorName(name)) throw new CustomError('ERRORS.ROLE.ALREADY_EXISTS', 409);
         const role = await Role.create({ name, description }, { transaction: t });
 
         // Seed all operations for the role
-        const permissionRows = OPERATIONS.map((operation) => ({
+        const permissionRows = MANAGED_OPERATIONS.map((operation) => ({
           name: operation.operation,
           roleId: role.id,
           access: false,
-          disabled: operation.flag === OPERATION_FLAG.FULL,
+          disabled: isOrdinaryMatrixPermissionLocked(operation) || operation.flag === OPERATION_FLAG.FULL,
         }));
         await RolePermission.bulkCreate(permissionRows, { transaction: t });
 
@@ -88,14 +91,23 @@ router.patch(
     try {
       const { id, name, description } = req.body;
 
-      const [, [updatedRole]] = await Role.update(
+      const updatedRole = await withTransaction(async transaction => {
+        const { administratorRoleId } = await lockAdministration(req.user, ['EDIT_ROLE'], transaction, { roleWrite: true });
+        if (isAdministratorName(name) !== (id === administratorRoleId) ||
+            (id === administratorRoleId && name !== 'Administrator')) {
+          throw new CustomError('ERRORS.FORBIDDEN', 403);
+        }
+        const [, [role]] = await Role.update(
         { name, description },
         {
           where: { id },
           individualHooks: true,
           returning: ["id", "name", "description"],
+          transaction,
         }
-      );
+        );
+        return role;
+      });
 
       if (!updatedRole) {
         throw new CustomError('ERRORS.ROLE.NOT_FOUND', 404);
@@ -116,20 +128,32 @@ router.patch(
   validateRequest(roleSchemas.roleChangeAccessSchema, 'body'),
   async (req, res, next) => {
     try {
-      const { access, roleId, operation } = req.body;
+      const { access, roleId } = req.body;
+      // Group membership and flags come from the registry, not request metadata.
+      const operation = MANAGED_OPERATIONS.find(item => item.operation === req.body.operation.operation);
+      if (!operation) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
       const updatedOperationsMap = await withTransaction(async (t) => {
+        const { administratorRoleId } = await lockAdministration(req.user, ['EDIT_ROLE'], t, { roleWrite: true });
+        const canonical = roleId === administratorRoleId;
+        if (!canonical && isOrdinaryMatrixPermissionLocked(operation)) throw new CustomError('ERRORS.FORBIDDEN', 403);
+        if (isReservedOperation(operation.operation)) {
+          if ((!canonical && access) || (canonical && !access && operation.operation !== 'IMPORT_USERS')) {
+            throw new CustomError('ERRORS.FORBIDDEN', 403);
+          }
+        }
         const opsMap = new Map();
 
         // Update the requested operation
         await changeRoleOperation(roleId, operation, access, opsMap, t);
 
         // Find related ops for the same object and the "super" (ALL_OPS) op
-        const relatedOps = OPERATIONS.filter(
-          (item) => item.object === operation.object && !item.accessToAllOps
+        const relatedOps = MANAGED_OPERATIONS.filter(
+          (item) => item.object === operation.object && !item.accessToAllOps && !isReservedOperation(item.operation)
         );
-        const superAccessOperation = OPERATIONS.find(
-          (item) => item.object === operation.object && item.accessToAllOps
+        const superAccessOperation = MANAGED_OPERATIONS.find(
+          (item) => item.object === operation.object && item.accessToAllOps &&
+            (canonical || !isOrdinaryMatrixPermissionLocked(item))
         );
 
         if (operation.accessToAllOps) {
@@ -139,7 +163,7 @@ router.patch(
               changeRoleOperation(roleId, op, access, opsMap, t)
             )
           );
-        } else {
+        } else if (!isReservedOperation(operation.operation)) {
           if (!access) {
             // Turning off any op should also turn off ALL_OPS
             if (superAccessOperation) {
@@ -340,7 +364,7 @@ router.get(
       });
 
       // Start with a copy of all available operations
-      const listOfOperations = OPERATIONS.map((op) => ({
+      const listOfOperations = MANAGED_OPERATIONS.map((op) => ({
         ...op,
         rolesAccesses: [],
       }));
@@ -354,11 +378,12 @@ router.get(
             permissionMap.get(key);
 
           if (permission) {
+            const locked = role.id !== req.user.roleId && isOrdinaryMatrixPermissionLocked(op);
             op.rolesAccesses.push({
               id: permission.id,
               roleId: permission.roleId,
-              access: permission.access,
-              disabled: permission.disabled,
+              access: !locked && permission.access,
+              disabled: locked || permission.disabled,
             });
           }
         });
@@ -415,6 +440,8 @@ router.delete(
       const roleId = req.params.id;
 
       await withTransaction(async (t) => {
+        const { administratorRoleId } = await lockAdministration(req.user, ['DELETE_ROLE'], t, { roleWrite: true });
+        if (roleId === administratorRoleId) throw new CustomError('ERRORS.FORBIDDEN', 403);
         const connectedUsersAmount = await User.count({
           where: { roleId },
           transaction: t,

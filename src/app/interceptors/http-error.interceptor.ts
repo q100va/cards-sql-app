@@ -2,11 +2,17 @@ import { HttpErrorResponse, HttpEvent, HttpHandlerFn, HttpRequest } from '@angul
 import { inject } from '@angular/core';
 import { Observable, catchError } from 'rxjs';
 import { ClientLoggerService } from '../services/client-logger.service';
-import { diagnosticPath, isClientLogTransport } from '../utils/http-diagnostics';
+import { diagnosticPath, isClientLogTransport, isUsersImportRequest } from '../utils/http-diagnostics';
 import { errorRecord, hasErrorDiagnostic, markErrorDiagnostic } from '../utils/error-diagnostics';
 import { PRIVATE_CREDENTIAL_WRITE } from '../services/auth.service';
 
 export function httpErrorInterceptor(req: HttpRequest<unknown>, next: HttpHandlerFn): Observable<HttpEvent<unknown>> {
+  if (isUsersImportRequest(req)) {
+    return next(req).pipe(catchError((error: unknown) => {
+      markErrorDiagnostic(error);
+      throw error;
+    }));
+  }
   if (isClientLogTransport(req) || req.context.get(PRIVATE_CREDENTIAL_WRITE)) return next(req);
   const logger = inject(ClientLoggerService);
   return next(req).pipe(

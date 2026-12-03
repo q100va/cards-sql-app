@@ -571,17 +571,17 @@
               </button>
               }
 
-              <button mat-menu-item [disabled]="row.isRestricted" (click)="onBlockOwnerClick(row.id)"
+              <button mat-menu-item [disabled]="row.isRestricted || isAdministratorAccount(row)" (click)="onBlockOwnerClick(row.id)"
                 *hasOp="permissions.block">
                 <mat-icon fontSet="material-icons-outlined">lock</mat-icon>
                 <span>{{'TABLE.MENU.BLOCK_OWNER' | translate}}</span>
               </button>
-              <button mat-menu-item [disabled]="!row.isRestricted" (click)="onUnblockOwnerClick(row.id)"
+              <button mat-menu-item [disabled]="!row.isRestricted || isAdministratorAccount(row)" (click)="onUnblockOwnerClick(row.id)"
                 *hasOp="permissions.unblock">
                 <mat-icon fontSet="material-icons-outlined">lock_open</mat-icon>
                 <span>{{'TABLE.MENU.UNBLOCK_OWNER' | translate}}</span>
               </button>
-              <button mat-menu-item (click)="onDeleteOwnerClick(row)" *hasOp="permissions.delete">
+              <button mat-menu-item [disabled]="isAdministratorAccount(row)" (click)="onDeleteOwnerClick(row)" *hasOp="permissions.delete">
                 <mat-icon fontSet="material-icons-outlined">delete_outlined</mat-icon>
                 <span>{{'TABLE.MENU.DELETE_OWNER' | translate}}</span>
               </button>

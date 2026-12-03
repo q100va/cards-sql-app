@@ -49,6 +49,7 @@ import {
   PartnerAffiliationId,
 } from '../../../../shared/constants/partners';
 import { ConfirmationService } from 'primeng/api';
+import { ADMINISTRATOR_ROLE_NAME } from '../../../../shared/constants/administration';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 
 import { UserService } from '../../services/user.service';
@@ -634,6 +635,11 @@ export class TableComponent<K extends Kind> implements OnChanges {
   onShowSeniorsOrdersClick(id: number) {}
   onShowSeniorsVolunteersClick(id: number) {}
   onShowSeniorsUsersClick(id: number) {}
+
+  protected isAdministratorAccount(owner: object): boolean {
+    return this.dialogProps?.componentType === 'user' && 'roleName' in owner &&
+      owner.roleName === ADMINISTRATOR_ROLE_NAME;
+  }
 
   onBlockOwnerClick(id: number) {
     if (this.kind() !== 'partner') {

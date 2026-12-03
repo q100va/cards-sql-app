@@ -2,13 +2,11 @@ import { makeAccessToken } from './factories/access-token.js';
 
 import { AuditLog } from '../../models/index.js';
 
-import { createRole } from './factories/role.js';
+import { createAdministrator, createRole } from './factories/role.js';
 import { createOperation } from './factories/operation.js';
 
 async function createAuthorizedToken() {
-  const role = await createRole({ name: 'Audit Test Role' });
-
-  await createOperation({ roleId: role.id, name: 'VIEW_AUDIT_LOG', access: true, disabled: false });
+  const role = await createAdministrator(['VIEW_AUDIT_LOG']);
 
   const token = await makeAccessToken(role.id);
 
@@ -71,6 +69,13 @@ describe('GET /api/audit', () => {
     const res = await auth(global.api.get('/api/audit'), token);
 
     expect(res.status).toBe(403);
+  });
+
+  test('denies stale audit access on a non-Administrator role', async () => {
+    await createAdministrator(['VIEW_AUDIT_LOG']);
+    const role = await createRole({ name: 'Ordinary audit fixture' });
+    await createOperation({ roleId: role.id, name: 'VIEW_AUDIT_LOG', access: true });
+    await auth(global.api.get('/api/audit'), await makeAccessToken(role.id)).expect(403);
   });
 
   test('returns 422 when query validation fails', async () => {

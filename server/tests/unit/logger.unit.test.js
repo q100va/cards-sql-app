@@ -155,7 +155,10 @@ describe('logger configuration', () => {
     const [options] = pinoMock.mock.calls[0];
 
     expect(options.redact).toEqual({
-      paths: ['req.headers.authorization', 'req.headers.cookie', '*.password', 'req.body.password', 'req.body.email', 'body.email'],
+      paths: [
+        'req.headers.authorization', 'req.headers.cookie', 'req.headers["import-confirmation"]',
+        'req.headers["idempotency-key"]', '*.password', '*.temporaryPassword', 'req.body.password', 'req.body.email', 'body.email',
+      ],
       remove: true,
     });
   });

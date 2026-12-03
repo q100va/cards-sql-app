@@ -5,7 +5,8 @@ import express from 'express';
 import request from 'supertest';
 import { Op } from 'sequelize';
 
-import { OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
+import { MANAGED_OPERATIONS as OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
+import { isOrdinaryMatrixPermissionLocked } from '../../../shared/dist/constants/administration.js';
 
 const fakeTx = { id: 'test-transaction' };
 
@@ -35,10 +36,15 @@ jest.unstable_mockModule('../../models/index.js', () => ({
 }));
 
 jest.unstable_mockModule('../../controllers/with-transaction.js', () => ({ withTransaction }));
+jest.unstable_mockModule('../../security/administrator-authority.js', () => ({
+  isAdministratorName: name => name.toLowerCase() === 'administrator',
+  isReservedOperation: code => code === 'IMPORT_USERS',
+  lockAdministration: async () => ({ administratorRoleId: 9999 }),
+}));
 
 jest.unstable_mockModule('../../middlewares/check-auth.js', () =>
 ({
-  default: (_req, _res, next) => next(),
+  default: (req, _res, next) => { req.user = { roleId: 9999 }; next(); },
 }));
 
 jest.unstable_mockModule('../../middlewares/require-permission.js', () =>
@@ -220,7 +226,7 @@ describe('Role Routes', () => {
           name: OPERATIONS[index].operation,
           roleId: 42,
           access: false,
-          disabled: OPERATIONS[index].flag === OPERATION_FLAG.FULL,
+          disabled: isOrdinaryMatrixPermissionLocked(OPERATIONS[index]) || OPERATIONS[index].flag === OPERATION_FLAG.FULL,
         });
       }
 
@@ -261,6 +267,7 @@ describe('Role Routes', () => {
         where: { id: 1 },
         individualHooks: true,
         returning: ['id', 'name', 'description'],
+        transaction: fakeTx,
       });
 
       expect(response.body).toEqual({

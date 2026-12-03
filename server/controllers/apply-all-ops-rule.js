@@ -1,6 +1,8 @@
 import sequelize from '../database.js';
 import { RolePermission } from '../models/index.js';
 import { OPERATIONS } from '../shared/operations.js';
+import { isOrdinaryMatrixPermissionLocked } from '../../shared/dist/constants/administration.js';
+import { isAdministratorForPermissionSync, lockAdministrationGrants } from '../security/administrator-authority.js';
 
 function groupOpsByObject() {
   return OPERATIONS.reduce((acc, op) => {
@@ -31,7 +33,7 @@ function pickCodes(ops) {
  * Normalizes permissions for one object group.
  * Updates only values that are out of sync.
  */
-async function normalizeObjectOps(roleId, codes, transaction) {
+async function normalizeObjectOps(roleId, codes, locked, transaction) {
   const { all, full, limited, allCodes } = codes;
 
   const recs = await RolePermission.findAll({
@@ -59,8 +61,10 @@ async function normalizeObjectOps(roleId, codes, transaction) {
     }
   };
 
-  // Apply FULL/LIMITED dependency rules.
-  if (limRec) {
+  for (const code of locked) set(code, { access: false, disabled: true });
+
+  // Apply FULL/LIMITED dependency rules to configurable view permissions.
+  if (limRec && !locked.includes(limited)) {
     if (limRec.access === false) {
       set(limited, { disabled: false });
       if (full) set(full, { access: false, disabled: true });
@@ -85,12 +89,11 @@ async function normalizeObjectOps(roleId, codes, transaction) {
     .every(c => (byCode.get(c)?.access ?? false) === true);
 
   // Keep ALL_OPS consistent with the effective permission state.
-  if (all) {
+  if (all && !locked.includes(all)) {
     if (effectiveAll && allRec?.access !== true) {
       set(all, { access: true });
       if (full) set(full, { disabled: false });
       if (limited) set(limited, { disabled: true });
-      for (const code of allCodes) if (code !== all) set(code, { access: true });
     }
 
     if (!effectiveAll && allRec?.access !== false) {
@@ -120,12 +123,15 @@ export async function applyAllOpsRule(
   const byObject = groupOpsByObject();
 
   const apply = async (activeTransaction) => {
+    const administrator = await isAdministratorForPermissionSync(roleId, activeTransaction);
     for (const ops of Object.values(byObject)) {
       const codes = pickCodes(ops);
+      const locked = administrator ? [] : ops.filter(isOrdinaryMatrixPermissionLocked).map(op => op.operation);
 
       await normalizeObjectOps(
         roleId,
         codes,
+        locked,
         activeTransaction,
       );
     }
@@ -136,5 +142,8 @@ export async function applyAllOpsRule(
     return;
   }
 
-  await sequelize.transaction(apply);
+  await sequelize.transaction(async activeTransaction => {
+    await lockAdministrationGrants(activeTransaction, true);
+    await apply(activeTransaction);
+  });
 }

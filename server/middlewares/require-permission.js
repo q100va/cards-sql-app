@@ -1,5 +1,13 @@
 import { Op } from 'sequelize';
 import { RolePermission } from '../models/index.js';
+import { isAdministratorOnlyOperation } from '../shared/operations.js';
+
+async function permittedCodes(roleId, codes) {
+  if (!codes.some(isAdministratorOnlyOperation)) return codes;
+  const { getAdministratorRoleId } = await import('../security/administrator-authority.js');
+  return roleId === await getAdministratorRoleId()
+    ? codes : codes.filter(code => !isAdministratorOnlyOperation(code));
+}
 
 function unauthorized() {
   return Object.assign(
@@ -89,7 +97,7 @@ export function requireAny(
           where: {
             roleId,
             name: {
-              [Op.in]: codes,
+              [Op.in]: await permittedCodes(roleId, codes),
             },
             access: true,
           },
@@ -148,7 +156,7 @@ export function requireAll(
           where: {
             roleId,
             name: {
-              [Op.in]: codes,
+              [Op.in]: await permittedCodes(roleId, codes),
             },
             access: true,
           },

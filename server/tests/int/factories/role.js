@@ -29,3 +29,9 @@ export async function createRoleWithOperations(operationNames = [], overrides = 
   await grantOperationsForRole(role.id, operationNames);
   return role;
 }
+
+export function createAdministrator(operations = []) {
+  return createRoleWithOperations([...new Set([
+    'ADD_NEW_USER', 'EDIT_USER', 'ADD_NEW_ROLE', 'EDIT_ROLE', 'CHANGE_USER_PASSWORD', ...operations,
+  ])], { name: 'Administrator' });
+}

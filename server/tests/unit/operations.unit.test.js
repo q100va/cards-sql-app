@@ -1,8 +1,18 @@
 /** @jest-environment node */
 
-import { objects, OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
+import { IMPORT_USERS_OPERATION, MANAGED_OPERATIONS, objects, OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
 
 describe('operations configuration', () => {
+  test('manages the import grant outside baseline and bulk-operation groups', () => {
+    const code = IMPORT_USERS_OPERATION;
+    const importOperation = MANAGED_OPERATIONS.filter(operation => operation.operation === code);
+    expect(importOperation).toEqual([expect.objectContaining({
+      object: 'data-import', accessToAllOps: false,
+    })]);
+    expect(OPERATIONS.some(operation => operation.operation === code)).toBe(false);
+    expect(objects).not.toContain(importOperation[0].object);
+  });
+
   test('operation codes are unique', () => {
     const codes = OPERATIONS.map((operation) => operation.operation);
 

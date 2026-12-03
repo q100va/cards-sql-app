@@ -72,13 +72,20 @@ export class BaseLayoutComponent {
   menu: Menu = [
     {
       params: {
-        codes: ['ALL_OPS_ROLES'],
-        mode: 'all',
+        codes: ['VIEW_LIMITED_ROLES_LIST', 'ALL_OPS_ROLES'],
+        mode: 'any',
       },
       dataCy: 'nav-roles',
       icon: 'verified_user',
       text: 'MENU.ROLES',
       link: '/roles',
+    },
+    {
+      params: { codes: ['IMPORT_USERS', 'ADD_NEW_USER'], mode: 'all' },
+      dataCy: 'nav-data-import',
+      icon: 'upload_file',
+      text: 'DATA_IMPORT.TITLE',
+      link: '/data-import',
     },
     {
       params: {

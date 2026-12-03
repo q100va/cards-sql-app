@@ -89,7 +89,7 @@
             <mat-select [formControlName]="control.controlName">
               @if(hasRole()){
               @for (role of roles; track $index) {
-              <mat-option [value]="role.id">{{ role.name }}</mat-option>
+              <mat-option [value]="role.id" [disabled]="!canSelectRole(role)">{{ role.name }}</mat-option>
               }}
               @if(hasAffiliation()){
               @for (affiliation of affiliations; track affiliation.id) {
@@ -156,14 +156,20 @@
         <!-- Blocking -->
         @if(showRestrictedToggle){
         <mat-grid-tile colspan="2" rowspan="1">
-          <mat-slide-toggle formControlName="isRestricted" class="small-toggle"
-            (change)="onRestrictedToggleClick()">{{'TABLE.CARD.BLOCKED_LABEL' | translate}}</mat-slide-toggle>
+          @if (canChangeRestriction) {
+            <mat-slide-toggle formControlName="isRestricted" class="small-toggle"
+              (change)="onRestrictedToggleClick()">{{'TABLE.CARD.BLOCKED_LABEL' | translate}}</mat-slide-toggle>
+          } @else {
+            <mat-slide-toggle class="small-toggle" [checked]="!!mainForm.controls['isRestricted'].value" disabled>
+              {{'TABLE.CARD.BLOCKED_LABEL' | translate}}
+            </mat-slide-toggle>
+          }
         </mat-grid-tile>
         @if (mainForm.controls['isRestricted'].value) {
         <mat-grid-tile colspan="6" rowspan="1">
           <mat-form-field>
             <mat-label>{{'TABLE.CARD.CAUSE_OF_BLOCK_LABEL' | translate}}</mat-label>
-            <input type="text" matInput formControlName="causeOfRestriction"
+            <input type="text" matInput formControlName="causeOfRestriction" [readonly]="!canChangeRestriction"
               [placeholder]="'TABLE.CARD.CAUSE_OF_BLOCK_PLACEHOLDER' | translate" />
             @if (showRestrictedToggle && mainForm.controls['causeOfRestriction'].hasError('zodError')) {
             <mat-error class="error">{{mainForm.controls['causeOfRestriction'].errors!['zodError'] |

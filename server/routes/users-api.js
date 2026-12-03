@@ -27,19 +27,20 @@ import { requireOperation, requireAny } from '../middlewares/require-permission.
 import { validateRequest } from "../middlewares/validate-request.js";
 
 import CustomError from "../shared/customError.js";
-import { invalidateCredentials, lockCredentialUser } from '../security/credential-state.js';
+import { invalidateCredentials } from '../security/credential-state.js';
+import { assertAdministrativeGrants, assertMutableUser, lockAdministration } from '../security/administrator-authority.js';
+import { hasResetAuthority } from '../security/password-reset-authority.js';
 import { changeOwnPassword } from '../security/password-change.js';
 import { RESET_PASSWORD_OPERATION, resetUserPassword } from '../security/password-reset.js';
 import * as userSchemas from "../../shared/dist/schemas/user.schema.js";
 
-import { buildUserSearchContent } from '../controllers/ctrl-user-search-content.js';
+import { persistNewUser } from '../controllers/create-user.js';
 import { hashPassword } from "../security/passwords.mjs";
 import { withTransaction } from "../controllers/with-transaction.js";
 import {
   collectFlatContacts,
   findDuplicateContacts,
   fullName,
-  saveOwnerContactsAndAddress,
 } from "../controllers/ctrl-create-owner-contacts-address.js";
 import {
   createOutdatedSearchStringFor,
@@ -167,6 +168,8 @@ router.post(
       const creatingUser = req.body;
 
       const result = await withTransaction(async (transaction) => {
+        const { administratorRoleId } = await lockAdministration(req.user, ['ADD_NEW_USER'], transaction);
+        if (creatingUser.isRestricted) await assertAdministrativeGrants(administratorRoleId, ['BLOCK_USER'], transaction);
         const duplicateCount = await userNameExists(
           creatingUser.userName,
           null,
@@ -179,38 +182,12 @@ router.post(
 
         const role = await Role.findByPk(creatingUser.roleId, { transaction });
         if (!role) throw new CustomError('ERRORS.USER.ROLE_REQUIRED', 422);
+        if (role.id === administratorRoleId && creatingUser.isRestricted) throw new CustomError('ERRORS.FORBIDDEN', 403);
 
-        const hashed = await hashPassword(creatingUser.password);
-        const user = await User.create(
-          {
-            userName: creatingUser.userName,
-            password: hashed,
-            firstName: creatingUser.firstName,
-            patronymic: creatingUser.patronymic,
-            lastName: creatingUser.lastName,
-            roleId: creatingUser.roleId,
-            comment: creatingUser.comment,
-            isRestricted: creatingUser.isRestricted,
-            causeOfRestriction: creatingUser.causeOfRestriction,
-            dateOfRestriction: creatingUser.dateOfRestriction,
-          },
-          { transaction },
-        );
-
-        await saveOwnerContactsAndAddress(
-          'user',
-          user,
-          creatingUser,
-          { UserContact, UserAddress },
-          transaction,
-        );
-
-        const searchString = await buildUserSearchContent(user.id, transaction);
-        await UserSearch.create(
-          { userId: user.id, content: searchString },
-          { transaction },
-        );
-
+        const passwordHash = await hashPassword(creatingUser.password);
+        const user = await persistNewUser(creatingUser, {
+          passwordHash, roleId: role.id, mustChangePassword: role.id === administratorRoleId,
+        }, transaction);
         return user.userName;
       });
 
@@ -229,7 +206,14 @@ router.post(
 router.patch(
   '/change-password',
   requireAuth,
-  requireOperation('CHANGE_USER_PASSWORD'),
+  async (req, _res, next) => {
+    try {
+      if (!await hasResetAuthority(req.user.roleId)) throw new CustomError('ERRORS.FORBIDDEN', 403);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  },
   validateRequest(userSchemas.changePasswordSchema, 'body'),
   (req, res, next) => {
     if (req.user.id !== req.body.userId) {
@@ -267,8 +251,8 @@ router.post(
 
     try {
       const result = await withTransaction(async (transaction) => {
-        const user = await lockCredentialUser(id, transaction);
-        if (!user) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
+        const { administratorRoleId, target: user } = await lockAdministration(req.user, ['EDIT_USER'], transaction, { targetId: id });
+        assertMutableUser(user, administratorRoleId, req.user.id);
         const newUserName = changingData?.main?.userName;
 
         if (newUserName !== undefined) {
@@ -287,14 +271,38 @@ router.post(
           const payload = changingData.main;
 
           if (Object.keys(payload).length > 0) {
-            if (payload.roleId !== undefined) {
+            const roleChanged = payload.roleId !== undefined && payload.roleId !== user.roleId;
+            const restrictionChanged = payload.isRestricted !== undefined && payload.isRestricted !== user.isRestricted;
+            const restrictionEdited = restrictionChanged || ['causeOfRestriction', 'dateOfRestriction']
+              .some(field => Object.hasOwn(payload, field));
+            if (restrictionEdited) {
+              assertMutableUser(user, administratorRoleId);
+              const restricted = payload.isRestricted ?? user.isRestricted;
+              await assertAdministrativeGrants(administratorRoleId,
+                [restricted ? 'BLOCK_USER' : 'UNBLOCK_USER'], transaction);
+              if (restrictionChanged && !restricted) {
+                payload.causeOfRestriction = null;
+                payload.dateOfRestriction = null;
+              } else if (restricted !== Boolean(
+                (Object.hasOwn(payload, 'causeOfRestriction') ? payload.causeOfRestriction : user.causeOfRestriction)
+              ) || restricted !== Boolean(
+                (Object.hasOwn(payload, 'dateOfRestriction') ? payload.dateOfRestriction : user.dateOfRestriction)
+              )) {
+                throw new CustomError('ERRORS.VALIDATION', 422);
+              }
+            }
+            if (roleChanged) {
+              if (id === req.user.id || payload.roleId === administratorRoleId ||
+                  await hasResetAuthority(user.roleId, transaction)) {
+                throw new CustomError('ERRORS.FORBIDDEN', 403);
+              }
               const role = await Role.findByPk(payload.roleId, { transaction });
 
               if (!role) {
                 throw new CustomError('ERRORS.USER.ROLE_REQUIRED', 422);
               }
             }
-            if (payload.isRestricted === true) {
+            if (roleChanged || (restrictionChanged && payload.isRestricted)) {
               await invalidateCredentials(user, transaction, payload);
             } else {
               await user.update(payload, { transaction });
@@ -743,11 +751,8 @@ router.delete(
       const id = req.params.id;
 
       await withTransaction(async (transaction) => {
-        const user = await lockCredentialUser(id, transaction);
-
-        if (!user) {
-          throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
-        }
+        const { administratorRoleId, target } = await lockAdministration(req.user, ['DELETE_USER'], transaction, { targetId: id });
+        assertMutableUser(target, administratorRoleId);
 
         const dependenciesCount = await countUserDependencies(id, transaction);
 
@@ -787,8 +792,8 @@ router.patch(
       const cause = req.body.causeOfRestriction;
 
       await withTransaction(async (transaction) => {
-        const user = await lockCredentialUser(id, transaction);
-        if (!user) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
+        const { administratorRoleId, target: user } = await lockAdministration(req.user, ['BLOCK_USER'], transaction, { targetId: id });
+        assertMutableUser(user, administratorRoleId);
         await invalidateCredentials(user, transaction, {
             isRestricted: true,
             causeOfRestriction: cause,
@@ -812,20 +817,15 @@ router.patch(
   async (req, res, next) => {
     try {
       const id = req.body.id;
-      const [affected] = await User.update(
-        {
+      await withTransaction(async transaction => {
+        const { administratorRoleId, target } = await lockAdministration(req.user, ['UNBLOCK_USER'], transaction, { targetId: id });
+        assertMutableUser(target, administratorRoleId);
+        await target.update({
           isRestricted: false,
           causeOfRestriction: null,
           dateOfRestriction: null,
-        },
-        {
-          where: { id },
-          individualHooks: true,
-        },
-      );
-      if (affected !== 1) {
-        throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
-      }
+        }, { transaction });
+      });
       res.status(200).send({ code: 'SUCCESS.UPDATED', data: null });
     } catch (error) {
       error.code = error.code ?? 'ERRORS.DATA_UPDATE_FAILED';

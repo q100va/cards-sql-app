@@ -8,7 +8,8 @@ import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import pg from 'pg';
-import { OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
+import { IMPORT_USERS_OPERATION, MANAGED_OPERATIONS, OPERATIONS, OPERATION_FLAG } from '../../shared/operations.js';
+import { runPrivilegedBlocking } from './privileged-blocking.mjs';
 import { userSchema, usersSchema } from '../../../shared/dist/schemas/user.schema.js';
 
 const run = promisify(execFile);
@@ -58,12 +59,14 @@ function launch(args, env) {
   return result;
 }
 
+class FixtureTimeout extends Error {}
+
 async function waitFor(check, description) {
   for (let attempt = 0; attempt < 250; attempt++) {
     if (await check()) return;
     await delay(100);
   }
-  throw new Error('Timed out waiting for ' + description);
+  throw new FixtureTimeout('Timed out waiting for ' + description);
 }
 
 async function prompt(proc, label, answer) {
@@ -254,7 +257,7 @@ async function main() {
 
     async function expectExit(proc, status, message, { closeInput = true } = {}) {
       if (closeInput) proc.child.stdin.end();
-      await waitFor(() => proc.done, 'bootstrap process exit');
+      await waitFor(() => proc.done, 'CLI exit with ' + message);
       assert.equal(await proc.exit, status);
       const output = proc.stdout + proc.stderr;
       assert.equal(output.includes(message), true, 'missing expected outcome');
@@ -263,6 +266,46 @@ async function main() {
         ...Object.values(expectedContacts)]) {
         assert.equal(output.includes(sensitive), false, 'bootstrap output contained a secret');
       }
+    }
+
+    async function createOrdinaryFixture(adminId) {
+      const { rows: [role] } = await client.query(
+        "INSERT INTO roles (name, description, \"createdAt\", \"updatedAt\") VALUES ('Synthetic ordinary', 'Synthetic role', now(), now()) RETURNING id");
+      const { rows: [user] } = await client.query(`
+        INSERT INTO users ("userName", password, "firstName", "lastName", "dateOfStart", "roleId", "createdAt", "updatedAt")
+        SELECT 'synthetic-ordinary', password, 'Synthetic', 'Ordinary', "dateOfStart", $2, now(), now()
+        FROM users WHERE id = $1 RETURNING id
+      `, [adminId, role.id]);
+      return user;
+    }
+
+    async function verifyBlocking(adminId, ordinary, fixturePassword) {
+      await disconnectRecoveryFixture();
+      step = 'offline privileged blocking';
+      await runPrivilegedBlocking({
+        launch, prompt, expectExit, env, endpoint: `127.0.0.1:${pgPort}/${database}`, base, startBackend, stopBackend,
+        adminId, login, ordinary, password: fixturePassword,
+        async withFixture(work) {
+          await connectRecoveryFixture();
+          try {
+            return await work(client);
+          } finally {
+            await disconnectRecoveryFixture();
+          }
+        },
+      });
+    }
+
+    if (process.argv[3] === '--blocking-focused') {
+      step = 'bootstrap blocking fixtures';
+      const bootstrap = runBootstrap();
+      await enterIdentity(bootstrap);
+      await enterContacts(bootstrap);
+      await enterPasswords(bootstrap);
+      await expectExit(bootstrap, 0, 'Administrator created.');
+      const { rows: [admin] } = await client.query('SELECT id FROM users WHERE "userName" = $1', [login]);
+      await verifyBlocking(admin.id, await createOrdinaryFixture(admin.id), password);
+      return;
     }
 
     step = 'mode, terminal, identity and password rejection';
@@ -386,7 +429,14 @@ async function main() {
     }
 
     const backend = await startBackend();
-    assert.equal(JSON.stringify(await snapshot()) === JSON.stringify(before), true);
+    const synced = await snapshot();
+    const [importGrant] = synced.grants.filter(grant => grant.name === IMPORT_USERS_OPERATION);
+    assert.equal(importGrant?.roleId, before.roles[0].id);
+    assert.equal(importGrant?.access, false);
+    assert.equal(importGrant?.disabled, false);
+    assert.equal(JSON.stringify({
+      ...synced, grants: synced.grants.filter(grant => grant.id !== importGrant.id),
+    }) === JSON.stringify(before), true);
     step = 'real login, permission delivery and protected requests';
     const signIn = await fetch(base + '/api/session/sign-in', {
       method: 'POST',
@@ -401,8 +451,9 @@ async function main() {
     const grants = await fetch(base + '/api/auth/permissions', { headers });
     assert.equal(grants.status, 200);
     const { data: permissions } = await grants.json();
-    assert.equal(permissions.length, OPERATIONS.length);
+    assert.equal(permissions.length, MANAGED_OPERATIONS.length);
     const byCode = new Map(permissions.map((grant) => [grant.operation, grant]));
+    assert.equal(byCode.get(IMPORT_USERS_OPERATION)?.access, false);
     for (const operation of OPERATIONS) {
       const grant = byCode.get(operation.operation);
       assert.equal(grant.roleId, before.roles[0].id);
@@ -554,7 +605,11 @@ async function main() {
       headers: { authorization: `Bearer ${migrated.token}` },
     });
     assert.equal(migratedGrants.status, 200);
-    assert.equal((await migratedGrants.json()).data.length, 95);
+    const { data: migratedPermissions } = await migratedGrants.json();
+    assert.deepEqual(
+      migratedPermissions.toSorted((a, b) => a.operation.localeCompare(b.operation)),
+      permissions.toSorted((a, b) => a.operation.localeCompare(b.operation)),
+    );
     await checkUserViews();
     console.log('Verified credential schema defaults, drift rollback, bounded lock failure, legacy writer, repeat migration and administrator access.');
 
@@ -645,13 +700,7 @@ async function main() {
     await noDisclosure(proc, 'Database is not quiescent');
 
     step = 'offline recovery target fixtures';
-    const { rows: [ordinaryRole] } = await client.query(
-      'INSERT INTO roles (name, description, "createdAt", "updatedAt") VALUES (\'Synthetic ordinary\', \'Synthetic role\', now(), now()) RETURNING id');
-    const { rows: [ordinary] } = await client.query(`
-      INSERT INTO users ("userName", password, "firstName", "lastName", "dateOfStart", "roleId", "createdAt", "updatedAt")
-      SELECT 'synthetic-ordinary', password, 'Synthetic', 'Ordinary', "dateOfStart", $2, now(), now()
-      FROM users WHERE id = $1 RETURNING id
-    `, [adminId, ordinaryRole.id]);
+    const ordinary = await createOrdinaryFixture(adminId);
     const initialRecovery = await recoverySnapshot();
     await disconnectRecoveryFixture();
     step = 'offline recovery incorrect identity and cancellation';
@@ -810,9 +859,13 @@ async function main() {
     assert.equal((await signInAgain(replacementIssued, 'synthetic-recovery-restricted')).status, 423);
     await stopBackend(restrictedBackend);
     console.log('Verified offline recovery identity, quiescence, concurrency, rollback, audit attribution, disclosure, restriction and session lifecycle.');
+    await verifyBlocking(adminId, ordinary, replacementIssued);
   } catch (error) {
-    const location = error?.stack?.split('\n').find(line => /\bat .*deployment\.mjs:\d+:\d+\)?\s*$/.test(line));
-    throw new Error(`Verification failed during ${step}.${location ? '\n' + location : ''}`);
+    const trace = error?.stack?.split('\n') ?? [];
+    const location = trace.find(line => /\bat runPrivilegedBlocking .*privileged-blocking\.mjs:\d+:\d+\)/.test(line)) ??
+      trace.find(line => /\bat .*deployment\.mjs:\d+:\d+\)?\s*$/.test(line));
+    const timeout = error instanceof FixtureTimeout ? ' ' + error.message + '.' : '';
+    throw new Error(`Verification failed during ${step}.${timeout}${location ? '\n' + location : ''}`);
   } finally {
     const active = [...children];
     for (const child of active) child.kill();

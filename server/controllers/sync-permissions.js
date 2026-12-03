@@ -1,11 +1,12 @@
 import sequelize from '../database.js';
 import { Role, RolePermission } from '../models/index.js';
-import { OPERATIONS } from '../shared/operations.js';
+import { MANAGED_OPERATIONS } from '../shared/operations.js';
 import { applyAllOpsRule } from './apply-all-ops-rule.js';
+import { lockAdministrationGrants } from '../security/administrator-authority.js';
 
 // Cache all configured operation codes.
 const ALL_CODES = new Set(
-  OPERATIONS.map((operation) => operation.operation),
+  MANAGED_OPERATIONS.map((operation) => operation.operation),
 );
 
 // Synchronize permissions for a single role.
@@ -17,6 +18,7 @@ export async function syncRolePermissionsFor(roleId) {
         'SELECT pg_advisory_xact_lock(42042)',
         { transaction },
       );
+      await lockAdministrationGrants(transaction, true);
 
       const current =
         await RolePermission.findAll({
@@ -33,7 +35,7 @@ export async function syncRolePermissionsFor(roleId) {
       );
 
       // Add operations that are present in configuration but missing for the role.
-      for (const operation of OPERATIONS) {
+      for (const operation of MANAGED_OPERATIONS) {
         if (!currentMap.has(operation.operation)) {
           await RolePermission.create(
             {

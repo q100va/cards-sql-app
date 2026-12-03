@@ -1,3 +1,5 @@
+import { isOrdinaryMatrixPermissionLocked, reservedAdministrativeOperations } from '../../shared/dist/constants/administration.js';
+
 // List of available object types in the system
 export const objects = [
   'toponyms', // geographical entities (countries, regions, districts, localities)
@@ -13,12 +15,15 @@ export const objects = [
   'orders', // orders
 ];
 
+export const IMPORT_USERS_OPERATION = 'IMPORT_USERS';
+
 export const OPERATION_FLAG = {
   FULL: 'FULL',
   LIMITED: 'LIMITED',
 };
 
 // List of operations available for each object type in the system
+// Baseline grants used by the existing first-administrator bootstrap.
 export const OPERATIONS = [
   // --- Toponyms ---
   {
@@ -816,4 +821,26 @@ export const OPERATIONS = [
     flag: OPERATION_FLAG.FULL,
   },
 ];
+
+// Sensitive grants are seeded off by role creation and permission synchronization.
+// They stay outside the bootstrap grants and every existing bulk operation group.
+export const MANAGED_OPERATIONS = [
+  ...OPERATIONS,
+  {
+    operation: IMPORT_USERS_OPERATION,
+    object: 'data-import',
+    accessToAllOps: false,
+    operationName: 'OPS.IMPORT_USERS.NAME',
+    description: 'Preview and import users from a legacy export',
+    objectName: 'OBJECT.DATA_IMPORT',
+  },
+];
+
+export const ordinaryMatrixLockedCodes = new Set(
+  MANAGED_OPERATIONS.filter(isOrdinaryMatrixPermissionLocked).map(({ operation }) => operation),
+);
+
+export function isAdministratorOnlyOperation(code) {
+  return ordinaryMatrixLockedCodes.has(code) || reservedAdministrativeOperations.has(code);
+}
 

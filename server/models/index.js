@@ -1,5 +1,6 @@
 import sequelize from '../database.js';
 import AuditLogModel from './audit-log.js';
+import ImportReceiptModel from './import-receipt.js';
 import RefreshTokenModel from './refresh-token.js';
 import RolePermissionModel from './role-permission.js';
 import RoleModel from './role.js';
@@ -41,6 +42,7 @@ import OrderModel from './order.js';
 import OrderRecipientModel from './order-recipient.js';
 
 const AuditLog = AuditLogModel(sequelize);
+const ImportReceipt = ImportReceiptModel(sequelize);
 const RefreshToken = RefreshTokenModel(sequelize);
 const Role = RoleModel(sequelize);
 const User = UserModel(sequelize);
@@ -605,7 +607,7 @@ Recipient.belongsTo(Home, {
 
 
 export {
-  AuditLog, RefreshToken,
+  AuditLog, ImportReceipt, RefreshToken,
   Locality, District, Region, Country,
   Role, UserAddress, UserContact, User, UserSearch, RolePermission, UserOutdatedName,
   Partner, PartnerAddress, PartnerContact, PartnerOutdatedName, PartnerSearch,

@@ -1,5 +1,5 @@
 import { RolePermission } from '../../../models/index.js';
-import { OPERATIONS } from '../../../shared/operations.js';
+import { MANAGED_OPERATIONS } from '../../../shared/operations.js';
 
 /**
  * Create a role permission record.
@@ -24,7 +24,7 @@ export async function createOperation(overrides = {}) {
  * Seed the complete default permission set for a role.
  */
 export async function seedDefaultOperationsForRole(roleId) {
-  const rows = OPERATIONS.map((operation) => ({
+  const rows = MANAGED_OPERATIONS.map((operation) => ({
     roleId,
     name: operation.operation,
     access: false,

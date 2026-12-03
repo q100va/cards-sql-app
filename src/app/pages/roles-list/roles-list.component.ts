@@ -30,6 +30,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../services/auth.service';
 import { RoleAccess } from '../../../../shared/schemas/role.schema';
 import { HasOpDirective } from '../../directives/has-op.directive';
+import { ADMINISTRATOR_ROLE_NAME, isOrdinaryMatrixPermissionLocked, reservedAdministrativeOperations } from '../../../../shared/constants/administration';
 
 @Component({
   selector: 'app-roles-list',
@@ -75,6 +76,26 @@ export class RolesListComponent implements OnInit {
   // Utils & schemas (exposed to template)
   sanitizeText = sanitizeText;
   roleDraftSchema = roleDraftSchema;
+  protected readonly administratorRoleName = ADMINISTRATOR_ROLE_NAME;
+
+  protected isAccessLocked(operation: Operation, access: RoleAccess): boolean {
+    if (this.isFixedOrdinaryPermission(operation, access.roleId)) return true;
+    if (!reservedAdministrativeOperations.has(operation.operation)) return access.disabled;
+    return this.isAdministratorRole(access.roleId)
+      ? operation.operation !== 'IMPORT_USERS' && access.access : !access.access;
+  }
+
+  protected isAccessChecked(operation: Operation, access: RoleAccess): boolean {
+    return access.access && !this.isFixedOrdinaryPermission(operation, access.roleId);
+  }
+
+  private isFixedOrdinaryPermission(operation: Operation, roleId: number): boolean {
+    return isOrdinaryMatrixPermissionLocked(operation) && !this.isAdministratorRole(roleId);
+  }
+
+  private isAdministratorRole(roleId: number): boolean {
+    return this.originalRoles?.some(role => role.id === roleId && role.name === ADMINISTRATOR_ROLE_NAME) ?? false;
+  }
 
   // Lifecycle
   ngOnInit(): void {

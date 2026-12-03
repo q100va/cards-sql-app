@@ -4,7 +4,7 @@ import sequelize from '../../database.js';
 import { RefreshToken, RolePermission, User } from '../../models/index.js';
 import { SECURITY } from '../../domain/auth-throttle.js';
 import { hashPassword, verify } from '../../security/passwords.mjs';
-import { createRole } from './factories/role.js';
+import { createAdministrator, createRole } from './factories/role.js';
 import { createOperation } from './factories/operation.js';
 import { withLockGate } from './helpers/credential-lock-gate.js';
 import { passwordChangeActorLimiter } from '../../security/rate-limit.js';
@@ -18,7 +18,7 @@ let signInSequence = 0;
 
 async function fixture() {
   const role = await createRole({ name: 'Credential test role' });
-  for (const name of ['CHANGE_USER_PASSWORD', 'BLOCK_USER', 'UNBLOCK_USER', 'DELETE_USER', 'VIEW_LIMITED_ROLES_LIST']) {
+  for (const name of ['CHANGE_USER_PASSWORD', 'BLOCK_USER', 'UNBLOCK_USER', 'DELETE_USER', 'VIEW_LIMITED_USERS_LIST']) {
     await createOperation({ roleId: role.id, name, access: true });
   }
   const user = await User.create({
@@ -144,8 +144,9 @@ test.each(['sign-in', 'refresh'])('password replacement invalidates a session wh
 });
 
 test('restriction racing sign-in cannot reactivate old sessions on unblock', async () => {
-  const { user, role } = await fixture();
+  const { user } = await fixture();
   const first = session(await signIn(user).expect(200));
+  const role = await createAdministrator(['BLOCK_USER', 'UNBLOCK_USER']);
   const operator = await User.create({
     userName: 'operator', firstName: 'Synthetic', lastName: 'Operator', roleId: role.id, password: user.password,
   });
@@ -153,6 +154,8 @@ test('restriction racing sign-in cannot reactivate old sessions on unblock', asy
   await withLockGate(options => Boolean(options.include?.length), 1, async (ready, release) => {
     const pending = signIn(user).then(response => response.status);
     await ready;
+    // The issuer is already paused. Do not pause the administrative row locks.
+    User.removeHook('beforeFind', 'credential-test-barrier');
     await auth(global.api.patch('/api/users/block-user'), access)
       .send({ id: user.id, causeOfRestriction: 'Synthetic block' }).expect(200);
     release();
@@ -178,11 +181,11 @@ test('automatic restriction invalidates refresh rows and previously issued acces
 test('live role changes, live permission changes and deletion affect the next request', async () => {
   const { user, role } = await fixture();
   const first = session(await signIn(user).expect(200));
-  const list = () => auth(global.api.get('/api/roles/get-roles'), first.access);
+  const list = () => auth(global.api.get('/api/roles/get-roles-names-list'), first.access);
   await list().expect(200);
-  await RolePermission.update({ access: false }, { where: { roleId: role.id, name: 'VIEW_LIMITED_ROLES_LIST' } });
+  await RolePermission.update({ access: false }, { where: { roleId: role.id, name: 'VIEW_LIMITED_USERS_LIST' } });
   await list().expect(403);
-  await RolePermission.update({ access: true }, { where: { roleId: role.id, name: 'VIEW_LIMITED_ROLES_LIST' } });
+  await RolePermission.update({ access: true }, { where: { roleId: role.id, name: 'VIEW_LIMITED_USERS_LIST' } });
   const limited = await createRole({ name: 'No role grants' });
   await user.update({ roleId: limited.id });
   await list().expect(403);
@@ -209,6 +212,8 @@ test.each([undefined, -1, 0.5, '0', 1])('refresh rejects invalid or stale versio
 
 test('measures the added live lookup on representative protected endpoints', async () => {
   const { user } = await fixture();
+  const administrator = await createAdministrator(['VIEW_LIMITED_ROLES_LIST']);
+  await user.update({ roleId: administrator.id });
   const first = session(await signIn(user).expect(200));
   const starts = new WeakMap();
   const measurements = [];

@@ -112,6 +112,22 @@ describe('Client logging through application interceptors', () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
+  it('does not log or automatically replay an import commit', () => {
+    const url = `${environment.apiUrl}/api/users/import/commit`;
+    const failure = jasmine.createSpy('controlled import failure');
+    subscriptions.add(http.post(url, 'synthetic-upload', { headers: {
+      'Import-Confirmation': 'synthetic-confirmation', 'Idempotency-Key': 'synthetic-key',
+    } }).subscribe({ error: failure }));
+    const req = httpMock.expectOne(url);
+    expect(req.request.headers.get('Authorization')).toBe('Bearer existing-access-token');
+    req.flush({ code: 'ERRORS.UNAUTHORIZED', data: null }, { status: 401, statusText: 'Unauthorized' });
+    hooks.flushInterval();
+    expect(failure).toHaveBeenCalledTimes(1);
+    httpMock.expectNone(logUrl);
+    httpMock.expectNone(url);
+    expect(recover).not.toHaveBeenCalled();
+  });
+
   it('treats a client-log 401 as best-effort without refreshing or logging out', () => {
     const req = sendDiagnostic();
     expect(() => req.flush({ code: 'ERRORS.UNAUTHORIZED' }, {
