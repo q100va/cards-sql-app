@@ -143,6 +143,10 @@ const ADDRESS_TYPES = {
       shortName: "п. ж/д рзд.",
     },
     {
+      name: "поселок разъезда",
+      shortName: "п. рзд.",
+    },
+    {
       name: "разъезд",
       shortName: "рзд",
     },
