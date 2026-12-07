@@ -230,6 +230,10 @@ const ADDRESS_TYPES = {
       name: "заимка",
       shortName: "заимка",
     },
+    {
+      name: "территория",
+      shortName: "тер.",
+    },
   ],
 };
 
