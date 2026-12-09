@@ -64,7 +64,7 @@ The Angular Data Import Center implements this workflow. See the [Phase 9B.5 rep
 - Extended `shared/schemas/import.schema.ts` and `users-import.schema.ts` and rebuilt their `shared/dist/schemas` JavaScript and declarations.
 - Added the transactional import integration suite and updated the preview, logger, and Angular interceptor tests.
 
-## Verification
+## Automated verification
 
 | Check | Result |
 | --- | --- |
@@ -74,4 +74,15 @@ The Angular Data Import Center implements this workflow. See the [Phase 9B.5 rep
 | Angular HTTP interceptors | 18 passed in Chrome Headless, including import diagnostic suppression and no automatic replay. |
 | Compilation and whitespace | Shared compilation, Angular application and spec TypeScript checks, and Git whitespace checks passed. |
 
-Database verification used only identity-verified disposable loopback clusters and synthetic fixtures. No production database was accessed, no real legacy data was imported, and no real credentials were generated. Existing authorization, password, session, and privacy regression tests passed.
+Automated database verification used only identity-verified disposable loopback clusters and synthetic fixtures. No production database was accessed, no real legacy data was imported, and no real credentials were generated. Existing authorization, password, session, and privacy regression tests passed.
+
+## Phase 9B.6 manual acceptance
+
+The product owner confirmed the following manual results in the local environment.
+
+- Local configuration and receipt indexes were verified. The Data Import Center was accessible, a valid file previewed successfully, and an invalid username was rejected.
+- A transactional import succeeded. PostgreSQL contained the user, contacts, UserSearch entry, receipt, and audit record. Historical dates were preserved, and duplicate usernames were rejected.
+- An imported user authenticated with the temporary password and completed the mandatory password change. The credential version increased from `0` to `1`. A restricted imported account was denied login.
+- An interrupted import was explicitly resumed and completed. Russian and English localization were verified. The product owner reported that the interrupted-import recovery correction was committed and pushed.
+
+Phase 9B is complete and ready for the next entity import. Dependent MongoDB collections reference users by username. Resolve those references to PostgreSQL user IDs using the existing case-insensitive username uniqueness semantics and column collation. [Angular acceptance record](phase9b5-data-import-center.md#phase-9b6-manual-acceptance-results)

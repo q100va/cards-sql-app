@@ -26,7 +26,7 @@ From the project root, run `npm run build:shared:once`. To start the local API i
 
 The infrastructure operator opens the migration window with `USERS_IMPORT_ENABLED=true` across every backend replica. The verified Administrator also needs the existing `ADD_NEW_USER` grant and an explicit `IMPORT_USERS` grant in Roles. Close the window by disabling the deployment gate and letting admitted writes drain. Keep both grants on the submitting Administrator while reconciling pending receipts. The backend denies receipt lookup if either grant is revoked or the session becomes ineligible. Revoke temporary import access through Roles after reconciliation under the approved access policy.
 
-## Phase 9B.6 manual acceptance
+## Local acceptance procedure
 
 1. With the local gate closed, prepare a synthetic verified Administrator using the existing [administrator bootstrap procedure](phase8h1-initial-deployment-admin-bootstrap.md), pointed at the verified disposable database. Complete mandatory password change and sign in again. Create the ordinary `Distributor` role if missing, keeping its reserved grants off. Grant `IMPORT_USERS` to the canonical Administrator through Roles.
 2. As an ordinary user, confirm the menu entry is absent and that direct navigation to `/data-import/users` is denied. Repeat with the Administrator while `IMPORT_USERS` is off, then enable the grant and refresh the session. Verify that Data Import is visible and preview reports the closed deployment gate. Restart the local API with `USERS_IMPORT_ENABLED=true`, keeping its database and signing configuration the same.
@@ -57,12 +57,24 @@ Reconciliation from the UI depends on the original tab's session storage and the
 
 Dependent legacy collections reference users by username, as confirmed by the product owner. The approved Users mapping stays in place. Future dependent imports must resolve usernames to PostgreSQL user IDs using the established uniqueness semantics.
 
-## Verification
+## Automated verification
 
 - 128 focused Angular tests passed in Chrome Headless, covering the import UI, authentication, permissions, interceptors, Users and Roles.
 - All 34 import preview and commit tests passed against an identity-verified disposable loopback PostgreSQL database.
 - Shared compilation, Angular application and spec TypeScript checks, RU/EN translation key parity, and Git whitespace checks passed.
 - The production build passed with lazy Data Import chunks. Initial chunks totaled 5,040,439 bytes, leaving 459,561 bytes below the 5.5 MB error budget. The existing 2 MB warning still applies.
-- Verification used synthetic data. Phase 9B.6 manual acceptance remains to be performed using the procedure above.
+- Automated verification used synthetic data.
 
 The Phase 9B.6 interrupted-recovery correction passed 63 focused Angular tests and all 34 import integration tests on disposable loopback PostgreSQL. Application and spec TypeScript checks passed.
+
+## Phase 9B.6 manual acceptance results
+
+The product owner confirmed the following manual results. The procedure above remains available for future local checks.
+
+- Local configuration, receipt indexes, and Data Import Center access were verified.
+- A valid source file previewed successfully. Invalid and duplicate usernames were rejected.
+- Transactional import succeeded and preserved historical dates. PostgreSQL persistence was verified for the user, contacts, UserSearch entry, receipt, and audit record.
+- Temporary-password authentication and mandatory password change succeeded. The credential version increased from `0` to `1`. A restricted imported account was denied login.
+- An interrupted import was explicitly resumed and completed. Russian and English localization were verified.
+
+The product owner reported that the interrupted-import recovery correction was committed and pushed. Phase 9B is complete and ready for the next entity import. Dependent MongoDB collections use usernames to reference users. Future imports should resolve those usernames to PostgreSQL user IDs using the established username uniqueness semantics. [Transactional import and relationship handoff](phase9b4-transactional-users-import.md#legacy-relationship-handoff)

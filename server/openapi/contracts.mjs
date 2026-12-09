@@ -1,0 +1,228 @@
+import { array, boolean, count, data, dateTime, id, integer, nil, nullable, object, shared, string } from './schemas.mjs';
+import { defaultUsersImportLimits } from '../../shared/dist/schemas/users-import.schema.js';
+
+const schema = (group, name) => shared(`${group}.schema/${name}`);
+const input = (group, name) => shared(`${group}.schema/${name}`, 'input');
+const json = value => ({ description: 'Successful response', content: { 'application/json': { schema: value } } });
+const media = (type, value, description) => ({ description, content: { [type]: { schema: value } } });
+const empty = description => ({ description });
+const binary = { type: 'string', format: 'binary' };
+const permission = (...codes) => ({ mode: 'all', codes });
+const language = { in: 'header', name: 'x-lang', schema: { type: 'string', enum: ['en', 'ru'], default: 'en' }, description: 'Response language used for order display and recipient exports in the application.' };
+const header = (name, value, description, required = false) => ({ in: 'header', name, required, schema: value, description });
+const cache = { 'Cache-Control': { description: 'Caching is disabled.', schema: { const: 'no-store' } } };
+const cookie = { 'Set-Cookie': { description: 'Sets, rotates or clears the HttpOnly rt cookie at /api/session. Production uses Secure and SameSite=None. Local development uses SameSite=Lax.', schema: string } };
+const cookieResponse = value => ({ ...json(value), headers: cookie });
+const changed = data(nil, 'SUCCESS.UPDATED');
+const deleted = data(nil, 'SUCCESS.DELETED');
+const named = { id, name: string };
+const namedList = array(object(named));
+const restrictedNames = array(object({ ...named, isRestricted: boolean }));
+const faults = (status, ...codes) => ({ [status]: codes });
+
+const owner = (singular, plural) => ({
+  [`POST create-${singular}`]: { wire: data(string, 'SUCCESS.CREATED'), description: 'Creates the record and associated data atomically.' },
+  [`POST update-${singular}`]: { wire: data(schema(singular, `${singular}Schema`), 'SUCCESS.UPDATED'), description: 'Applies the supplied edit, history, contact and address changes atomically. Server-side rules validate related records and restriction transitions.' },
+  [`POST get-${plural}`]: { wire: data(schema(singular, `${plural}Schema`), false), description: 'Returns a filtered, sorted and paginated list. Limited grants constrain the visible data according to the route’s policy.' },
+  [`GET get-${singular}-by-id/{id}`]: { wire: data(schema(singular, `${singular}Schema`), false) },
+  [`GET check-${singular}-before-delete/{id}`]: { wire: data(count), description: 'Returns a dependency count. A nonzero count can carry an application code with HTTP 200.' },
+  [`DELETE delete-${singular}/{id}`]: { wire: deleted, description: 'Deletes the record subject to dependency and protection checks.' },
+  [`PATCH block-${singular}`]: { wire: changed },
+  [`PATCH unblock-${singular}`]: { wire: changed },
+});
+
+const homeShort = { ...named, fullPostalAddress: nullable(string), countryId: nullable(id), regionId: nullable(id), districtId: nullable(id), localityId: nullable(id) };
+const homeState = { isRestricted: boolean, isClose: boolean };
+const ordinaryUpload = 'The body is a validated JSON payload, typically prepared from a workbook by the client.';
+const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const filePermissions = {
+  mode: 'conditional', cases: [
+    { when: 'filename is a country, region, district or locality template', codes: ['DOWNLOAD_TEMPLATE_FOR_TOPONYM'] },
+    { when: 'filename is the seniors template', codes: ['DOWNLOAD_TEMPLATE_FOR_SENIOR'] },
+  ],
+};
+const downloadNames = ['countries', 'regions', 'districts', 'localities', 'seniors'].map(name => `template-${name}.xlsx`);
+const downloadResponse = (description, partial = false) => ({ ...media(xlsx, binary, description), headers: {
+  ...cache, 'Content-Disposition': { schema: string, description: 'Attachment filename.' },
+  ...(partial && { 'Content-Range': { schema: string, description: 'Returned byte range.' } }),
+} });
+const importGrants = permission('IMPORT_USERS', 'ADD_NEW_USER');
+const importKey = header('Idempotency-Key', { type: 'string', minLength: 16, maxLength: 128, pattern: '^[A-Za-z0-9_-]{16,128}$' },
+  'Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header.', true);
+const uploadEncoding = header('Content-Encoding', { const: 'identity' }, 'The default is identity. Compressed uploads are rejected.');
+const upload = { required: true, description: 'Send the original UTF-8 JSON bytes with Content-Type application/json, optionally charset=utf-8. Do not parse and reserialize the confirmed upload.',
+  content: { 'application/json': {
+    schema: { ...array(input('users-import', 'legacyUserSourceSchema')), minItems: 1, maxItems: defaultUsersImportLimits.maxRecords },
+    example: [{ userName: 'import-test-001', firstName: 'Synthetic', lastName: 'Fixture', role: 'Distributor',
+      isRestricted: false, date_created: { $date: '2022-06-13T12:28:01.662Z' }, phoneNumber: '+12125550101',
+      email: 'import-test-001@example.test', telegramId: '#1234567' }],
+  } },
+  'x-max-upload-bytes': defaultUsersImportLimits.maxBytes, 'x-max-json-depth': defaultUsersImportLimits.maxDepth };
+const importAuth = { auth: 'requireAuth', permissions: importGrants, administrator: true, noStore: true };
+const passwordErrors = {
+  422: ['ERRORS.USER.CURRENT_PASSWORD_REQUIRED', 'ERRORS.USER.CURRENT_PASSWORD_INVALID', 'ERRORS.USER.PASSWORD_UNCHANGED'],
+  409: ['ERRORS.USER.PASSWORD_NOT_CHANGED'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'],
+};
+const importUploadErrors = { 400: ['ERRORS.USERS_IMPORT.INVALID_UPLOAD', 'ERRORS.USERS_IMPORT.INVALID_UTF8'],
+  403: ['ERRORS.USERS_IMPORT.DISABLED'], 413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.USERS_IMPORT.UNSUPPORTED_MEDIA'],
+  429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.USERS_IMPORT.CONFIRMATION_UNAVAILABLE'] };
+
+export const tags = {
+  session: 'Session', auth: 'Auth', users: 'Users', roles: 'Roles', homes: 'Homes', seniors: 'Seniors', partners: 'Partners',
+  volunteers: 'Volunteers', occasions: 'Occasions', orders: 'Orders', recipients: 'Recipients', toponyms: 'Toponyms', reports: 'Reports',
+  files: 'Files', audit: 'Audit', 'client-logs': 'Client Logs', import: 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
+};
+
+export const contracts = {
+  session: {
+    'PATCH password': { request: input('user', 'selfPasswordChangeSchema'), responses: { 200: cookieResponse(changed) }, errors: { 400: ['ERRORS.VALIDATION'], ...passwordErrors },
+      description: 'Self-service password change is available during mandatory replacement. The current password is verified as submitted. The new password is normalized and checked by the shared password policy. Success clears the refresh cookie, invalidates prior credentials and requires a fresh sign-in.' },
+    'POST sign-in': { responses: { 200: cookieResponse(data(schema('auth', 'signInRespSchema'), false)),
+      429: json(object({ code: { const: 'ERRORS.TOO_MANY_ATTEMPTS' }, data: object({ retryAfterSec: count }) })) },
+      errors: { 401: ['ERRORS.INVALID_AUTHORIZATION'], 423: ['ERRORS.ACCOUNT_RESTRICTED', 'ERRORS.ACCOUNT_LOCKED'] },
+      headers: [header('User-Agent', string, 'Used for session context and sign-in throttling.')],
+      description: 'Public sign-in. Returns an expiring bearer token and sets the refresh cookie. Restricted or temporarily locked accounts are denied. A successful response may indicate mandatory password replacement.' },
+    'POST refresh': { security: [{ refreshCookie: [] }], responses: { 200: cookieResponse(data(schema('auth', 'refreshRespSchema'), false)) }, errors: { 401: ['ERRORS.UNAUTHORIZED'] },
+      headers: [header('User-Agent', string, 'Used for refresh session context.')],
+      description: 'Rotates the refresh cookie and returns a new access token. The refresh session must still be valid for the current credential version and account state.' },
+    'POST sign-out': { security: [{ refreshCookie: [] }, {}], responses: { 200: cookieResponse(data(nil, false)) },
+      description: 'Revokes the available refresh session and clears the cookie. Calling without a refresh cookie is supported.' },
+    'GET me': { wire: data(schema('auth', 'userSchema'), false), headersOut: { 'Cache-Control': { schema: string, description: 'Authentication state is not cached.' } },
+      description: 'Returns the current authenticated profile, including mandatory password replacement state.' },
+  },
+  auth: { 'GET permissions': { wire: data(schema('auth', 'permissionRespSchema'), false),
+    headersOut: { 'Cache-Control': { schema: string, description: 'Permissions are not cached.' } },
+    description: 'Returns live effective grants. Administrator-only grants are masked for ordinary roles.' } },
+  users: {
+    ...owner('user', 'users'),
+    'GET check-user-name': { wire: data(boolean) },
+    'POST check-user-data': { wire: data(schema('common', 'duplicatesSchema')) },
+    'POST create-user': { wire: data(string, 'SUCCESS.CREATED'), description: 'Creates an account, contacts and search record in one transaction. Creating a verified Administrator requires mandatory replacement of the initial password.' },
+    'POST update-user': { wire: data(schema('user', 'userSchema'), 'SUCCESS.UPDATED'), description: 'Applies permitted user edits. Ancillary block and unblock operations require the corresponding grant. Role changes invalidate credentials. Self-role changes and editing another verified Administrator are denied.' },
+    'GET get-list-of-users': { wire: data(restrictedNames, false), description: 'Returns user choices for volunteer management.' },
+    'PATCH change-password': { permissions: { ...permission('CHANGE_USER_PASSWORD'), source: 'stored effective legacy self-service grant' }, administrator: false,
+      responses: { 200: cookieResponse(changed) }, errors: passwordErrors,
+      description: 'Legacy self-only password change. The body userId must match the authenticated actor. This route cannot reset another account, and mandatory password replacement uses the Session endpoint.' },
+    'PATCH reset-password': { wire: schema('user', 'adminPasswordResetResponseSchema'), noStore: true,
+      errors: { 403: ['ERRORS.USER.PASSWORD_RESET_PROTECTED'], 404: ['ERRORS.DATA_NOT_FOUND'], 409: ['ERRORS.USER.PASSWORD_NOT_CHANGED'], 422: ['ERRORS.USER.PASSWORD_RESET_SELF'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'] },
+      description: 'Resets another eligible account, revokes its sessions and issues a temporary password once. Self-reset and targets with effective reset authority are prohibited. A fresh sign-in requires password replacement.' },
+  },
+  homes: {
+    ...owner('home', 'homes'),
+    'GET check-home-name': { wire: data(boolean) },
+    'GET get-list-of-active-homes': { wire: data(array(object({ ...homeShort, noAddress: boolean, specialHome: boolean, acceptableForSchool: boolean })), false), description: 'Returns open, unrestricted homes with a current address for selection.' },
+    'GET get-list-of-potential-homes': { wire: data(array(object({ ...homeShort, ...homeState, homeStatus: integer })), false), description: 'Returns open candidate homes with status and a current address.' },
+    'GET get-list-of-homes': { wire: data(array(object({ ...homeShort, ...homeState })), false), description: 'Returns homes with current addresses for selection, including restricted and closed records.' },
+    'GET get-home-groups': { wire: data(schema('home', 'regionWithHomesSchema'), false), description: 'Groups open, unrestricted homes with an active address by region.' },
+  },
+  seniors: {
+    ...owner('senior', 'seniors'),
+    'POST check-senior-data': { wire: data(schema('common', 'duplicatesSchema')) },
+    'GET get-list-of-seniors/{id}': { wire: data(namedList, false), description: 'Returns seniors without an exit date for the specified home ID.' },
+    'GET get-seniors-for-occasion/{occasionId}/{homeId}': { params: object({ occasionId: id, homeId: id }), wire: data(schema('recipient', 'recipientsShortSchema'), false), description: 'Returns potential recipients for the occasion and home.' },
+    'POST compare-seniors-lists': { request: object({ newList: array(input('senior', 'seniorPreSchema')), homeName: { ...string, minLength: 1 }, commentsMode: boolean, chosenMonths: array({ type: 'number' }) }),
+      wire: data(schema('senior', 'differencesResponseSchema'), 'SUCCESS.DATA_CHECKED'), description: `${ordinaryUpload} Compares the submitted residents with current records without applying changes.` },
+    'POST update-seniors-list': { wire: data(object({ createdCount: count, removedCount: count, updatedCount: count }), 'SUCCESS.UPDATED'),
+      description: `${ordinaryUpload} Applies the reviewed comparison atomically. Existing exit timestamps are preserved by the existing bulk update rules.` },
+  },
+  partners: {
+    ...owner('partner', 'partners'),
+    'POST check-partner-data': { wire: data(schema('common', 'duplicatesSchema')) },
+    'GET get-list-of-active-partners': { wire: data(namedList, false), description: 'Returns unrestricted partner choices for home management.' },
+    'GET get-list-of-partners': { wire: data(restrictedNames, false), description: 'Returns partner choices and restriction markers for home management.' },
+    'GET check-partner-before-block/{id}': { wire: data(count), description: 'Returns the count of linked coordinations that affect blocking.' },
+  },
+  volunteers: {
+    ...owner('volunteer', 'volunteers'),
+    'POST check-volunteer-data': { wire: data(schema('common', 'duplicatesSchema')) },
+    'GET search-contacts/{q}': { wire: data(array(schema('volunteer', 'contactOptionSchema')), false), description: 'Searches contact options for order management. The path value can contain contact data and is excluded from server diagnostics.' },
+  },
+  roles: {
+    'GET check-role-name/{name}': { wire: data(boolean) },
+    'POST create-role': { wire: data(string, 'SUCCESS.CREATED'), description: 'Creates an ordinary role with initial permission settings. The canonical Administrator name is reserved.' },
+    'PATCH update-role': { wire: data(schema('role', 'roleSchema'), 'SUCCESS.UPDATED'), description: 'Updates role metadata. The canonical Administrator role cannot be renamed.' },
+    'PATCH update-role-access': { wire: data(schema('role', 'roleAccessesSchema'), false), description: 'Updates a grant and applicable group dependencies using server-side operation metadata. Ordinary roles cannot receive locked operations. Required canonical grants are protected, and IMPORT_USERS remains explicitly configurable.' },
+    'GET get-roles-names-list': { wire: data(schema('role', 'rolesNamesListSchema'), false), description: 'Returns role names and password-reset protection markers for Users workflows.' },
+    'GET get-roles': { wire: data(schema('role', 'rolesListSchema'), false), description: 'Returns the role and permission matrix for the verified Administrator.' },
+    'GET check-role-before-delete/{id}': { wire: data(count), description: 'Returns the number of users associated with the role.' },
+    'DELETE delete-role/{id}': { wire: deleted, description: 'Deletes a role with no users. The canonical Administrator role is protected.' },
+  },
+  occasions: {
+    'GET check-occasion-data': { wire: data(boolean), description: 'Checks availability for the submitted occasion. Supply month for type 1 and omit it for other types.' },
+    'POST create-occasion': { wire: data(integer, 'SUCCESS.CREATED'), description: 'Creates an occasion. Month must be present for type 1 and null for other types.' },
+    'GET get-occasions': { wire: data(schema('occasion', 'occasionsListSchema'), false) },
+    'GET get-occasion-by-id/{id}': { wire: data(schema('occasion', 'occasionSchema'), false) },
+    'DELETE delete-occasion/{id}': { wire: deleted },
+    'PATCH edit-occasion': { wire: changed, description: 'Updates the occasion status under the current block or unblock permissions.' },
+    'GET get-actual-occasions/{typeId}': { wire: data(array(schema('occasion', 'occasionSchema')), false) },
+  },
+  recipients: {
+    'POST create-list': { wire: data(count, 'SUCCESS.DATA_ADDED'), description: 'Generates a recipient list for an occasion according to eligibility rules.' },
+    'PATCH clear-list': { wire: data(nil, 'SUCCESS.DATA_DELETED') },
+    'POST create-recipients': { wire: data(count, 'SUCCESS.DATA_ADDED') },
+    'POST get-recipients': { wire: data(schema('recipient', 'recipientsListSchema'), false) },
+    'DELETE delete-recipients': { wire: data(nil, 'SUCCESS.DATA_DELETED') },
+    'PATCH check-list': { wire: data(object(Object.fromEntries(['added', 'returned', 'absent'].map(key => [key, schema('recipient', 'recipientsShortSchema')]))), 'SUCCESS.DATA_CHECKED') },
+  },
+  orders: {
+    'GET get-filters-data': { wire: data(schema('order', 'orderFilterRegionsAndHomesSchema'), false) },
+    'GET check-order': { wire: data(array(object({ date: dateTime, userName: string, amount: count })), false), description: 'Returns existing orders for the submitted volunteer and occasion.' },
+    'POST create-order': { wire: data(object({ contact: string, recipients: schema('order', 'orderRecipientsSchema') }), false), description: 'Creates an order and selects recipients transactionally. Date, year and household ranges must be ordered. Omit maxNoAddress for addressCategory 3 or 5. A proportional gender filter supplies both counts, whose sum must equal the order amount, and omits minFromOneHouse. Other gender filters omit both counts.' },
+    'POST get-orders': { wire: data(schema('order', 'ordersListSchema'), false), headers: [language],
+      permissions: { mode: 'any', codes: ['VIEW_LIMITED_ORDERS_LIST', 'VIEW_FULL_ORDERS_LIST'] }, description: 'Full permission allows the global order list. Limited permission is scoped to the signed-in owner.' },
+    'PATCH update-status': { wire: changed },
+    'DELETE delete-order/{id}': { wire: deleted },
+    'GET order/{id}': { wire: data(schema('order', 'orderDetailsSchema'), false), headers: [language], errors: faults(404, 'ERRORS.DATA_NOT_FOUND') },
+    'PATCH edit-recipients': { wire: data(schema('order', 'orderDetailsSchema'), 'SUCCESS.UPDATED'), headers: [language] },
+  },
+  toponyms: {
+    'GET check-toponym-name': { wire: data(boolean) },
+    'POST create-toponym': { wire: data(schema('toponym', 'toponymSchema'), 'SUCCESS.CREATED') },
+    'POST update-toponym': { wire: data(schema('toponym', 'toponymSchema'), 'SUCCESS.UPDATED') },
+    'GET get-{type}-by-id/{id}': { wire: data(schema('toponym', 'toponymSchema'), false) },
+    'GET get-toponyms-list': { wire: data(schema('toponym', 'toponymNamesListSchema'), false), description: 'Returns place names for the requested geographic type. Send ids as repeated query parameters.' },
+    'GET toponyms': { wire: data(schema('toponym', 'toponymsSchema'), false), description: 'Returns paginated places. Allowed filter fields depend on typeOfToponym; the server checks the filter combinations.' },
+    'GET check-toponym-before-delete': { wire: data(count), permissions: { mode: 'conditional', cases: [{ when: 'destroy=true', codes: ['DELETE_TOPONYM'] }, { when: 'destroy=false', codes: ['BLOCK_TOPONYM'] }] } },
+    'DELETE delete-toponym': { wire: deleted, permissions: { mode: 'conditional', cases: [{ when: 'destroy=true', codes: ['DELETE_TOPONYM'] }, { when: 'destroy=false', codes: ['BLOCK_TOPONYM'] }] }, description: 'Deletes or blocks the selected geographic record as indicated by destroy.' },
+    'POST populate-toponyms': { wire: data(count, 'SUCCESS.CREATED'), description: `${ordinaryUpload} Creates the submitted geographic records.` },
+  },
+  reports: {
+    'POST get-report': { wire: data(schema('report', 'reportSchema'), false), permissions: { mode: 'conditional', cases: [
+      { when: 'personal report for the signed-in actor', codes: [] },
+      { when: 'school coordination report with null userId', mode: 'any', codes: ['VIEW_LIMITED_REPORTS', 'VIEW_FULL_REPORTS'] },
+      { when: 'general or occasion report with null userId', codes: ['VIEW_FULL_REPORTS'] },
+    ] }, description: 'Returns JSON report rows and column descriptors. Monthly reports require a nonempty months array and null quarters. Quarterly reports require nonempty quarters and null months. Other frequencies require both to be null. Personal reports require the actor’s user ID. Other report types require a null user ID.' },
+    'GET get-statistic': { wire: data(schema('report', 'statisticSchema'), false), description: 'Returns current statistics as JSON rows and column descriptors.' },
+  },
+  files: { 'GET download/{filename}': { params: object({ filename: { ...string, enum: downloadNames } }), permissions: filePermissions,
+    headers: [header('Range', string, 'Optional HTTP byte range for the workbook.')],
+    responses: { 200: downloadResponse('XLSX workbook'), 206: downloadResponse('Partial XLSX workbook', true), 304: empty('Not modified') },
+    errors: { 404: ['ERRORS.FILE.NOT_FOUND'], 416: ['ERRORS.FILE.DOWNLOAD_FAILED'] }, description: 'Downloads an approved XLSX template. Required permission depends on the exact filename.' } },
+  audit: { 'GET ': { wire: data(schema('audit', 'auditPageSchema'), false), description: 'Returns filtered audit records newest first. Audit payload fields depend on the recorded action.' } },
+  'client-logs': { 'POST ': { responses: { 204: empty('Batch accepted'), 429: empty('Client log rate limit reached') }, description: 'Accepts telemetry batches up to 256 KiB. The server sanitizes sensitive values before logging. The endpoint uses an IP-based rate limit.' } },
+  healthz: { 'GET ': { responses: { 200: media('text/html', { const: 'ok' }, 'Process heartbeat') }, description: 'Returns the literal text ok without querying database readiness.' } },
+  import: {
+    'POST preview': { ...importAuth, body: upload, headers: [uploadEncoding], wire: schema('users-import', 'usersImportPreviewResponseSchema'),
+      errors: { ...importUploadErrors, 500: ['ERRORS.USERS_IMPORT.PREVIEW_FAILED'] },
+      description: 'Read-only preview. Requires USERS_IMPORT_ENABLED=true. Accepts at most 1 MiB, 100 records and 16 JSON container levels. UTF-8 is strict and duplicate object keys are rejected. HTTP 200 returns the preview, including any reported source issues. An eligible file gets a confirmation token bound to the exact bytes, actor, database and reviewed roles for 15 minutes. Ordinary target roles must be approved and have no protected administrative grants.' },
+    'POST commit': { ...importAuth, body: upload, headers: [uploadEncoding, importKey, header('Import-Confirmation', string, 'Preview token required for a new write. An already committed identical request can replay its receipt without an unexpired token.')],
+      responses: { 201: json(schema('users-import', 'usersImportCommitResponseSchema')), 200: json(schema('users-import', 'usersImportCommitResponseSchema')) },
+      errors: { ...importUploadErrors,
+        400: [...importUploadErrors[400], 'ERRORS.USERS_IMPORT.INVALID_IDEMPOTENCY_KEY', 'ERRORS.USERS_IMPORT.INVALID_CONFIRMATION'],
+        409: ['ERRORS.USERS_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.USERS_IMPORT.CONFIRMATION_EXPIRED', 'ERRORS.USERS_IMPORT.STALE_PREVIEW', 'ERRORS.USERS_IMPORT.USERNAME_CONFLICT'],
+        422: ['ERRORS.USERS_IMPORT.INVALID_SOURCE'], 429: [...importUploadErrors[429], 'ERRORS.USERS_IMPORT.BUSY'], 500: ['ERRORS.USERS_IMPORT.COMMIT_FAILED'],
+        503: [...importUploadErrors[503], 'ERRORS.USERS_IMPORT.OUTCOME_UNCERTAIN'] },
+      description: 'Requires USERS_IMPORT_ENABLED=true. Submit the exact previewed bytes under the same administrator session. Revalidates grants, target roles and uniqueness, then atomically writes all users, audit and receipt. HTTP 201 delivers credentials once. HTTP 200 with the same key and bytes returns only the committed receipt. Resolve uncertain outcomes by receipt lookup.' },
+    'POST receipt': { ...importAuth, headers: [importKey], wire: schema('users-import', 'usersImportReceiptResponseSchema'),
+      errors: { 400: ['ERRORS.USERS_IMPORT.INVALID_IDEMPOTENCY_KEY'], 404: ['ERRORS.USERS_IMPORT.RECEIPT_NOT_FOUND'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.USERS_IMPORT.RECEIPT_FAILED'] },
+      description: 'Send an empty body. Checks for a committed receipt for the submitting actor after confirmation expiry or closure of the migration window. A missing receipt only means none was visible at lookup time. The original request may still commit. This endpoint never returns credentials.' },
+  },
+  'api-docs': {
+    'GET ': { responses: { 200: media('text/html', string, 'Swagger UI page') } },
+    'GET openapi.json': { responses: { 200: media('application/json', { type: 'object', required: ['openapi', 'info', 'paths'], description: 'The OpenAPI document in which this operation is described.' }, 'CARDS OpenAPI 3.1 document') } },
+    'GET swagger-initializer.js': { responses: { 200: media('application/javascript', string, 'Local Swagger UI initialization') } },
+    'GET assets/{name}': { params: object({ name: { enum: ['swagger-ui.css', 'swagger-ui-bundle.js'] } }), responses: { 200: {
+      description: 'Local Swagger UI stylesheet or JavaScript bundle.', content: { 'text/css': { schema: string }, 'application/javascript': { schema: string } },
+    } } },
+  },
+};
