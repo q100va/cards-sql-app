@@ -40,6 +40,7 @@ import RecipientsApi from './routes/recipients-api.js';
 import AuditApi from './routes/audit-api.js';
 import ClientLogsApi from './routes/client-logs.js';
 import AuthApi from './routes/auth-api.js';
+import OpenApiDocs from './routes/openapi-docs.js';
 
 import {
   scheduleAuditCleanup,
@@ -105,6 +106,7 @@ app.use(corsMiddleware);
 app.use(correlationId());
 app.use(requestLogger);
 app.use(withRequestContext);
+app.use('/api-docs', OpenApiDocs);
 
 // Run authorization and the bounded raw upload parser before global parsers.
 app.post(USERS_IMPORT_PREVIEW_PATH, previewUsersImportRoute);
