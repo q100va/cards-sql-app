@@ -219,6 +219,16 @@ afterEach(() => {
     expect(queryMenuItem('nav-audit')).withContext('the audit menu must follow the audit endpoint permission').not.toBeNull();
   }));
 
+  it('shows Occasions with the read-only occasions grant', fakeAsync(() => {
+    auth.setPerms([{ operation: 'VIEW_LIMITED_OCCASIONS_LIST', access: true, disabled: false }]);
+    auth.setPermsReady(true);
+    fixture.detectChanges();
+    tick();
+
+    openProfileMenu();
+    expect(queryMenuItem('nav-occasions')).not.toBeNull();
+  }));
+
   it('hides the audit menu item when only VIEW_FULL_ROLES_LIST is granted', fakeAsync(() => {
     auth.setPerms([{ operation: 'VIEW_FULL_ROLES_LIST', access: true, disabled: false }]);
     auth.setPermsReady(true);

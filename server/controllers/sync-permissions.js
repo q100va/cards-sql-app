@@ -10,8 +10,10 @@ const ALL_CODES = new Set(
 );
 
 // Synchronize permissions for a single role.
-export async function syncRolePermissionsFor(roleId) {
-  await sequelize.transaction(
+export async function syncRolePermissionsFor(roleId, existingTransaction) {
+  const withTransaction =
+    existingTransaction ? (work) => work(existingTransaction) : (work) => sequelize.transaction(work);
+  return withTransaction(
     async (transaction) => {
       // Prevent concurrent permission synchronization.
       await sequelize.query(

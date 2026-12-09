@@ -89,8 +89,8 @@ export class BaseLayoutComponent {
     },
     {
       params: {
-        codes: ['ALL_OPS_OCCASIONS'],
-        mode: 'all',
+        codes: ['VIEW_LIMITED_OCCASIONS_LIST', 'ALL_OPS_OCCASIONS'],
+        mode: 'any',
       },
       dataCy: 'nav-occasions',
       icon: 'cake',

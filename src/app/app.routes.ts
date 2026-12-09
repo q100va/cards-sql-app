@@ -106,7 +106,7 @@ export const routes: Routes = [
       },
       {
         path: 'occasions',
-        canMatch: [requireOp('ALL_OPS_OCCASIONS')],
+        canMatch: [requireAnyOp('VIEW_LIMITED_OCCASIONS_LIST', 'ALL_OPS_OCCASIONS')],
         component: OccasionsListComponent,
       },
       {

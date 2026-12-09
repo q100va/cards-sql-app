@@ -130,6 +130,16 @@ describe('production routing denial destination', () => {
     expect(profile?.component).toBeUndefined();
   });
 
+  it('allows read-only occasion and recipient navigation with the corresponding read grants', async () => {
+    await router.navigateByUrl('/occasions');
+    expectTerminalDenial(router);
+    auth.grant('VIEW_LIMITED_OCCASIONS_LIST', 'VIEW_LIMITED_RECIPIENTS_LIST');
+    await router.navigateByUrl('/occasions');
+    expect(router.url).toBe('/occasions');
+    await router.navigateByUrl('/recipients/21');
+    expect(router.url).toBe('/recipients/21');
+  });
+
   it('allows administrators and redirects anonymous and flagged visitors from My Profile', async () => {
     const user = auth.currentUser$.value!;
     auth.grant('VIEW_FULL_USERS_LIST', 'CHANGE_USER_PASSWORD');

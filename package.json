@@ -17,6 +17,7 @@
     "build:shared": "tsc -p shared/tsconfig.json --watch",
     "dev": "concurrently \"npm:build:shared\" \"npm:server\"",
     "perms:sync": "node server/scripts/perms-sync.mjs",
+    "seed:demo": "node server/scripts/seed-demo-data.mjs",
     "reset:test:db": "node server/scripts/reset-test-db.mjs",
     "pretest:server": "npm run build:shared:once",
     "test:unit": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --config server/jest.config.mjs --runInBand",
