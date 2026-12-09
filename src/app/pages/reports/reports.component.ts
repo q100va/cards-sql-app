@@ -184,7 +184,7 @@ export class ReportsComponent {
         name: String(currentYear - index),
       }),
     );
-    this.quarters = ['FIRST', 'SECOND', 'THIRD', 'FORTH'].map((key, index) =>
+    this.quarters = ['FIRST', 'SECOND', 'THIRD', 'FOURTH'].map((key, index) =>
       this.option(index + 1, `REPORTS.QUARTERS.${key}`),
     );
     this.months = [

@@ -16,7 +16,8 @@
     </form>
   </div>
   <div style="width: 20%; text-align: right;">
-    <button mat-fab matTooltip="translateService.instant('ORDER.CARD.COPY_BUTTON_TOOLTIP')" class="white-and-green"
+    <button mat-fab [matTooltip]="'ORDER.CARD.COPY_BUTTON_TOOLTIP' | translate"
+      [attr.aria-label]="'ORDER.CARD.COPY_BUTTON_TOOLTIP' | translate" class="white-and-green"
       [disabled]="list().length == 0" (click)="copyAddressesToClipboard()">
       <mat-icon>file_copy</mat-icon>
     </button>

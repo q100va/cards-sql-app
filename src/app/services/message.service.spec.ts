@@ -182,7 +182,8 @@ describe('MessageWrapperService', () => {
   });
 
   // NEW: ValidationError → используем код ошибки, non-HTTP ветка
-  it('handle(): ValidationError -> error log (by default) + toast with code', () => {
+  it('handle(): ValidationError -> error log and translated toast', async () => {
+    const translate = await loadPublicTranslations();
     const err = new ValidationError('ERRORS.INVALID_SCHEMA');
 
     svc.handle(err, { source: 'Validator' });
@@ -194,6 +195,16 @@ describe('MessageWrapperService', () => {
 
     const payload = messageSpy.add.calls.mostRecent().args[0];
     expect(payload.severity).toBe('error');
-    expect(String(payload.detail)).toContain('ERRORS.INVALID_SCHEMA');
+    expect(payload.detail).toBe(translate.instant('ERRORS.INVALID_SCHEMA'));
+  });
+
+  it('shows a localized authorization error when the backend code has no translation', async () => {
+    const translate = await loadPublicTranslations('ru');
+    svc.handle(new HttpErrorResponse({ status: 403, error: { code: 'ERRORS.UNRECOGNIZED' } }));
+
+    expect(messageSpy.add).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+      detail: translate.instant('ERRORS.FORBIDDEN'),
+    }));
+    expect(loggerSpy.warn.calls.mostRecent().args[0]).toContain('ERRORS.UNRECOGNIZED');
   });
 });

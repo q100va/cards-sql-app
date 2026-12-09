@@ -238,10 +238,8 @@ export class RecipientsListComponent implements OnInit {
     onDeleteRecipientsClick(selectedRecipients: Recipient[], dt: Table) {
     this.confirmationService.confirm({
       message: this.translateService.instant(
-        'PRIME_CONFIRM.DELETE_ITEM_MESSAGE',
-        {
-          name: selectedRecipients.length + ' ' + 'PRIME_CONFIRM.DELETE_RECIPIENTS',//TODO:
-        },
+        'PRIME_CONFIRM.DELETE_RECIPIENTS',
+        { count: selectedRecipients.length },
       ),
       header: this.translateService.instant('PRIME_CONFIRM.WARNING_HEADER'),
       closable: true,

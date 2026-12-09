@@ -1,5 +1,6 @@
 {
   "APP": {
+    "PAGE_IN_PROGRESS": "This page is under development.",
     "TITLE": "Greeting Card",
     "AUTHOR": "OksanaFinch",
     "FOUNDATION": "Enjoyable Aging Charity Foundation"
@@ -184,6 +185,19 @@
     "RU": "Русский"
   },
   "AUDIT": {
+    "REASON": "Reason",
+    "EVENT": "Event",
+    "COPY_CORRELATION_ID": "Copy correlation ID",
+    "TYPE_AND_APPLY": "Type and apply",
+    "SELECT_ONE": "Select one",
+    "PICK_AND_APPLY": "Pick and apply",
+    "CHANGES": "Changes",
+    "CORRELATION_ID": "Correlation ID",
+    "USER_ID": "User ID",
+    "ENTITY_ID": "Record ID",
+    "ACTION": "Action",
+    "MODEL": "Model",
+    "TITLE": "Audit history",
     "APPLY_DATE_FILTER": "Apply date range filter",
     "CLEAR_DATE_FILTER": "Clear date range filter",
     "APPLY_ENTITY_ID_FILTER": "Apply entity ID filter",
@@ -194,6 +208,8 @@
     "CLEAR_CORRELATION_ID_FILTER": "Clear correlation ID filter"
   },
   "PRIME_CONFIRM": {
+    "DELETE_RECIPIENTS": "Delete the selected recipients ({{count}})?<br />Data cannot be restored.",
+    "DELETE_ORDER": "Delete this request?<br />Data cannot be restored.",
     "WARNING_HEADER": "Confirmation",
     "ACCEPT": "Yes",
     "REJECT": "No",
@@ -279,8 +295,8 @@
     "CARD_SAVE_AND_EXIT": "Save and exit",
     "CHECK_RESULT": "The list's been checked",
     "MENU": {
-      "OPEN_OCCASION": "close",
-      "CLOSE_OCCASION": "open",
+      "OPEN_OCCASION": "open",
+      "CLOSE_OCCASION": "close",
       "DELETE_OCCASION": "delete",
       "CREATE_LIST": "create list",
       "VIEW_LIST": "view list",
@@ -582,6 +598,7 @@
     },
     "NO_DATA_FOR_QUERY": "No data found",
     "CARD": {
+      "OUTDATED_HOME_OFFICIAL_NAMES_TITLE": "Former official names:",
       "MAIN_DATA_LABEL": "Main info",
       "CONTACTS_LABEL": "Contact details",
       "ADDRESS_LABEL": "Address",
@@ -747,7 +764,7 @@
   },
   "HOME": {
     "TABLE_TITLE": "Nursing Homes",
-    "ADD_PARTNER": "Add home",
+    "ADD_HOME": "Add home",
     "SEARCH_PLACEHOLDER": "KABANOVO",
     "HAS_DEPENDENCIES": "The home cannot be deleted: {{count}} related resident(s) or coordination(s).",
     "VIEW_OPTIONS": {
@@ -759,6 +776,8 @@
     },
 
     "CARD": {
+      "POSTAL_CODE_PLACEHOLDER": "Six-digit postal code",
+      "POSTAL_ADDR_PLACEHOLDER": "12 Main Street",
       "CREATION_TITLE": "New home",
       "VIEW_TITLE": "Home",
 
@@ -802,7 +821,7 @@
   },
   "SENIOR": {
     "TABLE_TITLE": "Nursing Home Residents",
-    "ADD_PARTNER": "Add Resident",
+    "ADD_SENIOR": "Add Resident",
     "SEARCH_PLACEHOLDER": "Volkova Anna Petrovna",
 
     "VIEW_OPTIONS": {
@@ -857,6 +876,11 @@
       "DATE_HINT": "mm/dd/yyyy"
     },
     "BULK_UPDATE": {
+      "NEW_VALUE": "New value",
+      "OLD_VALUE": "Old value",
+      "FIELD_NAME": "Field",
+      "READY_TO_START": "The preliminary check is complete. Select months if needed, then click Start.",
+      "COMPLETED": "The preliminary check is complete.",
       "TITLE": "Nursing Home Residents List Update",
       "DELETED_DUPLICATES": "Duplicate records removed:\n{{duplicates}}",
       "LIST_UPDATED": "List updated:\nAdded: {{createdCount}}\nRemoved: {{removedCount}}\nUpdated: {{updatedCount}}",
@@ -948,7 +972,7 @@
   "VOLUNTEER": {
     "HAS_DEPENDENCIES": "The volunteer cannot be deleted: {{count}} related request(s)",
     "TABLE_TITLE": "Volunteers",
-    "ADD_PARTNER": "Add volunteer",
+    "ADD_VOLUNTEER": "Add volunteer",
     "SEARCH_PLACEHOLDER": "Olga Kotova",
 
     "VIEW_OPTIONS": {
@@ -1034,6 +1058,7 @@
     "COLUMNS_HEADER": "Configure column visibility",
     "FILTER_HEADER": "Configure filter",
     "FILTER": {
+      "WEBSITE_OPT": "Website",
       "ADDR_LABEL": "address",
       "STRONG_FILTER": "all selected values must be present simultaneously",
       "ROLE_LABEL": "role",
@@ -1173,12 +1198,6 @@
       "EMPTY": "No records found.",
       "SEARCH_TOOLTIP": "Search the coordinator, volunteer, organization, contact, and comment columns"
     },
-    "STATUS": {
-      "PENDING": "Pending",
-      "ACCEPTED": "Confirmed",
-      "RETURNED": "Declined",
-      "OVERDUE": "Expired"
-    },
     "DETAILS": {
       "EDIT_BUTTON": "Edit",
       "SAVE_BUTTON": "Save",
@@ -1186,6 +1205,12 @@
       "INSTITUTE": "Organization"
     },
     "CARD": {
+      "STATUS": {
+        "PENDING": "Pending",
+        "ACCEPTED": "Confirmed",
+        "RETURNED": "Declined",
+        "OVERDUE": "Expired"
+      },
       "CREATION_TITLE": "New request",
       "VIEW_TITLE": "Request",
       "PREVIOUS_OCCASION_LABEL": "Previous occasion",
@@ -1233,8 +1258,8 @@
         "YEAR_TOOLTIP": "Only one boundary may be specified: the year of birth must be either before or after it",
         "FROM_LABEL": "from",
         "TO_LABEL": "to",
-        "FEMALE_LABEL": "M",
-        "MALE_LABEL": "F",
+        "FEMALE_LABEL": "F",
+        "MALE_LABEL": "M",
         "REGION_LABEL": "Region",
         "HOME_LABEL": "Nursing home",
         "ADD_SPARE_REGIONS_LABEL": "include nearby regions",
@@ -1261,7 +1286,7 @@
         }
       },
       "RECIPIENT_STATUS": {
-        "PRESENT": "",
+        "PRESENT": "Present",
         "ABSENT": "ABSENT",
         "DELETED": "DELETED",
         "DELETING": "DELETING"
@@ -1323,6 +1348,7 @@
     "SIGN_OUT": "Sign out"
   },
   "ERRORS": {
+    "OCCASION_HAS_DEPENDENCIES": "The occasion cannot be deleted because it has related records.",
     "PASSWORD_CHANGE_REQUIRED": "Change your password before continuing.",
     "DATA_ADD_FAILED": "Failed to add records.",
     "INVALID_FILTER_MATCH_MODE": "Invalid filter match mode.",
@@ -1387,6 +1413,8 @@
       "NOT_DELETED": "Failed to delete the role."
     },
     "TOPONYM": {
+      "HAS_DEPENDENCIES": "This place cannot be removed because it has related records.",
+      "ALREADY_EXISTS": "This place name already exists in the selected area.",
       "NOT_FOUND": "Toponym not found.",
       "NAME_NOT_CHECKED": "Failed to check the toponym name.",
       "NOT_CREATED": "Failed to create the toponym.",
@@ -1444,10 +1472,14 @@
       "HAS_DEPENDENCIES": "The partner cannot be deleted while related home coordinations exist."
     },
     "SENIOR": {
+      "SEARCH_CREATE_COUNT_MISMATCH": "The resident list update failed.",
+      "FRESH_LIST_COUNT_MISMATCH": "The resident list update failed.",
+      "BULK_CREATE_COUNT_MISMATCH": "The resident list update failed.",
       "HAS_DATA_DUPLICATES": "The resident data has duplicates.",
       "HAS_DEPENDENCIES": "The resident cannot be deleted while related records exist."
     },
     "HOME": {
+      "HAS_DEPENDENCIES": "The nursing home cannot be deleted because it has related records.",
       "ALREADY_EXISTS": "A home with this name already exists."
     },
     "CONTACT": {
@@ -1456,6 +1488,17 @@
   },
 
   "FORM_VALIDATION": {
+    "REPORT": {
+      "MONTH_REQUIRED": "Select at least one month for a monthly report.",
+      "QUARTER_REQUIRED": "Select at least one quarter for a quarterly report.",
+      "MONTH_NOT_ALLOWED": "Months can be selected only for a monthly report.",
+      "QUARTER_NOT_ALLOWED": "Quarters can be selected only for a quarterly report."
+    },
+    "GENDER_AMOUNTS_NOT_ALLOWED": "Set the numbers of men and women only when choosing a gender proportion.",
+    "GENDER_PROPORTION_NOT_ALLOWED": "A gender proportion cannot be combined with a minimum per nursing home.",
+    "TOO_SHORT_6": "Minimum 6 characters",
+    "TOO_LONG_6": "Maximum 6 characters",
+    "INVALID_VALUE": "Invalid value",
     "INVALID_FORM": "Invalid form",
     "INVALID_FORMAT": "Invalid data format",
     "REQUIRED": "This field cannot be empty",
@@ -1497,6 +1540,8 @@
       "DATE_REQUIRED": "Please select a date in right format"
     },
     "ORDER": {
+      "MAX_NO_ADDRESS_NOT_ALLOWED": "This address category does not allow a limit on addresses without a return address.",
+      "MIN_GREATER_THAN_MAX": "The minimum per nursing home must not exceed the maximum.",
       "WRONG_DAY": "Allowed values: 1 through 31",
       "WRONG_YEAR": "Allowed values: 1900 through the current year",
       "INT_MIN_1": "Only integers greater than 0 are allowed",
@@ -1552,6 +1597,7 @@
       "QUARTERS": "Quarters"
     },
     "TYPES": {
+      "CURRENT_STATISTIC": "Current statistics",
       "GENERAL": "General report",
       "PERSONAL": "Personal report",
       "SCHOOL_COORDINATION": "School coordination",
@@ -1566,7 +1612,7 @@
       "FIRST": "1st quarter",
       "SECOND": "2nd quarter",
       "THIRD": "3rd quarter",
-      "FORTH": "4th quarter"
+      "FOURTH": "4th quarter"
     },
     "MONTHS": {
       "JANUARY": "January",

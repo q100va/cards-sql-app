@@ -89,10 +89,11 @@ export class MessageWrapperService {
       markErrorDiagnostic(err);
     }
 
-    const msg = parsed.code
-      ? this.translateService.instant(parsed.code, params)
+    const translated = parsed.code && this.translateService.instant(parsed.code, params);
+    const message = typeof translated === 'string' && translated.trim() && translated !== parsed.code
+      ? translated
       : this.fallbackUserMessage(parsed.status);
-    this.showToast(severity, msg, mergedCtx.correlationId);
+    this.showToast(severity, message, mergedCtx.correlationId);
   }
 
   private notify(

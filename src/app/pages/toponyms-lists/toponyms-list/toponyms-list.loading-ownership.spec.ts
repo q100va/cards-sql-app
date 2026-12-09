@@ -1,6 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatMenuHarness } from '@angular/material/menu/testing';
+import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { AddressService } from '../../../services/address.service';
@@ -15,11 +18,12 @@ describe('ToponymsListComponent loading ownership', () => {
   let fixture: ComponentFixture<ToponymsListComponent>;
   let component: ToponymsListComponent;
   let http: HttpTestingController;
+  let auth: AuthServiceHarness;
   let handle: jasmine.Spy<MessageWrapperService['handle']>;
   const url = `${environment.apiUrl}/api/toponyms/toponyms`;
 
   beforeEach(async () => {
-    const auth = new AuthServiceHarness();
+    auth = new AuthServiceHarness();
     await TestBed.configureTestingModule({
       imports: [ToponymsListComponent],
       providers: [...provideComponentTesting(), { provide: AuthService, useValue: auth }],
@@ -35,6 +39,31 @@ describe('ToponymsListComponent loading ownership', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('preserves authorized geographic navigation and hides mutations and unauthorized lists', async () => {
+    auth.grant('VIEW_TOPONYM', 'VIEW_FULL_TOPONYMS_LIST', 'VIEW_FULL_HOMES_LIST');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const address = { countryId: 143, regionId: 22, districtId: null, localityId: null };
+    http.expectOne(request => request.url === url).flush({
+      data: { toponyms: [{
+        id: 22, name: 'Sample Region', shortName: 'SR', countryName: 'Sample Country', defaultAddressParams: address,
+      }], length: 1 },
+    });
+    fixture.detectChanges();
+
+    const menu = await TestbedHarnessEnvironment.loader(fixture)
+      .getHarness(MatMenuHarness.with({ selector: '[data-cy="open-menu-actions"]' }));
+    await menu.open();
+    const items = await Promise.all((await menu.getItems()).map((item) => item.getText()));
+    expect(items.join(' ')).toContain('TOPONYM.MENU.OPEN_CARD');
+    expect(items.join(' ')).toContain('TOPONYM.MENU.OPEN_HOMES');
+    expect(items.join(' ')).not.toContain('TOPONYM.MENU.OPEN_USERS');
+    expect(items.join(' ')).not.toContain('TOPONYM.MENU.DELETE_TOPONYM');
+    await (await menu.getItems({ text: /TOPONYM\.MENU\.OPEN_HOMES$/ }))[0].click();
+    expect(navigate).toHaveBeenCalledOnceWith(['/homes'], {
+      queryParams: { ...address, addressFilterString: 'Sample Country, Sample Region' },
+    });
+  });
 
   it('keeps loading for pending B after cancelling A, then commits B and releases its loading', () => {
     const requestA = http.expectOne(request => request.url === url);

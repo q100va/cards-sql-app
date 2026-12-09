@@ -19,6 +19,9 @@ import { MessageWrapperService } from '../../services/message.service';
 import { homeSchema } from '../../../../shared/schemas/home.schema';
 import { environment } from '../../../environments/environment';
 import { TranslateService } from '@ngx-translate/core';
+import { AuthService } from '../../services/auth.service';
+import { MatMenuHarness } from '@angular/material/menu/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 
 describe('TableComponent', () => {
   let component: TableComponent<Kind>;
@@ -55,6 +58,7 @@ describe('TableComponent request loading and error fallback', () => {
   let component: TableComponent<Kind>;
   let http: HttpTestingController;
   let handleError: jasmine.Spy<MessageWrapperService['handle']>;
+  let granted: Set<string>;
   const url = `${environment.apiUrl}/api/homes/get-homes`;
   const rowA: Home = homeSchema.parse({
     id: 10, homeName: 'Page A Home', officialName: 'Page A Official Home',
@@ -80,6 +84,8 @@ describe('TableComponent request loading and error fallback', () => {
     spyOn(TestBed.inject(PartnerService), 'getPartnersPickList').and.returnValue(of([]));
     spyOn(TestBed.inject(AddressService), 'getListOfToponyms').and.returnValue(of({ data: [] }));
     handleError = spyOn(TestBed.inject(MessageWrapperService), 'handle').and.stub();
+    granted = new Set();
+    spyOn(TestBed.inject(AuthService), 'has').and.callFake((operation) => granted.has(operation));
     TestBed.inject(TranslateService).use('en');
     http = TestBed.inject(HttpTestingController);
   });
@@ -136,6 +142,43 @@ describe('TableComponent request loading and error fallback', () => {
       expect(element.querySelector('tr.mat-row')?.textContent ?? '').toContain('TABLE.NO_DATA_FOR_QUERY');
     }
   }
+
+  it('opens a Home card for a reviewer and hides unfinished relationship and mutation actions', async () => {
+    granted = new Set(['VIEW_HOME', 'VIEW_FULL_HOMES_LIST', 'VIEW_FULL_SENIORS_LIST', 'VIEW_FULL_PARTNERS_LIST']);
+    start().flush({ data: { list: [rowA], length: 1 } });
+    updateView();
+    const openCard = spyOn(component, 'onOpenOwnerCardClick').and.stub();
+    const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
+    await menu.open();
+    const items = await menu.getItems();
+    expect(items.length).toBe(1);
+    expect(await items[0].getText()).toContain('TABLE.MENU.OPEN_CARD');
+    await items[0].click();
+    expect(openCard).toHaveBeenCalledOnceWith(rowA.id);
+  });
+
+  it('has no row menu when only list access and unfinished relationship actions are available', async () => {
+    granted = new Set(['VIEW_FULL_HOMES_LIST', 'VIEW_FULL_SENIORS_LIST', 'VIEW_FULL_PARTNERS_LIST']);
+    start().flush({ data: { list: [rowA], length: 1 } });
+    updateView();
+    const menus = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(MatMenuHarness);
+    expect(menus).toEqual([]);
+  });
+
+  it('retains authorized maintenance actions and disables them for incompatible record state', async () => {
+    granted = new Set(['BLOCK_HOME', 'UNBLOCK_HOME', 'DELETE_HOME']);
+    start().flush({ data: { list: [rowA], length: 1 } });
+    updateView();
+    const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
+    await menu.open();
+    const items = await menu.getItems();
+    expect(await Promise.all(items.map((item) => item.getText()))).toEqual([
+      jasmine.stringMatching(/TABLE\.MENU\.BLOCK_OWNER$/),
+      jasmine.stringMatching(/TABLE\.MENU\.UNBLOCK_OWNER$/),
+      jasmine.stringMatching(/TABLE\.MENU\.DELETE_OWNER$/),
+    ]);
+    expect(await Promise.all(items.map((item) => item.isDisabled()))).toEqual([false, true, false]);
+  });
 
   it('keeps loading owned by pending page B when switchMap cancels page A, then displays B', () => {
     start().flush({ data: { list: [rowA], length: 12 } });

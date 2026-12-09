@@ -46,7 +46,7 @@ import { ConfirmationService } from 'primeng/api';
 import { ProgressSpinner } from 'primeng/progressspinner';
 
 import { BlurOnClickDirective } from '../../../directives/blur-on-click.directive';
-import { HasOpDirective } from '../../../directives/has-op.directive';
+import { HasOpDirective, Params } from '../../../directives/has-op.directive';
 
 import { AddressService } from '../../../services/address.service';
 import { FileService } from '../../../services/file.service';
@@ -111,6 +111,20 @@ export class ToponymsListComponent {
   // --- inputs/models
   toponymProps = input.required<ToponymProps>();
   type = model.required<ToponymType>();
+  protected readonly rowActionPermissions = computed<Params>(() => {
+    const { isShowRegion, isShowDistrict, isShowLocality } = this.toponymProps();
+    const codes = [
+      'VIEW_TOPONYM', 'EDIT_TOPONYM', 'DELETE_TOPONYM', 'BLOCK_TOPONYM',
+      'VIEW_LIMITED_USERS_LIST', 'VIEW_FULL_USERS_LIST',
+      'VIEW_LIMITED_VOLUNTEERS_LIST', 'VIEW_FULL_VOLUNTEERS_LIST',
+      'VIEW_LIMITED_SENIORS_LIST', 'VIEW_FULL_SENIORS_LIST',
+      'VIEW_LIMITED_HOMES_LIST', 'VIEW_FULL_HOMES_LIST',
+    ];
+    if (!isShowRegion || !isShowDistrict || !isShowLocality) {
+      codes.push('VIEW_LIMITED_TOPONYMS_LIST', 'VIEW_FULL_TOPONYMS_LIST');
+    }
+    return { codes, mode: 'any' };
+  });
 
   // --- view refs
   @ViewChild(MatPaginator) paginator!: MatPaginator;

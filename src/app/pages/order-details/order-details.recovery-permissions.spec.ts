@@ -27,7 +27,7 @@ describe('OrderDetailsComponent route recovery and edit authority', () => {
     return {
       id, date: new Date('2026-06-02T09:30:00Z'), amount: 4, userName: 'Operator',
       volunteerName: `Volunteer ${id}`, instituteName: null, contact: 'contact@example.com',
-      status: 'ORDER.STATUS.ACCEPTED', statusId: 2, source: 'ORDER.SOURCE.MANUAL',
+      status: 'ORDER.CARD.STATUS.ACCEPTED', statusId: 2, source: 'ORDER.CARD.SOURCE.OTHER',
       occasion: 'OCCASION.BIRTHDAY.NAME 2026', occasionStatus: 1, comment: null,
       recipients: [{
         homeId: 60, postAddress: 'Postal address', infoNote: null, noAddressNote: null,

@@ -218,7 +218,7 @@ export class UsersListComponent {
         value: false,
         validators: [],
         type: 'toggle',
-        label: 'USER.CARD.BLOCKED_LABEL',
+        label: 'TABLE.CARD.BLOCKED_LABEL',
         category: 'extraData',
         formType: 'formControl',
         colspan: 6,

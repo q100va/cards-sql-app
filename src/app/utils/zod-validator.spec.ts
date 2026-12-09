@@ -1,4 +1,5 @@
 import { FormControl } from '@angular/forms';
+import { z } from 'zod';
 import { coordinationNameControlSchema } from '../../../shared/schemas/common.schema';
 import { zodValidator } from './zod-validator';
 
@@ -15,5 +16,10 @@ describe('coordination selection validation', () => {
   it('keeps an empty coordination selection required', () => {
     const control = new FormControl<unknown>(null, zodValidator(coordinationNameControlSchema));
     expect(control.errors).toEqual({ zodError: 'FORM_VALIDATION.REQUIRED' });
+  });
+
+  it('provides a translation key for a default Zod validation message', () => {
+    const control = new FormControl<unknown>('invalid', zodValidator(z.number()));
+    expect(control.errors).toEqual({ zodError: 'FORM_VALIDATION.INVALID_VALUE' });
   });
 });

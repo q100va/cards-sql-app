@@ -90,8 +90,7 @@
 
         <mat-grid-tile colspan="36" rowspan="2" class="right">
           @if(showStart){
-          <p style="padding-right: 6px;">Предварительная проверка завершена. При необходимости выберите месяц(ы) и
-            нажмите</p>
+          <p style="padding-right: 6px;">{{ 'SENIOR.BULK_UPDATE.READY_TO_START' | translate }}</p>
           <mat-icon fontIcon="start" style="margin-right: 6px;"></mat-icon>
           <button mat-fab extended (click)="onStartClick()" class="white-and-green">
             <mat-icon>rocket</mat-icon>{{'SENIOR.BULK_UPDATE.START' | translate}}</button>

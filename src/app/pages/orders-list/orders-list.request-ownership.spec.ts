@@ -18,8 +18,8 @@ describe('OrdersListComponent request ownership', () => {
       list: [{
         id, date: new Date('2026-05-01T12:00:00Z'), amount: 1,
         userName: 'Editor', volunteerName: `Volunteer ${id}`, instituteName: null,
-        contact: 'contact@example.com', status: 'ORDER.STATUS.PENDING', statusId: 1,
-        source: 'ORDER.SOURCE.MANUAL', occasion: 'OCCASION.BIRTHDAY.NAME 2026',
+        contact: 'contact@example.com', status: 'ORDER.CARD.STATUS.PENDING', statusId: 1,
+        source: 'ORDER.CARD.SOURCE.OTHER', occasion: 'OCCASION.BIRTHDAY.NAME 2026',
         occasionStatus: 1, comment: null,
       }],
       length: 1,

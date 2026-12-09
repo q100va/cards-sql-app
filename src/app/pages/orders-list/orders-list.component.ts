@@ -26,8 +26,10 @@ import { OrderService } from '../../services/order.service';
 import { ConfirmationService, TreeNode } from 'primeng/api';
 import { MessageWrapperService } from '../../services/message.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BehaviorSubject, finalize, map } from 'rxjs';
-import { Order } from '../../../../shared/schemas/order.schema';
+import { BehaviorSubject, combineLatest, finalize, map, Observable, startWith } from 'rxjs';
+import { OccasionNode, Order } from '../../../../shared/schemas/order.schema';
+import { ORDER_SOURCES, ORDER_STATUSES } from '../../../../shared/constants/orders';
+import { MONTHS_BY_ID, OCCASION_TYPES_BY_ID } from '../../../../shared/constants/occasions';
 import { HasOpDirective } from '../../directives/has-op.directive';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DateUtilsService } from '../../services/date-utils.service';
@@ -96,7 +98,8 @@ export class OrdersListComponent {
   private rawSourceOptions$ = new BehaviorSubject<
     { value: number; label: string }[]
   >([]);
-  private rawOccasionNodes$ = new BehaviorSubject<TreeNode[]>([]);
+  private rawOccasionNodes$ = new BehaviorSubject<OccasionNode[]>([]);
+  private readonly languageChanges$ = this.translateService.onLangChange.pipe(startWith(null));
 
   readonly userOptions$ = this.rawUserOptions$.pipe(
     map((users) =>
@@ -106,9 +109,35 @@ export class OrdersListComponent {
       })),
     ),
   );
-  readonly statusOptions$ = this.rawStatusOptions$.pipe();
-  readonly sourceOptions$ = this.rawSourceOptions$.pipe();
-  readonly nodes$ = this.rawOccasionNodes$.pipe();
+  readonly statusOptions$ = this.translateFilterOptions(this.rawStatusOptions$, ORDER_STATUSES);
+  readonly sourceOptions$ = this.translateFilterOptions(this.rawSourceOptions$, ORDER_SOURCES);
+  readonly nodes$ = combineLatest([this.rawOccasionNodes$, this.languageChanges$]).pipe(
+    map(([nodes]) => nodes.map((node) => this.translateOccasionNode(node))),
+  );
+
+  private translateFilterOptions(
+    options$: Observable<{ value: number; label: string }[]>,
+    metadata: Record<number, { key: string } | undefined>,
+  ) {
+    return combineLatest([options$, this.languageChanges$]).pipe(
+      map(([options]) => options.map((option) => {
+        const key = metadata[option.value]?.key;
+        return key ? { ...option, label: this.translateService.instant(key) } : option;
+      })),
+    );
+  }
+
+  private translateOccasionNode(node: OccasionNode): OccasionNode {
+    const { type, month, year } = node.data;
+    const key = year !== null ? null : month === null
+      ? OCCASION_TYPES_BY_ID[type]?.nameKey
+      : MONTHS_BY_ID[month]?.optionKey;
+    return {
+      ...node,
+      label: key ? this.translateService.instant(key) : node.label,
+      children: node.children?.map((child) => this.translateOccasionNode(child)),
+    };
+  }
 
   ngOnInit() {
     const userIdParam = this.route.snapshot.paramMap.get('userId');
@@ -278,12 +307,7 @@ export class OrdersListComponent {
 
   onDeleteOrderClick(orderId: number, dt: Table) {
     this.confirmationService.confirm({
-      message: this.translateService.instant(
-        'PRIME_CONFIRM.DELETE_ITEM_MESSAGE',
-        {
-          name: 'PRIME_CONFIRM.DELETE_ORDER',
-        },
-      ),
+      message: this.translateService.instant('PRIME_CONFIRM.DELETE_ORDER'),
       header: this.translateService.instant('PRIME_CONFIRM.WARNING_HEADER'),
       closable: true,
       closeOnEscape: true,

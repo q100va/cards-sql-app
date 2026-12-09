@@ -90,7 +90,7 @@ export class CreateRoleDialogComponent {
   // Handle submit
   public onCreateRoleClick(): void {
     if (this.roleName.invalid || this.roleDescription.invalid) {
-      this.msgWrapper.warn('ROLE.INVALID_FORM', {
+      this.msgWrapper.warn('FORM_VALIDATION.INVALID_FORM', {
         source: 'CreateRoleDialog',
         invalidControls: [
           this.roleName.invalid ? 'roleName' : null,

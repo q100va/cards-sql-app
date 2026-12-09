@@ -33,7 +33,6 @@
       [loading]="isLoading()" [paginator]="true"
       [currentPageReportTemplate]="translateService.instant('RECIPIENT.TABLE_PAGE_REPORT')" [filterDelay]="0"
       [lazy]="true" (onLazyLoad)="loadRecipients($event)">
-      HTML
       <ng-template #caption>
         <div class="caption">
 
@@ -45,10 +44,6 @@
               <mat-icon fontSet="material-symbols-outlined">delete_forever</mat-icon>
             </button>
 
-            <button data-cy="send-recipient-btn" mat-icon-button [disabled]="cannotSendRecipients()"
-              [title]="'RECIPIENT.TABLE_SEND_RECIPIENT' | translate" (click)="onSendRecipientClick(selectedRecipients)">
-              <mat-icon fontSet="material-symbols-outlined">send</mat-icon>
-            </button>
           </div>
 
           <div class="caption-right">
@@ -218,7 +213,7 @@
             {{ recipient.isAbsent ? ('RECIPIENT.TABLE_ABSENT_STATUS' | translate) : ''}}
           </td>
           <td style="text-align: center">
-            <div class="center">
+            <div class="center" *hasOp="{codes:['DELETE_RECIPIENT'], mode:'all'}">
               <button mat-icon-button [matMenuTriggerFor]="menu" [title]="'TABLE.MENU.OPEN_LIST_TITLE'  | translate"
                 appBlurOnClick>
                 <mat-icon>
@@ -228,17 +223,9 @@
               <mat-menu #menu="matMenu" xPosition="before">
 
                 <button mat-menu-item [disabled]="recipient.plusAmount !== 0"
-                  (click)="onDeleteRecipientsClick([recipient], dt)" *hasOp="{codes:['DELETE_RECIPIENT'], mode:'any'}">
+                  (click)="onDeleteRecipientsClick([recipient], dt)">
                   <mat-icon fontSet="material-symbols-outlined">delete_outlined</mat-icon>
                   <span>{{'RECIPIENT.MENU.DELETE_RECIPIENT' | translate}}</span>
-                </button>
-                <button mat-menu-item [disabled]="recipient.isAbsent" (click)="onSendRecipientClick([recipient.id])">
-                  <mat-icon fontSet="material-symbols-outlined">send</mat-icon>
-                  <span>{{'RECIPIENT.MENU.SEND_RECIPIENT' | translate}}</span>
-                </button>
-                <button mat-menu-item [disabled]="recipient.plusAmount === 0" (click)="onShowOrdersClick(recipient.id)">
-                  <mat-icon fontSet="material-symbols-outlined">mail</mat-icon>
-                  <span>{{'RECIPIENT.MENU.VIEW_ORDERS' | translate}}</span>
                 </button>
               </mat-menu>
             </div>

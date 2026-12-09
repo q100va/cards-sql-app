@@ -1,7 +1,7 @@
 <mat-card class="audit-table-card" appearance="outlined">
   <!-- Title -->
   <mat-card-header>
-    <mat-card-title>Audit History</mat-card-title>
+    <mat-card-title>{{ 'AUDIT.TITLE' | translate }}</mat-card-title>
   </mat-card-header>
   <br />
 
@@ -12,13 +12,13 @@
       (onFilter)="onFilter($event.filters)">
       <ng-template #header>
         <tr>
-          <th style="width:18%">Date</th>
-          <th style="width:12%">Model</th>
-          <th style="width:12%">Action</th>
-          <th style="width:9%">EntityId</th>
-          <th style="width:9%">UserId</th>
-          <th style="width:12%">CorrelationId</th>
-          <th style="width:26%">Changes (diff)</th>
+          <th style="width:18%">{{ 'ORDER.TABLE.DATE' | translate }}</th>
+          <th style="width:12%">{{ 'AUDIT.MODEL' | translate }}</th>
+          <th style="width:12%">{{ 'AUDIT.ACTION' | translate }}</th>
+          <th style="width:9%">{{ 'AUDIT.ENTITY_ID' | translate }}</th>
+          <th style="width:9%">{{ 'AUDIT.USER_ID' | translate }}</th>
+          <th style="width:12%">{{ 'AUDIT.CORRELATION_ID' | translate }}</th>
+          <th style="width:26%">{{ 'AUDIT.CHANGES' | translate }}</th>
           <th style="width:3%">IP</th>
         </tr>
         <tr>
@@ -28,7 +28,7 @@
               <ng-template #filter let-value let-filter="filterCallback">
                 <p-iconfield>
                   <p-datepicker [(ngModel)]="rangeDates" selectionMode="range" [readonlyInput]="true"
-                    placeholder="Pick and apply" [showIcon]="false" appendTo="body" [style]="{ width: '18rem'}" />
+                    [placeholder]="'AUDIT.PICK_AND_APPLY' | translate" [showIcon]="false" appendTo="body" [style]="{ width: '18rem'}" />
                   <button type="button" class="p-inputicon pi pi-check audit-filter-action"
                     [attr.aria-label]="'AUDIT.APPLY_DATE_FILTER' | translate" [disabled]="!rangeDates"
                     [style.visibility]="rangeDates ? 'visible' : 'hidden'"
@@ -46,7 +46,7 @@
           <th>
             <p-columnFilter field="model" [matchMode]="'passThrough'" [showMenu]="false" [showClearButton]="false">
               <ng-template #filter let-value let-filter="filterCallback">
-                <p-select [options]="models" (onChange)="filter($event.value)" placeholder="Select One"
+                <p-select [options]="models" (onChange)="filter($event.value)" [placeholder]="'AUDIT.SELECT_ONE' | translate"
                   [showClear]="true" [style]="{ 'min-width': '12rem' }">
                 </p-select>
               </ng-template>
@@ -55,7 +55,7 @@
           <th>
             <p-columnFilter field="action" [matchMode]="'passThrough'" [showMenu]="false" [showClearButton]="false">
               <ng-template #filter let-value let-filter="filterCallback">
-                <p-select [options]="actions" (onChange)="filter($event.value)" placeholder="Select One"
+                <p-select [options]="actions" (onChange)="filter($event.value)" [placeholder]="'AUDIT.SELECT_ONE' | translate"
                   [showClear]="true" [style]="{ 'min-width': '12rem' }">
                  </p-select>
               </ng-template>
@@ -66,7 +66,7 @@
               [showClearButton]="false">
               <ng-template pTemplate="filter" let-filter="filterCallback">
                 <p-iconfield>
-                  <input type="text" pInputText [(ngModel)]="pendingEntityId" placeholder="Type and apply"
+                  <input type="text" pInputText [(ngModel)]="pendingEntityId" [placeholder]="'AUDIT.TYPE_AND_APPLY' | translate"
                     [style]="{ 'padding-right': '4rem' }" />
                   <button type="button" class="p-inputicon pi pi-check audit-filter-action"
                     [attr.aria-label]="'AUDIT.APPLY_ENTITY_ID_FILTER' | translate" [disabled]="!pendingEntityId"
@@ -87,7 +87,7 @@
               [showClearButton]="false">
               <ng-template pTemplate="filter" let-filter="filterCallback">
                 <p-iconfield>
-                  <input type="text" pInputText [(ngModel)]="pendingUserId" placeholder="Type and apply"
+                  <input type="text" pInputText [(ngModel)]="pendingUserId" [placeholder]="'AUDIT.TYPE_AND_APPLY' | translate"
                     [style]="{ 'padding-right': '4rem' }" />
                   <button type="button" class="p-inputicon pi pi-check audit-filter-action"
                     [attr.aria-label]="'AUDIT.APPLY_USER_ID_FILTER' | translate" [disabled]="!pendingUserId"
@@ -108,7 +108,7 @@
               [showMenu]="false" [showClearButton]="false">
               <ng-template pTemplate="filter" let-filter="filterCallback">
                 <p-iconfield>
-                  <input type="text" pInputText [(ngModel)]="pendingCorrelationId" placeholder="Type and apply"
+                  <input type="text" pInputText [(ngModel)]="pendingCorrelationId" [placeholder]="'AUDIT.TYPE_AND_APPLY' | translate"
                     [style]="{ 'padding-right': '4rem' }" />
                   <button type="button" class="p-inputicon pi pi-check audit-filter-action"
                     [attr.aria-label]="'AUDIT.APPLY_CORRELATION_ID_FILTER' | translate" [disabled]="!pendingCorrelationId"
@@ -148,7 +148,8 @@
           <td>
             @if (record.correlationId) {
             <p-button icon="pi pi-copy" [rounded]="true" [text]="true" severity="secondary"
-              (click)="copy(record.correlationId!)" pTooltip="copy correlationId" tooltipPosition="left"
+              (click)="copy(record.correlationId!)" [pTooltip]="'AUDIT.COPY_CORRELATION_ID' | translate"
+              [attr.aria-label]="'AUDIT.COPY_CORRELATION_ID' | translate" tooltipPosition="left"
               [style]="{'font-size': '1.2rem'}" />
             <span>{{ record.correlationId!.slice(0,8) }}…</span>
             } @else {
@@ -168,10 +169,10 @@
               </ul>
             </ng-container>
             } @else if(record.action === 'auth') {
-            event: {{ record.diff?.event }}
+            {{ 'AUDIT.EVENT' | translate }}: {{ record.diff?.event }}
             @if(record.diff?.reason){
               <br/>
-            reason: {{ record.diff.reason }}
+            {{ 'AUDIT.REASON' | translate }}: {{ record.diff.reason }}
             }
             }
             @else{
@@ -187,7 +188,7 @@
       </ng-template>
       <ng-template #emptymessage>
         <tr>
-          <td colspan="5">No records found.</td>
+          <td colspan="8">{{ 'ORDER.TABLE.EMPTY' | translate }}</td>
         </tr>
       </ng-template>
     </p-table>

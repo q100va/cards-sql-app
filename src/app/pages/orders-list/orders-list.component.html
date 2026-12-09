@@ -242,7 +242,7 @@
           </td>
 
           <td style="text-align: center">
-            <div class="center">
+            <div class="center" *hasOp="{codes:['VIEW_ORDER', 'EDIT_ORDER', 'DELETE_ORDER'], mode:'any'}">
               <button mat-icon-button [matMenuTriggerFor]="menu" [title]="'TABLE.MENU.OPEN_LIST_TITLE'  | translate"
                 appBlurOnClick>
                 <mat-icon>

@@ -45,6 +45,21 @@ export class SeniorChangesTableComponent {
       .join(' ');
   }
 
+  protected displayValue(field: string, value: unknown): unknown {
+    if (field === 'gender' && (value === 'male' || value === 'female')) {
+      return this.translateService.instant(value === 'male' ? 'TABLE.NOTES.MALE' : 'TABLE.NOTES.FEMALE');
+    }
+    if (typeof value === 'boolean') {
+      return this.translateService.instant(value ? 'PRIME_CONFIRM.ACCEPT' : 'PRIME_CONFIRM.REJECT');
+    }
+    if (field === 'dateOfExit' || field === 'dateOfConsent' || field === 'birthDate') {
+      if (value instanceof Date || (typeof value === 'string' && value)) {
+        return this.dateUtils.transformDate(value);
+      }
+    }
+    return value;
+  }
+
   onValueSelected(seniorId: number, field: string, value: unknown): void {
     if (!this.accepted[seniorId]) {
       this.accepted[seniorId] = {};

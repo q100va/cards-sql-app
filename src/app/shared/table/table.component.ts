@@ -215,6 +215,7 @@ export class TableComponent<K extends Kind> implements OnChanges {
   sanitizeText = sanitizeText;
 
   permissions!: PermissionSet<TableComponentType>;
+  protected rowActionPermissions!: { codes: string[]; mode: 'any' };
 
   loading = signal(true);
   private reloadTick = signal(0);
@@ -384,6 +385,11 @@ export class TableComponent<K extends Kind> implements OnChanges {
     this.permissions = PERMISSIONS_COMPONENT_REGISTRY[
       this.kind()
     ] as PermissionSet<TableComponentType>;
+    const { viewOrEdit, block, unblock, delete: remove } = this.permissions;
+    this.rowActionPermissions = {
+      codes: [...viewOrEdit.codes, ...block.codes, ...unblock.codes, ...remove.codes],
+      mode: 'any',
+    };
   }
   ngOnChanges(changes: SimpleChanges) {
     if (changes['kind'] && this.kind) {

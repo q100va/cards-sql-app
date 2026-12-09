@@ -20,7 +20,7 @@ export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   },
   {
     type: 'whatsApp',
-    label: 'USER.CONTACTS.TELEGRAM_LABEL',
+    label: 'USER.CONTACTS.WHATSAPP_LABEL',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100" height="100" viewBox="0,0,255.98438,255.98438">
       <g fill="#5f6368" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" font-size="none" text-anchor="none" style="mix-blend-mode: normal">
         <g transform="scale(10.66667,10.66667)">
@@ -31,7 +31,7 @@ export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   },
   {
     type: 'telegram',
-    label: 'USER.CONTACTS.WHATSAPP_LABEL',
+    label: 'USER.CONTACTS.TELEGRAM_LABEL',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100" height="100" viewBox="0,0,255.98438,255.98438">
       <g fill="#5f6368" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" font-size="none" text-anchor="none" style="mix-blend-mode: normal">
         <g transform="scale(10.66667,10.66667)">
