@@ -268,6 +268,11 @@ export class AdvancedDetailsComponent<
 
   // Data
   roles: RoleShort[] = [];
+  private userRolesRequested = false;
+
+  protected get userDetails(): User | null {
+    return this.isUserContext() ? this.existingOwner : null;
+  }
 
   canSelectRole(_role: RoleShort): boolean {
     return true;
@@ -358,19 +363,7 @@ export class AdvancedDetailsComponent<
         }
       });
 
-    // Load roles (with auto-unsubscribe)
-    this.roleService
-      .getRolesNamesList()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => (this.roles = res.data),
-        error: (err) =>
-          this.msgWrapper.handle(err, {
-            source: 'OwnerDialog',
-            stage: 'getRolesNamesList',
-            kind: this.kind,
-          }),
-      });
+    if (this.data().operation === 'create') this.loadUserRoles('ADD_NEW_USER');
 
     this.hasOutdatedContacts.set(
       'contacts' in this.outdatedDataDraft &&
@@ -380,6 +373,34 @@ export class AdvancedDetailsComponent<
       'addresses' in this.outdatedDataDraft &&
         this.outdatedDataDraft.addresses.length > 0,
     );
+  }
+
+  override onEditClick(): void {
+    if (!this.isCurrentSaveIntent(this.saveIntent)) return;
+    super.onEditClick();
+    if (this.data().operation === 'view-edit' && this.isEditModeSignal()) {
+      this.loadUserRoles('EDIT_USER');
+    }
+  }
+
+  private loadUserRoles(permission: 'ADD_NEW_USER' | 'EDIT_USER'): void {
+    if (!this.isUserContext() || this.userRolesRequested || !this.auth.has(permission)) return;
+
+    this.userRolesRequested = true;
+    this.roleService
+      .getRolesNamesList()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => (this.roles = res.data),
+        error: (err) => {
+          this.userRolesRequested = false;
+          this.msgWrapper.handle(err, {
+            source: 'OwnerDialog',
+            stage: 'getRolesNamesList',
+            kind: this.kind,
+          });
+        },
+      });
   }
 
   private isPersonContext(

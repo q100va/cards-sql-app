@@ -362,18 +362,20 @@ export class TableFilterComponent implements OnInit {
       class: 'none',
     };
 
-    this.roleService
-      .getRolesNamesList()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (res) => (this.rolesList = res.data),
-        error: (err) =>
-          this.msgWrapper.handle(err, {
-            source: 'TableFilterComponent',
-            stage: 'ngOnInit - getRolesNamesList',
-            typeOfList: this.source(),
-          }),
-      });
+    if (this.source() === 'userList') {
+      this.roleService
+        .getRolesNamesList()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (res) => (this.rolesList = res.data),
+          error: (err) =>
+            this.msgWrapper.handle(err, {
+              source: 'TableFilterComponent',
+              stage: 'ngOnInit - getRolesNamesList',
+              typeOfList: this.source(),
+            }),
+        });
+    }
 
     if (this.source() === 'homeList') {
       this.partnerService

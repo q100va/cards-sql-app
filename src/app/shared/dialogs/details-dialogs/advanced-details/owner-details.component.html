@@ -88,9 +88,16 @@
             <mat-label>{{control.label | translate}}</mat-label>
             <mat-select [formControlName]="control.controlName">
               @if(hasRole()){
-              @for (role of roles; track $index) {
-              <mat-option [value]="role.id" [disabled]="!canSelectRole(role)">{{ role.name }}</mat-option>
-              }}
+                @if ((data().operation === 'create' || isEditModeSignal()) && roles.length) {
+                  @for (role of roles; track role.id) {
+                    <mat-option [value]="role.id" [disabled]="!canSelectRole(role)">{{ role.name }}</mat-option>
+                  }
+                } @else {
+                  @if (userDetails; as owner) {
+                    <mat-option [value]="owner.roleId">{{ owner.roleName }}</mat-option>
+                  }
+                }
+              }
               @if(hasAffiliation()){
               @for (affiliation of affiliations; track affiliation.id) {
               <mat-option [value]="affiliation.id">{{ affiliation.optionKey | translate}}</mat-option>

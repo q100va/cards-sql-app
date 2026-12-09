@@ -34,7 +34,7 @@ describe('UserDetailsComponent shared save preflight', () => {
           useValue: {
             currentUser$: of(resetActor),
             getCurrentUserSnapshot: () => resetActor,
-            has: () => false,
+            has: (operation: Parameters<AuthService['has']>[0]) => operation === 'EDIT_USER',
           } satisfies Pick<
             AuthService,
             'currentUser$' | 'getCurrentUserSnapshot' | 'has'
@@ -101,7 +101,7 @@ describe('UserDetailsComponent shared save preflight', () => {
     const http = TestBed.inject(HttpTestingController);
     const baseUrl = `${environment.apiUrl}/api/users`;
     const has = spyOn(TestBed.inject(AuthService), 'has').and.callFake(
-      (operation) => operation === 'CHANGE_USER_PASSWORD',
+      (operation) => operation === 'EDIT_USER' || operation === 'CHANGE_USER_PASSWORD',
     );
     const action = () => fixture.nativeElement.querySelector('button.password');
     expect(component.canSelectRole({ id: 3, name: 'Administrator', passwordResetProtected: true })).toBeFalse();
@@ -119,10 +119,10 @@ describe('UserDetailsComponent shared save preflight', () => {
     fixture.detectChanges();
     expect(action()).toBeNull();
     component.onEditClick();
-    has.and.returnValue(false);
+    has.and.callFake((operation) => operation === 'EDIT_USER');
     fixture.detectChanges();
     expect(action()).toBeNull();
-    has.and.callFake((operation) => operation === 'CHANGE_USER_PASSWORD');
+    has.and.callFake((operation) => operation === 'EDIT_USER' || operation === 'CHANGE_USER_PASSWORD');
     fixture.detectChanges();
     expect(action()).not.toBeNull();
     // Hide reset when the target role is protected.
