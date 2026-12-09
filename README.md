@@ -1,164 +1,148 @@
-# CardsSqlApp — Greeting Cards Management App
+# CARDS — Greeting Card Management
 
-A full-stack web application developed for **Starost v radost**, a charitable foundation in Moscow, Russia. It supports the **Grandchildren by Correspondence: Send a Greeting Card** program, which connects volunteers with nursing-home residents through birthday and holiday greetings.
+CARDS is a full-stack web application I independently designed and developed for **Starost v radost**, a nonprofit foundation in Moscow, Russia. It supports the **Grandchildren by Correspondence: Send a Greeting Card** program, which connects volunteers with nursing-home residents through birthday and holiday greetings.
 
-The application helps staff coordinate requests, manage resident and volunteer information, track confirmations, and identify residents who still need a greeting. Reporting tools provide visibility into participation and coverage.
+## Live Demo
 
-> **Project status:** Actively maintained. The frontend Phase 7 audit, cleanup, and regression review was completed in November 2026.
->
-> **Privacy:** This is an application that handles sensitive personal information. Public repositories, screenshots, test data, and demos must use synthetic or appropriately anonymized data only.
+**[Open the CARDS live demo](https://cards-demo-czt9.onrender.com/)**
 
-## Features
+The demo uses an isolated PostgreSQL database seeded with fully synthetic data. A restricted, read-only reviewer account can browse permitted records and reports. Demo credentials are provided separately.
 
-- **Resident and nursing-home management:** Maintain resident records, nursing homes, and associated contacts.
-- **Volunteer and staff workflows:** Manage participants and coordinate greeting-card activities.
-- **Request assignment and tracking:** Assign resident greeting requests to volunteers and track progress and confirmations.
-- **Coverage monitoring:** Review lists and reports to help identify residents who have not yet been assigned or confirmed.
-- **Reporting and exports:** Generate operational reports and export data for authorized workflows.
-- **Search and data navigation:** Filter, sort, and paginate records to support larger datasets.
-- **Authentication and authorization:** Session-based JWT authentication with server-enforced role and permission checks.
-- **Multilingual interface:** Russian and English UI support.
-- **Responsive interface:** Workflows designed for desktop and smaller screens.
-- **Auditability and diagnostics:** Audit logging, structured application logs, and consistent API error handling.
+The demo backend runs on Render’s free tier. The first request after inactivity may take about a minute while the service starts. [Render free-tier documentation](https://render.com/docs/free#spinning-down-on-idle)
 
-## Tech Stack
+## Project Scope
 
-| Layer | Technologies |
-| --- | --- |
-| Frontend | Angular, TypeScript, RxJS, Angular Material, PrimeNG, HTML, CSS |
-| Backend | Node.js, Express, REST APIs |
-| Database | PostgreSQL, Sequelize ORM |
-| Validation and security | Zod, JWT sessions, role-based access control (RBAC) |
-| Logging | Pino, structured error handling, request correlation |
-| Frontend testing | Jasmine, Karma, Cypress |
-| Backend testing | Jest, Supertest |
-| Collaboration and tooling | Git, GitHub |
+I gathered requirements with foundation staff, made the architecture decisions, implemented the Angular frontend and Express backend, migrated the data model from MongoDB to PostgreSQL, and tested and deployed releases. The project translates the foundation’s coordination workflows into tools for tracking requests, confirmations, and residents who still need a greeting.
 
-The application was migrated from an earlier MongoDB-based data model to PostgreSQL, with relational schemas and API queries adapted to the application's workflows.
+- **Records and search** — Manage nursing homes, residents, partners, volunteers, staff, and their contacts. Search, filter, sort, and paginate records.
+- **Greeting-card coordination** — Track occasions, recipient lists, volunteer orders, and confirmations.
+- **Reports and exports** — Review participation and coverage, generate operational reports, and export data through authorized workflows.
+- **Staff interface** — English and Russian localization with layouts for desktop and smaller screens.
+- **Operations** — Server-enforced permissions, audit logging, and correlated diagnostics.
+
+### Demonstration Dataset
+
+The seed integration test verified **12 nursing homes, 150 residents, 35 volunteers, 10 partners, 17 occasions, and 60 orders** on disposable PostgreSQL. It also verified **135 order-recipient assignments**, four synthetic staff users, and five ordinary roles. The December test fixture generated **148 birthday recipient snapshots**. That count varies with the months seeded. [Demo dataset and role matrix](docs/demo-dataset.md) · [Seed test assertions](server/tests/int/demo-dataset.int.test.js)
 
 ## Architecture
 
-```text
-Angular UI
-    |
-    | REST / JSON
-    v
-Express API
-    |-- Authentication and permission checks
-    |-- Request validation and error handling
-    |-- Business workflows and reporting
-    |-- Structured logging and audit data
-    |
-    v
-Sequelize ORM
-    |
-    v
-PostgreSQL
-```
-
-The frontend communicates with the Express API. The backend performs input validation, enforces authorization, and accesses PostgreSQL through Sequelize. Shared validation and types help keep client and server contracts aligned.
-
-## Quality and Testing
-
-The project includes unit, integration, API, and end-to-end tests covering business workflows, permissions, and navigation.
-
-**Frontend Phase 7 closure snapshot (November 2026):**
-
-| Check | Result |
+| Layer | Implementation |
 | --- | --- |
-| Full frontend suite | **722 / 722 passed** |
-| Critical specifications | **86 / 86 passed** |
-| Authentication checks | **29 / 29 passed** |
-| Routing checks | **33 / 33 passed** |
-| Cypress end-to-end checks | **8 / 8 passed** |
-| TypeScript, production build, diff checks | **Passed** |
+| Frontend | Angular, TypeScript, RxJS, Angular Material, and PrimeNG |
+| HTTP API | Node.js and Express with REST endpoints, structured errors, and server-side authorization |
+| Shared contracts | Zod schemas for runtime validation and inferred TypeScript request and response types |
+| Persistence | PostgreSQL through Sequelize, with relational constraints and transactions |
+| Observability | Pino logs, request correlation, and application audit records |
 
-These are recorded results from the Phase 7 closure review, not live test results. Counts refer to their respective checks and should not be added together.
+The Angular HTTP services consume typed API contracts and validate responses for schema-backed endpoints. The Express API uses the compiled versions of the shared schemas to validate input before calling business logic. The OpenAPI generator uses those contracts plus explicit definitions for wire formats such as workbook downloads.
 
-The production frontend build was under its **5 MB budget** at closure, with approximately **6.33 kB** of headroom. Existing build warnings were documented.
+### MongoDB to PostgreSQL
 
-**Test commands**
+I migrated the application from its earlier MongoDB data model to PostgreSQL, redesigning relationships and adapting queries for the relational schema. The current backend uses foreign keys, database uniqueness constraints, and transactions to protect workflows that span multiple records. The transactional Users Import handles legacy user JSON. Dependent legacy collections reference those users by username and need separate import workflows to resolve PostgreSQL foreign keys. [Migration handoff](docs/phase9b4-transactional-users-import.md#legacy-relationship-handoff)
 
-```bash
-npm run test:unit
-npm run test:int
-npm test
-```
+## Security and Password Management
 
-Backend integration tests load `server/.env.test` and truncate their dedicated test database between cases. Configure that target before running `npm run test:int`.
+- **Passwords** — Argon2id hashes use a deployment-managed pepper. Users can change their own password. Authorized administrators can issue a temporary password for an eligible account, which must be replaced before normal access resumes.
+- **Sessions** — The API issues short-lived access JWTs and rotates refresh credentials through an HttpOnly cookie. Password changes and resets increment the account’s credential version and revoke its refresh sessions. Tokens issued under the old version are rejected. Ordinary sign-out revokes the current refresh session, while its access token can remain valid until expiry.
+- **Authorization** — The server checks live account state and effective permissions. Reserved user and role administration requires verified canonical Administrator identity and the relevant grant. Accounts with effective password-reset authority are protected from online reset. Authorized operators can recover privileged credentials through an interactive, audited offline procedure. [Administrator safeguards](docs/phase9b3c-administrator-only-security.md) · [Offline recovery](docs/phase9a8-privileged-account-recovery.md)
+- **Privacy** — Credential-sensitive paths redact or omit sensitive values from diagnostics. Keep secrets in private environment configuration and use synthetic or appropriately anonymized data in public documentation, screenshots, and demos.
 
-Phase 6 and Phase 7 audit, cleanup, and closure notes are maintained in the `docs/` directory.
+## Transactional Users Import
 
-## Security and Privacy
+The Data Import Center supports legacy Users JSON during an approved migration window. It requires verified Administrator identity and the corresponding import and user-creation grants.
 
-- Authentication uses JWT-based sessions and access controls.
-- Backend middleware enforces authorization for protected operations.
-- Sensitive fields are masked or excluded from application logs.
-- Inputs are validated on the server; API errors use structured responses.
-- Secrets and database credentials must be supplied through environment configuration, **never committed to Git**.
-- Public documentation, screenshots, and demos must not expose real resident, volunteer, or staff information.
+1. **Preview** checks the source, eligible roles, and database conflicts without writing records.
+2. **Confirm** uses a short-lived signed confirmation bound to the exact upload bytes and the submitting account. The Administrator explicitly submits the commit.
+3. **Commit** rechecks authorization and conflicts, then writes the users, related records, receipt, and import audit event in one PostgreSQL transaction. The actor-scoped idempotency key prevents duplicate imports.
+4. **Recover** uses the original key to check the receipt, including after the migration window closes. If a receipt is missing, the outcome remains uncertain. Where the original file can be verified, the Administrator can reselect it, preview again, and explicitly resume. A committed receipt or replay never discloses temporary passwords a second time.
+
+[Backend import workflow](docs/phase9b4-transactional-users-import.md) · [Data Import Center and acceptance results](docs/phase9b5-data-import-center.md)
+
+## API Documentation
+
+- [API documentation and local workflow](docs/api/README.md)
+- [Generated OpenAPI 3.1 specification](docs/api/openapi.json)
+
+With the local development setup below, set `OPENAPI_UI_ENABLED=true` alongside `NODE_ENV=development` and start the API on port `8080` using `npm run server`. Open [Swagger UI](http://localhost:8080/api-docs). The UI requires a direct loopback connection to the exact host `localhost:8080`. Its routes return 404 in production.
+
+Run `npm run openapi:check` to check the generated specification against the route inventory and shared contracts. The API documentation also describes regeneration and the OpenAPI test command.
 
 ## Local Development
 
-### Prerequisites
-
-- A Node.js version compatible with the project's Angular and backend dependencies.
-- npm.
-- A PostgreSQL instance and access credentials.
-
-### Setup
-
-1. Clone the repository and install dependencies:
-
-   ```bash
-   npm install
-   ```
-
-2. Configure the backend environment in a private local `.env` file. Use `NODE_ENV=development`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_LINK`. The value of `DB_LINK` is a host, port, and database path such as `localhost:5432/cards_dev`. The backend builds the connection string from those three variables. Supply local `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `PASSWORD_PEPPER` values as well. The default backend port is `8080`, which matches the Angular development API configuration.
-
-3. Compile the shared schemas and start the backend. Start Angular in a separate terminal.
+1. Use **Node.js 22.x**, npm, and a local PostgreSQL instance. Run `npm ci` from the repository root.
+2. Create a private `.env` at the repository root with `NODE_ENV=development`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_LINK`. Use a host, port, and database path such as `localhost:5432/cards_dev` for `DB_LINK`. The backend builds the connection URI. Supply local `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and `PASSWORD_PEPPER` values.
+3. Compile the shared contracts and start the backend. Start Angular in a separate terminal.
 
    ```bash
    npm run build:shared:once
    npm run server
    # In a separate terminal
-   npm run start
+   npm start
    ```
 
-### Backend integration tests
+4. Open [the local Angular app](http://localhost:56379/). Angular development uses the API on port `8080`. A fresh database needs a first Administrator. Once the local API has initialized the schema, stop it and follow the [bootstrap runbook](docs/phase8h1-initial-deployment-admin-bootstrap.md) in a separate interactive terminal. The bootstrap CLI requires `NODE_ENV=production` and a `DATABASE_URL` for the same verified local database. Use the same `PASSWORD_PEPPER` as the local API, then restart the API in development mode.
 
-Set `NODE_ENV=test` through `npm run test:int`. The runner reads `server/.env.test` with file values taking precedence and uses `DB_LINK_TEST`, `DB_USERNAME`, and `DB_PASSWORD`. Use a dedicated local test database whose name starts with `test_` and supply synthetic test secrets for JWTs and password hashing. Keep the file private. Integration setup truncates tables, so use a database reserved for this suite. Guarded live Cypress has separate private configuration and approval requirements.
+## Testing
+
+These results come from recorded runs at the milestones shown. Counts refer to separate runs and should be read independently.
+
+| Scope | Recorded result |
+| --- | --- |
+| Historical full Angular suite | **758 passed** after the password-management UI fixes. [Phase 9A.9](docs/phase9a9-password-management-ui-polish.md) |
+| Historical full backend suites | **525 unit tests passed** at [Phase 9B.4](docs/phase9b4-transactional-users-import.md) and **264 integration tests passed** at [Phase 9A.8](docs/phase9a8-password-management-final-verification.md). |
+| Historical Cypress verification | **3 password-management stub scenarios** and **208 safety checks** passed. [Phase 9A.9](docs/phase9a9-password-management-ui-polish.md) |
+| Focused Users Import recovery | **63 Angular tests** and **34 import integration tests** passed. [Phase 9B.6](docs/phase9b5-data-import-center.md#automated-verification) |
+| Recent portfolio verification | **265 focused Angular tests passed**. The demo build passed with a **5,040,445-byte** initial bundle under the 5.5 MB error budget. The 2 MB warning threshold still applies. [Portfolio UI audit](docs/portfolio-ui-polish.md) |
+
+The [Phase 7 closure review](docs/frontend-phase7j-closure-review.md) records the earlier 722-test frontend baseline and stub permission checks. The [Users Import acceptance record](docs/phase9b5-data-import-center.md#phase-9b6-manual-acceptance-results) lists separate manual checks by the product owner.
+
+```bash
+npm run build:shared:once
+npm run test:unit
+npm test -- --watch=false --browsers=ChromeHeadless
+npm run e2e:stub:run
+npm run test:e2e:safety
+```
+
+ChromeHeadless needs a local Chrome or Chromium installation. The stub Cypress runner starts its own frontend and uses intercepted API responses. For PostgreSQL integration tests, run `npm run test:int` from the repository root after compiling the shared contracts. The runner uses a private `server/.env.test` by default and loads its values with precedence over existing variables. Set `DB_LINK_TEST`, `DB_USERNAME`, `DB_PASSWORD`, and synthetic JWT and pepper secrets. The integration suite requires a dedicated loopback database with a name beginning `test_` and truncates its tables between cases. Live Cypress uses [separate guarded fixtures and authorization](docs/cypress-phase-c7c-live-orchestration.md).
 
 ## Deployment
 
-The project has used **Render** for the backend and **Neon PostgreSQL** for hosted data; the frontend also has **Vercel preview deployments**. Public access details are intentionally omitted here.
+The backend has been deployed on **Render** with **Neon PostgreSQL**. The project has also used **Vercel** frontend previews. The portfolio demo uses its own Angular build configuration, API, database, and deployment secrets.
 
-### Production environment
+| Build | Configuration |
+| --- | --- |
+| `npm run build` | Optimized production build using the production API configuration |
+| `npm run build:demo` | Optimized demo build using `src/environments/environment.demo.ts` and the demo API |
 
-| Variable | Requirement | Purpose |
-| --- | --- | --- |
-| `NODE_ENV` | Required | Set to `production` to select the production database, logging and cookie behavior. |
-| `DATABASE_URL` | Required | Connection URI for the verified production PostgreSQL target. |
-| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `PASSWORD_PEPPER` | Required | Supply through deployment secret configuration and retain continuity across releases. |
-| `ALLOWED_ORIGINS` | Required for cross-origin topology | Comma-separated exact frontend origins for credentialed API access. |
-| `PORT` | Required when the host assigns the port | HTTP listener port. The runtime defaults to `8080`. |
-| `REDIS_URL` | Required when topology needs shared rate limits | The runtime otherwise uses process-local limits. |
-| `LOG_LEVEL` | Optional | Production logging level. |
-| `JWT_ACCESS_TTL_SEC`, `JWT_REFRESH_TTL_SEC` | Optional | Access and refresh token lifetimes in seconds. |
-| `AUDIT_RETENTION_DAYS` | Optional | Review the effective policy before startup. The default is 180 days. |
-| `PERMS_SYNC_ON_BOOT` | Optional | Defaults to enabled. Use the explicit value `false` when the release procedure manages synchronization separately. |
+Both builds emit the browser application to `dist/cards-sql-app/browser`. Publish the output from the intended build and configure the frontend host to serve Angular’s entry point for deep links.
 
-Keep deployment credentials and personal data in private systems. Configure the Angular build for the intended API origin and verify the frontend host serves the Angular shell for authenticated deep links. Production refresh cookies use HttpOnly, Secure, SameSite=None and the `/api/session` path.
+### Backend environment
+
+| Variable | Purpose |
+| --- | --- |
+| `NODE_ENV` | Set to `production` for deployed database, logging, and cookie behavior. |
+| `DATABASE_URL` | Connection URI injected for the verified database target. |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `PASSWORD_PEPPER` | Required deployment secrets. Retain continuity across releases. |
+| `ALLOWED_ORIGINS` | Exact frontend origins for credentialed cross-origin API access, comma-separated. |
+| `PORT` | HTTP listener port. Defaults to `8080`. |
+| `REDIS_URL` | Configure when instances need shared rate limits. Otherwise the runtime uses process-local limits. |
+| `LOG_LEVEL` | Optional production logging level. |
+| `JWT_ACCESS_TTL_SEC`, `JWT_REFRESH_TTL_SEC` | Optional token lifetimes, in seconds. |
+| `AUDIT_RETENTION_DAYS` | Optional audit retention period. Defaults to 180 days. Verify the effective policy before startup. |
+| `PERMS_SYNC_ON_BOOT` | Defaults to enabled. Set to `false` when the release procedure manages permission synchronization separately. |
+
+Production refresh cookies are HttpOnly, Secure, and SameSite=None, with the `/api/session` path. Keep each deployment’s secrets and operational data private.
 
 ### Startup and schema verification
 
-The production entry point is `node server/server.js`. Before listening, it authenticates to PostgreSQL, synchronizes model schema with `force: false` and `alter: false`, runs audit retention catch-up, and synchronizes role permissions unless `PERMS_SYNC_ON_BOOT=false`. Schema synchronization can create missing schema objects and indexes. Existing-column conversions require a reviewed upgrade procedure. Audit retention can delete old audit rows and update maintenance state, and the scheduler can repeat that cleanup after startup.
+The backend entry point is `node server/server.js`. Before listening, it authenticates to PostgreSQL, synchronizes model schema with `force: false` and `alter: false`, runs audit retention catch-up, and synchronizes role permissions unless disabled. Startup can create missing schema objects and indexes. Use reviewed migrations for existing-column conversions. Retention can delete old audit records at startup and on its schedule.
 
-Verify the database identity and exercise a backup restore on a disposable target before release. Compare the schema before and after candidate initialization. Review the permission sync and audit retention settings before starting production. After startup, check `/healthz`, sign in through the deployed frontend, and verify a representative read and write.
+Verify database identity and rehearse restoring a backup on a disposable target before a release. Compare the schema before and after candidate startup. After deployment, check `/healthz`, sign in through the intended frontend, and exercise a representative authorized workflow.
 
 ### Protected templates
 
-Include every file below in the backend release under `server/protected-templates/`. The authenticated download route applies the filename's permission. The Angular browser build excludes spreadsheet assets.
+Backend releases include the following files in `server/protected-templates/`. The download route checks the permission for each file. The Angular build excludes spreadsheets.
 
 - `template-countries.xlsx`
 - `template-regions.xlsx`
@@ -166,22 +150,16 @@ Include every file below in the backend release under `server/protected-template
 - `template-localities.xlsx`
 - `template-seniors.xlsx`
 
-## Roadmap
+## Current Limits and Roadmap
 
-The following items are potential future improvements rather than promises of currently implemented functionality:
+The recipient-list generator currently supports birthdays. Related-record shortcuts and recipient sending are unimplemented and hidden in the interface. Transactional import is available for Users. [Demo workflow limits](docs/demo-dataset.md#existing-workflow-limits) · [Table action audit](docs/portfolio-ui-polish.md#table-action-audit)
 
-- [ ] Email notifications and reminders for volunteers.
-- [ ] Publish or expand OpenAPI/Swagger API documentation.
-- [ ] Improve automated deployment and development setup where needed.
-- [ ] Continue accessibility and usability refinements based on user feedback.
-- [ ] Track remaining technical-debt and domain-specific enhancements in repository issues or internal project documents.
-
-Implemented functionality such as JWT authentication, authorization, exports, pagination, and Cypress testing is described above rather than listed as unfinished work.
+Potential follow-up work includes imports for dependent legacy entities, volunteer email reminders, improvements to deployment automation, and continued accessibility and cross-browser testing.
 
 ## Acknowledgements
 
-Thank you to the staff and volunteers of **Starost v radost**, whose work and feedback shaped the application's requirements and day-to-day workflows.
+Thank you to the staff and volunteers of **Starost v radost**, whose feedback shaped the requirements and daily workflows.
 
 ## License and Data Usage
 
-A public software license has **not been specified in this README**. Verify the repository's `LICENSE` file and any permissions required by the foundation before adding a license declaration or inviting external reuse. The application is not a source of public personal data.
+The software license is unspecified. Obtain the relevant software and data-use permissions before reuse.
