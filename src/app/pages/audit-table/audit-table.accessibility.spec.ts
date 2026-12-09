@@ -1,4 +1,7 @@
+import { formatDate, registerLocaleData } from '@angular/common';
+import localeRu from '@angular/common/locales/ru';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { AuditService } from '../../services/audit.service';
 import { provideComponentTesting } from '../../testing/component-test-providers';
@@ -48,6 +51,28 @@ describe('AuditTableComponent filter control semantics', () => {
       }
     }
   });
+
+  it('formats the displayed audit date using the active language after a switch', fakeAsync(() => {
+    registerLocaleData(localeRu);
+    const createdAt = new Date(2026, 0, 2, 14, 30);
+    getPage.and.returnValue(of({
+      data: {
+        count: 1,
+        rows: [{
+          id: 1, model: 'user', action: 'auth', entityId: null, diff: { event: 'sign-in' },
+          actorUserId: null, correlationId: null, ip: null, userAgent: null, createdAt,
+        }],
+      },
+    }));
+    render();
+    tick(160);
+    fixture.detectChanges();
+    const date = (): string => fixture.nativeElement.querySelector('tbody td').textContent.trim();
+    expect(date()).toBe(formatDate(createdAt, 'short', 'en'));
+    TestBed.inject(TranslateService).use('ru');
+    fixture.detectChanges();
+    expect(date()).toBe(formatDate(createdAt, 'short', 'ru'));
+  }));
 
   it('preserves apply/clear callbacks for entity, user, and correlation filters', fakeAsync(() => {
     render();

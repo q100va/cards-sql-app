@@ -472,9 +472,9 @@ test('mode-specific registration preserves all 39 existing cases and adds three 
   for (const mode of ['stub', 'live']) {
     counts[mode] = SPECS[mode].flatMap((name) => declaredCases(readFileSync(resolve(root, name), 'utf8'), mode));
   }
-  assert.equal(counts.stub.length, 34);
+  assert.equal(counts.stub.length, 35);
   assert.equal(counts.live.length, 11);
-  assert.equal(new Set([...counts.stub, ...counts.live]).size, 42);
+  assert.equal(new Set([...counts.stub, ...counts.live]).size, 43);
   const livePasswords = 'cypress/e2e/password-management.live.cy.ts';
   assert.throws(() => assertSpec('stub', livePasswords));
   assert.throws(() => assertSpec('live', livePasswords));
@@ -483,7 +483,7 @@ test('mode-specific registration preserves all 39 existing cases and adds three 
   const passwordFile = 'cypress/e2e/password-management.stub.cy.ts';
   assert.throws(() => assertSpec('live', passwordFile));
   const passwordSource = readFileSync(resolve(root, passwordFile), 'utf8');
-  assert.equal(declaredCases(passwordSource, 'stub').length, 3);
+  assert.equal(declaredCases(passwordSource, 'stub').length, 4);
   assert.deepEqual(declaredCases(passwordSource, 'live'), []);
   const permissionFile = 'cypress/e2e/toponyms/permissions.live.cy.ts';
   const originalPermissions = execFileSync('git', ['show', `HEAD:${permissionFile}`], { cwd: root, encoding: 'utf8' });

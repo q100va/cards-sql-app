@@ -1,8 +1,8 @@
-import { ApplicationInitStatus } from '@angular/core';
+import { ApplicationInitStatus, LOCALE_ID } from '@angular/core';
 import { TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { DateAdapter } from '@angular/material/core';
+import { DateAdapter, MAT_DATE_LOCALE } from '@angular/material/core';
 import { TranslateLoader, TranslateService, provideTranslateService, type TranslationObject } from '@ngx-translate/core';
 import { PRIME_NG_CONFIG, PrimeNG, providePrimeNG } from 'primeng/config';
 import { Subject, Subscription, of } from 'rxjs';
@@ -93,8 +93,8 @@ describe('LanguageService runtime consistency', () => {
     }
   });
 
-  function createLanguage(saved = 'ru'): void {
-    localStorage.setItem('app.lang', saved);
+  function createLanguage(saved: string | null = 'ru'): void {
+    if (saved !== null) localStorage.setItem('app.lang', saved);
     language = TestBed.inject(LanguageService);
     httpMock = TestBed.inject(HttpTestingController);
     loader.completeAll();
@@ -126,18 +126,18 @@ describe('LanguageService runtime consistency', () => {
     expectHeader(lang);
   }
 
-  it('rejects an unsupported stored language and keeps Russian state and API headers consistent', () => {
+  it('rejects an unsupported stored language and uses English for state and API headers', () => {
     createLanguage('de');
     expect(loader.requested).not.toContain('de');
-    expectCoherentLanguage('ru');
+    expectCoherentLanguage('en');
   });
 
-  it('retains the last successfully loaded Russian state when English loading fails', () => {
-    createLanguage();
-    expectCoherentLanguage('ru');
-    language.set('en');
-    loader.fail('en');
-    expectCoherentLanguage('ru');
+  it('retains the last successfully loaded English state when Russian loading fails', () => {
+    createLanguage(null);
+    expectCoherentLanguage('en');
+    language.set('ru');
+    loader.fail('ru');
+    expectCoherentLanguage('en');
   });
 
   it('updates live PrimeNG translations and required nested labels with the loaded language', () => {
@@ -146,11 +146,13 @@ describe('LanguageService runtime consistency', () => {
     const changed = jasmine.createSpy('runtime PrimeNG translation update');
     subscriptions.add(prime.translationObserver.subscribe(changed));
     expect(prime.getTranslation('accept')).toBe('Да');
+    expect(prime.getTranslation('dateFormat')).toBe('dd.mm.yy');
     language.set('en');
     loader.completeAll();
     expectCoherentLanguage('en');
     expect(prime.getTranslation('accept')).toBe('Yes');
     expect(prime.getTranslation('today')).toBe('Today');
+    expect(prime.getTranslation('dateFormat')).toBe('mm/dd/yy');
     expect(prime.translation.aria?.pageLabel).toBe('Page {page}');
     expect(prime.translation.aria?.rowsPerPageLabel).toBe('Rows per page');
     expect(prime.translation.aria?.close).toBe('Close');
@@ -170,13 +172,13 @@ describe('LanguageService runtime consistency', () => {
     expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('en');
   });
 
-  it('keeps Russian when a pending English switch is superseded by selecting Russian again', () => {
-    createLanguage();
-    language.set('en');
+  it('keeps English when a pending Russian switch is superseded by selecting English again', () => {
+    createLanguage(null);
     language.set('ru');
+    language.set('en');
     loader.completeAll();
-    expectCoherentLanguage('ru');
-    expect(TestBed.inject(PrimeNG).getTranslation('accept')).toBe('Да');
+    expectCoherentLanguage('en');
+    expect(TestBed.inject(PrimeNG).getTranslation('accept')).toBe('Yes');
   });
 
   it('switches PrimeNG filter labels from Russian to English with the runtime language', () => {
@@ -194,24 +196,19 @@ describe('LanguageService runtime consistency', () => {
 describe('Language initialization through the production app configuration', () => {
   let loader: ControlledLanguageLoader;
   let restoreGlobals: () => void;
-  let dateLocale: string | undefined;
   let auth: jasmine.SpyObj<Pick<AuthService, 'hydrateFromSession'>>;
 
   beforeEach(() => {
     restoreGlobals = isolateLanguageGlobals();
     loader = new ControlledLanguageLoader();
-    dateLocale = undefined;
     auth = jasmine.createSpyObj<Pick<AuthService, 'hydrateFromSession'>>('AuthService', ['hydrateFromSession']);
     auth.hydrateFromSession.and.returnValue(of(void 0));
-    spyOn(TranslateService, 'getBrowserLang').and.returnValue('en');
-    const dateAdapter = jasmine.createSpyObj<Pick<DateAdapter<unknown>, 'setLocale'>>('DateAdapter', ['setLocale']);
-    dateAdapter.setLocale.and.callFake((locale: string) => { dateLocale = locale; });
+    spyOn(TranslateService, 'getBrowserLang').and.returnValue('ru');
     TestBed.configureTestingModule({
       providers: [
         ...appConfig.providers,
         provideHttpClientTesting(),
         { provide: TranslateLoader, useValue: loader },
-        { provide: DateAdapter, useValue: dateAdapter },
         { provide: AuthService, useValue: auth },
         // Isolate the mutable configuration token; use the real PrimeNG initializer/runtime.
         { provide: PRIME_NG_CONFIG, useValue: { translation: ruPrime } },
@@ -233,8 +230,8 @@ describe('Language initialization through the production app configuration', () 
     expect(auth.hydrateFromSession).toHaveBeenCalledTimes(1);
   }
 
-  it('keeps persisted English as the sole active startup choice instead of reverting to Russian', fakeAsync(() => {
-    localStorage.setItem('app.lang', 'en');
+  it('keeps persisted Russian as the active startup choice with English as the translation fallback', fakeAsync(() => {
+    localStorage.setItem('app.lang', 'ru');
     const use = spyOn(TranslateService.prototype, 'use').and.callThrough();
     try {
       const language = TestBed.inject(LanguageService);
@@ -242,14 +239,18 @@ describe('Language initialization through the production app configuration', () 
       const subscription = language.lang$.subscribe(lang => selected.push(lang));
       try {
         completeInitialization();
-        expect(language.current).toBe('en');
-        expect(localStorage.getItem('app.lang')).toBe('en');
-        expect(document.documentElement.lang).toBe('en');
-        expect(dateLocale).toBe('en');
-        expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('en');
-        expect(selected.every(lang => lang === 'en')).toBeTrue();
-        // Loading a Russian fallback dictionary is allowed; selecting it over saved English is not.
-        expect([...new Set(use.calls.allArgs().map(([lang]) => lang))]).toEqual(['en']);
+        expect(language.current).toBe('ru');
+        expect(localStorage.getItem('app.lang')).toBe('ru');
+        expect(document.documentElement.lang).toBe('ru');
+        expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('ru');
+        expect(TestBed.inject(TranslateService).getFallbackLang()).toBe('en');
+        expect(TestBed.inject(LOCALE_ID)).toBe('ru');
+        expect(TestBed.inject(MAT_DATE_LOCALE)).toBe('ru');
+        const adapter = TestBed.inject(DateAdapter);
+        expect(adapter.format(adapter.createDate(2027, 0, 2), 'L')).toBe('02.01.2027');
+        expect(adapter.getMonthNames('long')[0]).toBe('январь');
+        expect(selected.every(lang => lang === 'ru')).toBeTrue();
+        expect([...new Set(use.calls.allArgs().map(([lang]) => lang))]).toEqual(['ru']);
       } finally { subscription.unsubscribe(); }
     } finally {
       loader.completeAll();
@@ -257,16 +258,26 @@ describe('Language initialization through the production app configuration', () 
     }
   }));
 
-  it('retains the documented Russian default when no language preference exists', fakeAsync(() => {
+  it('uses English for translations and both calendars when no language preference exists', fakeAsync(() => {
     try {
       const language = TestBed.inject(LanguageService);
       completeInitialization();
-      expect(language.current).toBe('ru');
-      expect(language.locale).toBe('ru');
-      expect(localStorage.getItem('app.lang')).toBe('ru');
-      expect(document.documentElement.lang).toBe('ru');
-      expect(dateLocale).toBe('ru');
-      expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('ru');
+      expect(language.current).toBe('en');
+      expect(language.locale).toBe('en');
+      expect(localStorage.getItem('app.lang')).toBe('en');
+      expect(document.documentElement.lang).toBe('en');
+      expect(TestBed.inject(TranslateService).getCurrentLang()).toBe('en');
+      expect(TestBed.inject(TranslateService).getFallbackLang()).toBe('en');
+      expect(TestBed.inject(LOCALE_ID)).toBe('en');
+      expect(TestBed.inject(MAT_DATE_LOCALE)).toBe('en');
+      const adapter = TestBed.inject(DateAdapter);
+      expect(adapter.format(adapter.createDate(2027, 0, 2), 'L')).toBe('01/02/2027');
+      expect(adapter.getMonthNames('long')[0]).toBe('January');
+      expect(adapter.getFirstDayOfWeek()).toBe(0);
+      const prime = TestBed.inject(PrimeNG);
+      expect(prime.translation.monthNames?.[0]).toBe('January');
+      expect(prime.translation.dayNames?.[0]).toBe('Sunday');
+      expect(prime.getTranslation('dateFormat')).toBe('mm/dd/yy');
     } finally {
       loader.completeAll();
       flushMicrotasks();

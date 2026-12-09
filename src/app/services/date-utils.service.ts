@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { TranslateService } from '@ngx-translate/core';
+import { DEFAULT_LANGUAGE } from '../utils/language-preference';
 
 @Injectable({ providedIn: 'root' })
 export class DateUtilsService {
@@ -8,8 +9,8 @@ export class DateUtilsService {
 
   transformDate(date: Date | string | null, timezone?: string): string {
     if(date === null) return '';
-    const locale =
-      this.translateService.getCurrentLang() === 'en' ? 'en-US' : 'ru-RU';
+    const language = this.translateService.getCurrentLang() || DEFAULT_LANGUAGE;
+    const locale = language === 'en' ? 'en-US' : 'ru-RU';
     const format = locale === 'en-US' ? 'MM/dd/yyyy' : 'dd.MM.yyyy';
     return formatDate(date, format, locale, timezone);
   }

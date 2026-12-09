@@ -57,6 +57,7 @@ export const enPrime: Translation = {
   ],
   today: 'Today',
   clear: 'Clear',
+  dateFormat: 'mm/dd/yy',
   startsWith: 'Starts with',
   contains: 'Contains',
   notContains: 'Does not contain',
@@ -143,6 +144,7 @@ export const ruPrime: Translation = {
     'дек',
   ],
   today: 'Сегодня',
+  dateFormat: 'dd.mm.yy',
   weekHeader: 'Нед',
   firstDayOfWeek: 1,
   aria: {

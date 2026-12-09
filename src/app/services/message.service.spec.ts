@@ -7,6 +7,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { ValidationError } from '../utils/validate-response';
+import { loadPublicTranslations } from '../testing/public-translations.spec-fixtures';
 
 class EmptyLoader implements TranslateLoader {
   getTranslation(_: string) { return of({}); }
@@ -95,6 +96,20 @@ describe('MessageWrapperService', () => {
     expect(payload.summary).toBe('TOAST.SUCCESS');
     expect(payload.sticky).toBe(false);
     expect(String(payload.detail)).toContain('Saved');
+  });
+
+  it('uses the active English and Russian dictionaries for notifications', async () => {
+    const translate = await loadPublicTranslations();
+    svc.success('SUCCESS.UPDATED');
+    expect(messageSpy.add.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      summary: 'Success', detail: jasmine.stringMatching(/Record updated successfully\./),
+    }));
+
+    translate.use('ru');
+    svc.success('SUCCESS.UPDATED');
+    expect(messageSpy.add.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      summary: 'Выполнено', detail: jasmine.stringMatching(/Запись обновлена\./),
+    }));
   });
 
   // handle(): HTTP ошибки

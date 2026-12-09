@@ -34,7 +34,7 @@ import { PaginatorState } from 'primeng/paginator';
 import { AuditService } from '../../services/audit.service';
 import { AuditItem } from '../../../../shared/schemas/audit.schema';
 import { MessageWrapperService } from '../../services/message.service';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 // --- Types & constants -------------------------------------------------------
 
@@ -106,6 +106,7 @@ export class AuditTableComponent {
   private readonly filterService = inject(FilterService);
   private readonly auditService = inject(AuditService);
   private readonly msgWrapper = inject(MessageWrapperService);
+  protected readonly translate = inject(TranslateService);
 
   // Table state
   readonly records = signal<AuditItem[]>([]);

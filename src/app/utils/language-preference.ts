@@ -1,6 +1,6 @@
 export type Lang = 'en' | 'ru';
 export const LANGUAGE_STORAGE_KEY = 'app.lang';
-export const DEFAULT_LANGUAGE: Lang = 'ru';
+export const DEFAULT_LANGUAGE: Lang = 'en';
 
 export function isLang(value: unknown): value is Lang {
   return value === 'en' || value === 'ru';
@@ -13,5 +13,5 @@ export function readPersistedLanguage(): Lang | null {
 
 export function requestLanguage(): string {
   // Keep the existing document-language fallback; only persisted preferences use the app's Lang contract.
-  return readPersistedLanguage() ?? (document.documentElement.lang || 'en');
+  return readPersistedLanguage() ?? (document.documentElement.lang || DEFAULT_LANGUAGE);
 }

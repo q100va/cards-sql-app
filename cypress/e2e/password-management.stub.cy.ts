@@ -6,7 +6,7 @@ const API = '**/api';
 const original = ' Synthetic original ';
 const replacement = 'SyntheticNext123';
 
-function signIn(mustChangePassword: boolean, operations: string[] = []) {
+function signIn(mustChangePassword: boolean, operations: string[] = [], visitOptions?: Partial<Cypress.VisitOptions>) {
   const user = {
     id: 123,
     userName: 'synthetic-reader',
@@ -30,7 +30,7 @@ function signIn(mustChangePassword: boolean, operations: string[] = []) {
   cy.intercept('POST', `${API}/session/sign-in`, {
     body: { data: { user, token: 'synthetic_access_token', expiresIn: 900 } },
   }).as('passwordSignIn');
-  cy.visitApp('/session/sign-in');
+  cy.visitApp('/session/sign-in', visitOptions);
   cy.get('[data-cy="sign-in-page"]', {
     timeout: Cypress.config('pageLoadTimeout'),
   }).should('be.visible');
@@ -56,6 +56,53 @@ if (String(Cypress.env('USE_STUBS')) === '1') {
         statusCode: 204,
         body: null,
       });
+    });
+
+    it('keeps the localized profile menu usable on desktop and mobile and retains the language after sign-out and reload', () => {
+      cy.viewport(1280, 800);
+      cy.intercept('POST', `${API}/session/sign-out`, { body: { data: null } }).as('profileSignOut');
+      signIn(false, [], { onBeforeLoad: win => win.localStorage.removeItem('app.lang') });
+      cy.location('pathname').should('eq', '/my-profile');
+      cy.get('html').should('have.attr', 'lang', 'en');
+      cy.title().should('eq', 'Greeting Card');
+
+      for (const width of [1280, 375]) {
+        cy.viewport(width, 667);
+        cy.get('[data-cy=profileMenu]').should('be.visible').and('have.attr', 'aria-label', 'User menu')
+          .should(($trigger) => {
+            const rect = $trigger[0].getBoundingClientRect();
+            expect(rect.left).to.be.at.least(0);
+            expect(rect.right).to.be.at.most(width);
+          })
+          .find('mat-icon').should('have.class', 'material-icons').and('have.text', 'account_circle');
+        cy.get('[data-cy=profileMenu]').click().should('have.attr', 'aria-expanded', 'true');
+        cy.get('[data-cy=my-profile-link]').should('be.visible').click();
+        cy.get('[data-cy=my-profile]').should('be.visible');
+      }
+
+      cy.get('button[aria-label="Language"]').find('mat-icon').should('have.text', 'language');
+      cy.get('button[aria-label="Language"]').click();
+      cy.contains('[role=menuitem]', 'Русский').click();
+      cy.title().should('eq', 'Поздравить открыткой');
+      cy.get('[data-cy=profileMenu]').should('have.attr', 'aria-label', 'Меню пользователя');
+      cy.get('button[aria-label="Язык"]').click();
+      cy.contains('[role=menuitem]', 'English').click();
+      cy.get('html').should('have.attr', 'lang', 'en');
+      cy.get('button[aria-label="Language"]').click();
+      cy.contains('[role=menuitem]', 'Русский').click();
+      cy.get('[data-cy=profileMenu]').click();
+      cy.contains('[role=menuitem]', 'Выйти').click();
+      cy.wait('@profileSignOut');
+      cy.location('pathname').should('eq', '/session/sign-in');
+      cy.get('html').should('have.attr', 'lang', 'ru');
+      cy.reload();
+      cy.wait('@passwordRefresh', { log: false, requestTimeout: Cypress.config('pageLoadTimeout') });
+      cy.get('[data-cy=sign-in-page]', { timeout: Cypress.config('pageLoadTimeout') }).should('be.visible');
+      cy.get('html').should('have.attr', 'lang', 'ru');
+      cy.title().should('eq', 'Поздравить открыткой');
+      cy.window().its('localStorage').invoke('getItem', 'app.lang').should('eq', 'ru');
+      cy.get('[data-cy=user-input]').focus().blur();
+      cy.get('[data-cy=user-required]').should('contain.text', 'Поле не может быть пустым');
     });
 
     for (const mandatory of [false, true]) {

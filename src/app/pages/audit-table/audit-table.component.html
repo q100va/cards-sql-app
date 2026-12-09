@@ -131,7 +131,7 @@
       <ng-template #body let-record>
         <tr>
           <td>
-            {{ record.createdAt | date:'short' }}
+            {{ record.createdAt | date:'short':undefined:translate.getCurrentLang() }}
           </td>
           <td>
             {{ record.model }}

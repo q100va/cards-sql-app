@@ -26,6 +26,7 @@ import { AuthInterceptor } from './interceptors/auth.interceptor';
 import { PublicTranslateLoader } from './utils/public-translate-loader';
 import { LanguageService } from './services/language.service';
 import { AuthService } from './services/auth.service';
+import { DEFAULT_LANGUAGE, readPersistedLanguage } from './utils/language-preference';
 
 registerLocaleData(localeRu);
 registerLocaleData(localeEn);
@@ -40,8 +41,8 @@ export const appConfig: ApplicationConfig = {
     ),
     { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
-    { provide: MAT_DATE_LOCALE, useValue: 'ru' },
-    { provide: LOCALE_ID, useValue: 'ru-RU' },
+    { provide: LOCALE_ID, useFactory: () => readPersistedLanguage() ?? DEFAULT_LANGUAGE },
+    { provide: MAT_DATE_LOCALE, useExisting: LOCALE_ID },
     provideAnimationsAsync(),
     providePrimeNG({ theme: { preset: Material } }),
     provideMomentDateAdapter(),

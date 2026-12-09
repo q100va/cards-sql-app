@@ -65,6 +65,9 @@ describe('BaseLayoutComponent home and menu semantics', () => {
 
   it('names the existing menu triggers and naturally updates their labels after language selection', fakeAsync(() => {
     const profile = button('User menu');
+    expect(profile.dataset['cy']).toBe('profileMenu');
+    expect(profile.querySelector('mat-icon')?.textContent?.trim()).toBe('account_circle');
+    expect(profile.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     profile.click();
     fixture.detectChanges();
     flush();
@@ -76,6 +79,7 @@ describe('BaseLayoutComponent home and menu semantics', () => {
     fixture.detectChanges();
     flush();
     const language = button('Language');
+    expect(language.querySelector('mat-icon')?.textContent?.trim()).toBe('language');
     const setLanguage = spyOn(TestBed.inject(LanguageService), 'set').and.callThrough();
     language.click();
     fixture.detectChanges();
