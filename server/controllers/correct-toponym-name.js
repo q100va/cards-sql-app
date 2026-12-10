@@ -234,6 +234,10 @@ const ADDRESS_TYPES = {
       name: "территория",
       shortName: "тер.",
     },
+    {
+      name: "арбан",
+      shortName: "арбан",
+    },
   ],
 };
 
