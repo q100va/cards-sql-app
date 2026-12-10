@@ -238,6 +238,10 @@ const ADDRESS_TYPES = {
       name: "арбан",
       shortName: "арбан",
     },
+        {
+      name: "аал",
+      shortName: "аал",
+    },
   ],
 };
 
