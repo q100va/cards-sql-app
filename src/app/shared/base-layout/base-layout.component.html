@@ -81,7 +81,7 @@
         <span>{{ 'PASSWORD_UI.PROFILE' | translate }}</span>
       </button>
       <mat-divider></mat-divider>
-      @for (item of menuItems; track $index) {
+      @for (item of menuItems(); track item.dataCy) {
       <ng-container>
         @if(!item.subMenuItems){
         <button mat-menu-item class="drop-menu-item" [routerLink]="item.link" [attr.data-cy]="item.dataCy"

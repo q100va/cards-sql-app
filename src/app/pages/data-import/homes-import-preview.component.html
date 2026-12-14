@@ -1,0 +1,114 @@
+<p>
+  {{ 'DATA_IMPORT.SOURCE_STATUS' | translate }} · {{ (summary().source.sourceValid ? 'DATA_IMPORT.passed' : 'DATA_IMPORT.failed') | translate }}<br>
+  {{ 'DATA_IMPORT.DATABASE_STATUS' | translate }} · {{ 'DATA_IMPORT.' + summary().databaseValidation | translate }}
+</p>
+<app-import-counts [counts]="sourceCounts()" />
+
+@if (summary().source.exclusions.length) {
+  <details>
+    <summary>{{ 'DATA_IMPORT.HOMES_COUNTS.exclusions' | translate }} ({{ summary().source.exclusions.length }})</summary>
+    <ul>
+      @for (entry of summary().source.exclusions; track entry.row) {
+        <li>{{ 'DATA_IMPORT.ROW' | translate }} {{ entry.row }} @if (entry.homeName) { · {{ entry.homeName }} }</li>
+      }
+    </ul>
+  </details>
+}
+
+<h3>{{ 'DATA_IMPORT.HOMES_PROPOSED_COUNTS' | translate }}</h3>
+<app-import-counts [counts]="summary().counts" />
+
+@for (section of sections; track section) {
+  @let page = summary().pagination[section];
+  <section [attr.aria-labelledby]="'homes-preview-' + section" [attr.aria-busy]="busy()">
+    <h3 [id]="'homes-preview-' + section">{{ 'DATA_IMPORT.HOMES_SECTION.' + section | translate }} ({{ page.total }})</h3>
+    @if (page.total > page.offset) {
+      <div class="table-scroll" tabindex="0" role="region" [attr.aria-labelledby]="'homes-preview-' + section">
+        @switch (section) {
+          @case ('homes') {
+            <table>
+              <thead><tr>
+                <th scope="col">{{ 'DATA_IMPORT.ROW' | translate }}</th>
+                <th scope="col">{{ 'DATA_IMPORT.HOMES_LABEL.home' | translate }}</th>
+                <th scope="col">{{ 'DATA_IMPORT.HOMES_LABEL.geography' | translate }}</th>
+                <th scope="col">{{ 'DATA_IMPORT.HOMES_LABEL.details' | translate }}</th>
+              </tr></thead>
+              <tbody>
+                @for (home of summary().homes; track home.source.row) {
+                  <tr>
+                    <td>{{ home.source.row }}</td>
+                    <td>{{ home.source.homeName || '—' }}
+                      @if (home.isRestricted === true) { <span class="details">{{ 'DATA_IMPORT.RESTRICTED' | translate }}</span> }
+                    </td>
+                    <td>{{ 'DATA_IMPORT.HOMES_LABEL.' + home.geography.status | translate }}
+                      @if (home.geography.fullPostalAddress) { <span class="details">{{ home.geography.fullPostalAddress }}</span> }
+                    </td>
+                    <td>
+                      {{ 'DATA_IMPORT.HOMES_LABEL.maskedContacts' | translate : { count: home.contacts.length } }}<br>
+                      {{ 'DATA_IMPORT.HOMES_COUNTS.outdatedNames' | translate }} · {{ home.outdatedNames.length }}<br>
+                      {{ 'DATA_IMPORT.HOMES_COUNTS.updateDates' | translate }} · {{ home.updateDates.length }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          @case ('partners') {
+            <table>
+              <thead><tr>
+                <th scope="col">{{ 'DATA_IMPORT.HOMES_LABEL.partner' | translate }}</th>
+                <th scope="col">{{ 'DATA_IMPORT.HOMES_LABEL.decision' | translate }}</th>
+                <th scope="col">{{ 'DATA_IMPORT.HOMES_LABEL.details' | translate }}</th>
+              </tr></thead>
+              <tbody>
+                @for (partner of summary().partners; track $index) {
+                  <tr>
+                    <td>{{ partner.key }} @if (partner.position) { <span class="details">{{ partner.position }}</span> }</td>
+                    <td>
+                      {{ 'DATA_IMPORT.HOMES_LABEL.' + (partner.needsReview ? 'needsReview' : partner.decision) | translate }}
+                      @if (partner.existingPartnerId !== null) { <span class="details">#{{ partner.existingPartnerId }}</span> }
+                    </td>
+                    <td>{{ 'DATA_IMPORT.HOMES_LABEL.maskedContacts' | translate : { count: partner.contacts.length } }}<br>
+                      {{ 'DATA_IMPORT.HOMES_COUNTS.coordinations' | translate }} · {{ partner.homeLinks.length }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          @default {
+            <table>
+              <thead><tr>
+                <th scope="col">{{ 'DATA_IMPORT.HOMES_LABEL.affectedRows' | translate }}</th>
+                <th scope="col">{{ 'DATA_IMPORT.DESCRIPTION' | translate }}</th>
+              </tr></thead>
+              <tbody>
+                @for (issue of summary()[section]; track $index) {
+                  <tr>
+                    <td>
+                      @for (member of issue.members; track $index) {
+                        <div>{{ member.row }} @if (member.homeName) { · {{ member.homeName }} }</div>
+                      } @empty { — }
+                    </td>
+                    <td>{{ issue.message }} <code class="details">{{ issue.code }}</code></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
+      </div>
+    }
+    @if (page.total > page.limit && page.total > page.offset) {
+      <div class="page-controls" role="group" [attr.aria-labelledby]="'homes-preview-' + section">
+        <button mat-button type="button" [disabled]="busy() || page.offset === 0" (click)="changePage(section, -1)" [attr.data-cy]="section + '-previous'">
+          {{ 'DATA_IMPORT.HOMES_LABEL.previous' | translate }}
+        </button>
+        <span aria-live="polite">{{ 'DATA_IMPORT.HOMES_LABEL.range' | translate : { start: page.offset + 1, end: pageEnd(page), total: page.total } }}</span>
+        <button mat-button type="button" [disabled]="busy() || pageEnd(page) === page.total" (click)="changePage(section, 1)" [attr.data-cy]="section + '-next'">
+          {{ 'DATA_IMPORT.HOMES_LABEL.next' | translate }}
+        </button>
+      </div>
+    }
+  </section>
+}

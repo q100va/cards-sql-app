@@ -9,7 +9,7 @@ import type { AuthUser } from '../../../../shared/schemas/auth.schema';
 import type { ImportReceipt } from '../../../../shared/schemas/import.schema';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth.service';
-import { clearPendingImport, fingerprintImportFile, readPendingImport } from './pending-users-import';
+import { clearPendingImport, fingerprintImportFile, readPendingImport } from './pending-import';
 import type { UsersImportPreview } from './users-import-api.service';
 import { UsersImportComponent } from './users-import.component';
 

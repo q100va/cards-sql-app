@@ -1,0 +1,15 @@
+import { ADMINISTRATOR_ROLE_NAME } from '../../../shared/constants/administration';
+import type { AuthUser } from '../../../shared/schemas/auth.schema';
+import type { AuthService } from '../services/auth.service';
+
+const usersImportOperations = ['IMPORT_USERS', 'ADD_NEW_USER'];
+const homesImportOperations = ['IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER'];
+
+export function canImportUsers(auth: AuthService): boolean {
+  return usersImportOperations.every(operation => auth.has(operation));
+}
+
+export function canImportHomes(auth: AuthService, user: AuthUser | null): boolean {
+  return user?.roleName === ADMINISTRATOR_ROLE_NAME && !user.mustChangePassword &&
+    homesImportOperations.every(operation => auth.has(operation));
+}

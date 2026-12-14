@@ -60,6 +60,8 @@ class AuthStub {
     firstName: 'A',
     lastName: 'B',
     userName: 'tester',
+    roleName: 'Administrator',
+    mustChangePassword: false,
   }).asObservable();
 
   setPerms(list: Perm[]) {
@@ -159,6 +161,20 @@ afterEach(() => {
     fixture.detectChanges();
     tick();
     expect(queryMenuItem('nav-data-import')).toBeNull();
+  }));
+
+  it('shows Data Import for an Administrator with only the four Homes Import grants', fakeAsync(() => {
+    const grants = ['IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER']
+      .map(operation => ({ operation, access: true, disabled: false }));
+    auth.setPerms(grants.slice(0, -1));
+    fixture.detectChanges();
+    openProfileMenu();
+    expect(queryMenuItem('nav-data-import')).toBeNull();
+
+    auth.setPerms(grants);
+    fixture.detectChanges();
+    tick();
+    expect(queryMenuItem('nav-data-import')).not.toBeNull();
   }));
 
   it('shows items after permissions arrive (ALL_OPS_ROLES & VIEW_*_USERS_LIST)', fakeAsync(() => {

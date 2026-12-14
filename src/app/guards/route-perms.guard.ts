@@ -3,7 +3,7 @@ import { Router, type CanMatchFn, type UrlTree } from '@angular/router';
 import { filter, map, merge, take, type Observable } from 'rxjs';
 import { AuthService, PASSWORD_CHANGE_PATH, type OperationCode } from '../services/auth.service';
 
-function permissionGuard(allows: (auth: AuthService) => boolean): CanMatchFn {
+export function permissionGuard(allows: (auth: AuthService) => boolean): CanMatchFn {
   return (): Observable<boolean | UrlTree> => {
     const auth = inject(AuthService);
     const router = inject(Router);

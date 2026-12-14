@@ -1,13 +1,17 @@
 import { environment } from '../../../environments/environment';
 
-const keyPrefix = `cards.users-import.pending.v1:${environment.apiUrl}:`;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sha256 = /^[0-9a-f]{64}$/;
 
+export type ImportEntity = 'users' | 'homes';
 export type PendingImport = { key: string; fingerprint?: string };
 
-export function readPendingImport(actorId: number): PendingImport | null {
-  const stored = sessionStorage.getItem(keyPrefix + actorId);
+function storageKey(entity: ImportEntity, actorId: number): string {
+  return `cards.${entity}-import.pending.v1:${environment.apiUrl}:${actorId}`;
+}
+
+export function readPendingImport(actorId: number, entity: ImportEntity = 'users'): PendingImport | null {
+  const stored = sessionStorage.getItem(storageKey(entity, actorId));
   if (!stored) return null;
   if (uuid.test(stored)) return { key: stored };
   const pending: unknown = JSON.parse(stored);
@@ -18,13 +22,13 @@ export function readPendingImport(actorId: number): PendingImport | null {
   return { key: pending.key, fingerprint };
 }
 
-export function storePendingImport(actorId: number, pending: Required<PendingImport>): void {
+export function storePendingImport(actorId: number, pending: Required<PendingImport>, entity: ImportEntity = 'users'): void {
   const { key, fingerprint } = pending;
-  sessionStorage.setItem(keyPrefix + actorId, JSON.stringify({ key, fingerprint }));
+  sessionStorage.setItem(storageKey(entity, actorId), JSON.stringify({ key, fingerprint }));
 }
 
-export function clearPendingImport(actorId: number, key: string): void {
-  if (readPendingImport(actorId)?.key === key) sessionStorage.removeItem(keyPrefix + actorId);
+export function clearPendingImport(actorId: number, key: string, entity: ImportEntity = 'users'): void {
+  if (readPendingImport(actorId, entity)?.key === key) sessionStorage.removeItem(storageKey(entity, actorId));
 }
 
 export async function fingerprintImportFile(file: File): Promise<string> {

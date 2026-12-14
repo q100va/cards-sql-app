@@ -21,6 +21,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { IdleService } from '../../services/idle.service';
 import { AuthUser } from '../../../../shared/schemas/auth.schema';
 import { HasOpDirective } from '../../directives/has-op.directive';
+import { canImportHomes, canImportUsers } from '../../guards/import-permissions';
 
 @Component({
   selector: 'app-base-layout',
@@ -81,7 +82,7 @@ export class BaseLayoutComponent {
       link: '/roles',
     },
     {
-      params: { codes: ['IMPORT_USERS', 'ADD_NEW_USER'], mode: 'all' },
+      params: { codes: [], mode: 'all' },
       dataCy: 'nav-data-import',
       icon: 'upload_file',
       text: 'DATA_IMPORT.TITLE',
@@ -253,11 +254,10 @@ export class BaseLayoutComponent {
     },
   ];
 
-  menuItems: Menu = [];
-
-  ngOnInit(): void {
-    this.menuItems = [...this.menu];
-  }
+  readonly menuItems = computed(() => {
+    const canImport = canImportUsers(this.auth) || canImportHomes(this.auth, this.user());
+    return this.menu.filter(item => item.link !== '/data-import' || canImport);
+  });
 
   ngOnDestroy(): void {
     this.idle.stop();

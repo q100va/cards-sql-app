@@ -200,6 +200,8 @@ Use the existing Jest/Supertest suites and disposable PostgreSQL configuration a
 
 ## 13. Decisions for approval and implementation sequence
 
+Every data import feature must ship a complete administrator-facing workflow in Data Import before release. The workflow covers file selection, validation and preview, explicit commit confirmation, results, and receipt lookup and recovery. It supports EN/RU, live permissions and private handling of source bytes and confirmations. Administrators complete each step in the UI without scripts or manual token handling. [Project roadmap](../README.md#current-limits-and-roadmap)
+
 | Decision or blocker | When needed |
 | --- | --- |
 | Resolve homes with no usable dates, ambiguous partner names, unresolved identity groups or invalid contacts. | Before authoritative source acceptance. |
@@ -220,5 +222,6 @@ Use the existing Jest/Supertest suites and disposable PostgreSQL configuration a
 | **9C.7 — Integration and security review** | Accepted, including the receipt-only architecture and duplicate-detection limitation. |
 | **9C.8 — Migration rehearsal and reconciliation** | Complete using the accepted authoritative receipt-only run on disposable PostgreSQL. The remaining Preview snapshot and synthetic receipt backup/restore checks passed. |
 | **9C.9 — Documentation and closure review** | Complete. The production checklist covers execution, reconciliation and receipt recovery. Production authorization and sign-off belong to the approved execution window. |
+| **9C.10 — Import UI** | Accepted. Data Import provides a Homes and Partners tab for eligible Administrators. It uses the existing Preview, Commit and receipt endpoints, with a 2 MiB upload limit and page-by-page review. Recovery keeps the request key and file fingerprint in the current browser tab, scoped to the actor and API origin. |
 
 Phase 9C.1 delivers this document only. Production implementation and database operations belong to the approved subsequent phases.

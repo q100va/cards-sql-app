@@ -11,7 +11,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     <button mat-stroked-button type="button" aria-describedby="import-file-limit" [disabled]="disabled()" (click)="picker.click()">
       {{ 'DATA_IMPORT.SELECT_FILE' | translate }}
     </button>
-    <p id="import-file-limit">{{ 'DATA_IMPORT.FILE_LIMIT' | translate }}</p>
+    <p id="import-file-limit">{{ fileLimitLabel() | translate }}</p>
     @if (file(); as selected) {
       <div class="selection">
         <p><strong>{{ selected.name }}</strong> <span>{{ 'DATA_IMPORT.FILE_BYTES' | translate : { size: (selected.size | number) } }}</span></p>
@@ -30,6 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 export class ImportFileComponent {
   readonly file = input.required<File | null>();
   readonly disabled = input(false);
+  readonly fileLimitLabel = input('DATA_IMPORT.FILE_LIMIT');
   readonly selection = output<File | null>();
 
   protected select(event: Event): void {

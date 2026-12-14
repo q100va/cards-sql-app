@@ -152,7 +152,9 @@ Backend releases include the following files in `server/protected-templates/`. T
 
 ## Current Limits and Roadmap
 
-The recipient-list generator currently supports birthdays. Related-record shortcuts and recipient sending are unimplemented and hidden in the interface. Transactional import is available for Users. [Demo workflow limits](docs/demo-dataset.md#existing-workflow-limits) · [Table action audit](docs/portfolio-ui-polish.md#table-action-audit)
+The recipient-list generator currently supports birthdays. Related-record shortcuts and recipient sending are unimplemented and hidden in the interface. Transactional import is available for Users and for Homes and Partners through Data Import. [Demo workflow limits](docs/demo-dataset.md#existing-workflow-limits) · [Table action audit](docs/portfolio-ui-polish.md#table-action-audit)
+
+Every data import feature must ship a complete administrator-facing workflow in Data Import, from file selection and preview through explicit commit, results, receipt lookup and recovery. The UI must support EN/RU, live permission checks and private handling of source files and confirmations. Administrators must be able to complete the workflow without scripts or manual token handling.
 
 Potential follow-up work includes imports for dependent legacy entities, volunteer email reminders, improvements to deployment automation, and continued accessibility and cross-browser testing.
 

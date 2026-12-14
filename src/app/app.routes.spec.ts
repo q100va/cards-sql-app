@@ -7,6 +7,7 @@ import { BehaviorSubject, Subscription, of } from 'rxjs';
 import { routes } from './app.routes';
 import { AuthService } from './services/auth.service';
 import type { AuthUser } from '../../shared/schemas/auth.schema';
+import { dataImportRoutes } from './pages/data-import/data-import.routes';
 
 @Component({ standalone: true, imports: [RouterOutlet], template: '<router-outlet />' })
 class RoutePolicyPage {}
@@ -26,6 +27,10 @@ class RouteSession {
   has(operation: string): boolean {
     return this.allowed.has(operation);
   }
+
+  getCurrentUserSnapshot(): AuthUser | null {
+    return this.currentUser$.value;
+  }
 }
 
 // Replace only rendered page bodies; preserve production matching, redirects, and guards.
@@ -34,7 +39,7 @@ function routingOnly(definitions: Routes): Routes {
     ...route,
     ...(route.component || loadComponent || loadChildren ? { component: RoutePolicyPage } : {}),
     ...(route.children ? { children: routingOnly(route.children) } : {}),
-    ...(loadChildren ? { children: [{ path: '**', component: RoutePolicyPage }] } : {}),
+    ...(loadChildren ? { children: route.path === 'data-import' ? routingOnly(dataImportRoutes) : [{ path: '**', component: RoutePolicyPage }] } : {}),
   }));
 }
 
@@ -105,6 +110,27 @@ describe('production routing denial destination', () => {
     auth.currentUser$.next({ ...auth.currentUser$.value!, mustChangePassword: true });
     await router.navigateByUrl('/data-import');
     expect(router.url).toBe('/session/password-change');
+  });
+
+  it('routes a Homes-only administrator to Homes Import and protects both tabs independently', async () => {
+    auth.grant('IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER');
+    await router.navigateByUrl('/data-import/homes');
+    expectTerminalDenial(router);
+
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    await router.navigateByUrl('/data-import');
+    expect(router.url).toBe('/data-import/homes');
+    await router.navigateByUrl('/data-import/users');
+    expectTerminalDenial(router);
+  });
+
+  it('blocks the Homes Import deep link when one Homes grant is missing, even with Users Import access', async () => {
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    auth.grant('IMPORT_USERS', 'ADD_NEW_USER', 'IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER');
+    await router.navigateByUrl('/data-import/homes');
+    expectTerminalDenial(router);
+    await router.navigateByUrl('/data-import');
+    expect(router.url).toBe('/data-import/users');
   });
 
   it('redirects a flagged administrator away from business routes without a forbidden loop', async () => {
