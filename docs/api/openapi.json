@@ -3137,6 +3137,1068 @@
         }
       }
     },
+    "/api/homes/import/commit": {
+      "post": {
+        "operationId": "postHomesImportCommit",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Commit",
+        "description": "A new commit requires both HOMES_IMPORT_ENABLED=true and HOMES_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes under the same administrator session and a new opaque idempotency key. Atomically writes the graph, search projections, audit event and receipt. HTTP 201 means a new commit. HTTP 200 returns the existing receipt and counts for an identical retry. Use receipt recovery if the outcome is uncertain. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_HOMES",
+            "ADD_NEW_HOME",
+            "ADD_NEW_PARTNER",
+            "EDIT_PARTNER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          },
+          {
+            "in": "header",
+            "name": "Import-Confirmation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for a new write. A committed identical request can replay without a token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The original UTF-8 JSON bytes of the approved source. The server verifies the matching v2 partner resolutions against its configured SHA-256.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/homes-import.legacyHomeSourceSchema.input"
+                },
+                "minItems": 1,
+                "maxItems": 1000
+              }
+            }
+          },
+          "x-max-upload-bytes": 2097152,
+          "x-max-json-depth": 16
+        },
+        "responses": {
+          "200": {
+            "description": "Previously committed Homes receipt and counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/homes-import-commit.homesImportCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "New Homes receipt and persisted counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/homes-import-commit.homesImportCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.INVALID_CONFIRMATION",
+              "ERRORS.HOMES_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.HOMES_IMPORT.INVALID_UPLOAD",
+              "ERRORS.HOMES_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.HOMES_IMPORT.DISABLED",
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_REQUIRED",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting state prevents this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.ALREADY_IMPORTED",
+              "ERRORS.HOMES_IMPORT.BUSY",
+              "ERRORS.HOMES_IMPORT.CONFIRMATION_EXPIRED",
+              "ERRORS.HOMES_IMPORT.IDEMPOTENCY_CONFLICT",
+              "ERRORS.HOMES_IMPORT.STALE_PREVIEW"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.COMMIT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.HOMES_IMPORT.OUTCOME_UNCERTAIN",
+              "ERRORS.HOMES_IMPORT.RECEIPT_NOT_VERIFIED",
+              "ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE",
+              "ERRORS.HOMES_IMPORT.TIMED_OUT"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/homes/import/preview": {
+      "post": {
+        "operationId": "postHomesImportPreview",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Preview",
+        "description": "Read-only Homes and Partners proposal. Requires HOMES_IMPORT_ENABLED=true and a current canonical Administrator. Accepts at most 2 MiB, 1000 records and 16 JSON container levels. HTTP 200 includes applicable source, geography and identity findings with paginated details and whole-batch totals. X-Lang selects English or Russian explanations. Confirmation is available for 15 minutes for a nonempty, unblocked proposal. Paging and language do not change the reviewed-state digest. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_HOMES",
+            "ADD_NEW_HOME",
+            "ADD_NEW_PARTNER",
+            "EDIT_PARTNER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "in": "header",
+            "name": "x-lang",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ru"
+              ],
+              "default": "en"
+            },
+            "description": "Language for preview issue explanations."
+          },
+          {
+            "name": "homeOffset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9]\\d{0,8})$"
+            }
+          },
+          {
+            "name": "partnerOffset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9]\\d{0,8})$"
+            }
+          },
+          {
+            "name": "issueOffset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9]\\d{0,8})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The original UTF-8 JSON bytes of the approved source. The server verifies the matching v2 partner resolutions against its configured SHA-256.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/homes-import.legacyHomeSourceSchema.input"
+                },
+                "minItems": 1,
+                "maxItems": 1000
+              }
+            }
+          },
+          "x-max-upload-bytes": 2097152,
+          "x-max-json-depth": 16
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/homes-import-preview.homesImportPreviewResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.INVALID_UPLOAD",
+              "ERRORS.HOMES_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.HOMES_IMPORT.DISABLED",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation or a business rule rejected the input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VALIDATION"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.PREVIEW_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/homes/import/receipt": {
+      "post": {
+        "operationId": "postHomesImportReceipt",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Receipt",
+        "description": "Send an empty body. Retrieve receipt metadata and counts for this actor and key. If no receipt is visible, an in-flight request may still complete. Recovery remains available after the migration window closes. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_HOMES",
+            "ADD_NEW_HOME",
+            "ADD_NEW_PARTNER",
+            "EDIT_PARTNER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/homes-import-commit.homesImportReceiptResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.HOMES_IMPORT.INVALID_UPLOAD"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested record or resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.RECEIPT_NOT_FOUND"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.RECEIPT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.HOMES_IMPORT.RECEIPT_NOT_VERIFIED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/homes/unblock-home": {
       "patch": {
         "operationId": "patchHomesUnblockHome",
@@ -23360,7 +24422,6 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                   "description": "The server normalizes this value before applying these constraints."
                 }
               },
@@ -27540,7 +28601,6 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                           "description": "The server normalizes this value before applying these constraints."
                         }
                       },
@@ -28085,6 +29145,2849 @@
           "restoringData",
           "outdatingData",
           "deletingData"
+        ],
+        "additionalProperties": false
+      },
+      "homes-import-commit.homesImportCommitResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "homes"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "homes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "addresses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "homeContacts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outdatedNames": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "updateDates": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "newPartners": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "reusedPartners": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "partnerContacts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "coordinations": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "homeSearchRows": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "partnerSearchRows": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "exclusions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "homes",
+                  "addresses",
+                  "homeContacts",
+                  "outdatedNames",
+                  "updateDates",
+                  "newPartners",
+                  "reusedPartners",
+                  "partnerContacts",
+                  "coordinations",
+                  "homeSearchRows",
+                  "partnerSearchRows",
+                  "exclusions"
+                ],
+                "additionalProperties": false
+              },
+              "replayed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "receipt",
+              "counts",
+              "replayed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "homes-import-commit.homesImportReceiptResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "homes"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "homes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "addresses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "homeContacts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outdatedNames": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "updateDates": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "newPartners": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "reusedPartners": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "partnerContacts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "coordinations": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "homeSearchRows": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "partnerSearchRows": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "exclusions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "homes",
+                  "addresses",
+                  "homeContacts",
+                  "outdatedNames",
+                  "updateDates",
+                  "newPartners",
+                  "reusedPartners",
+                  "partnerContacts",
+                  "coordinations",
+                  "homeSearchRows",
+                  "partnerSearchRows",
+                  "exclusions"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "receipt",
+              "counts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "homes-import-preview.homesImportPreviewQuerySchema.input": {
+        "type": "object",
+        "properties": {
+          "homeOffset": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,8})$"
+          },
+          "partnerOffset": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,8})$"
+          },
+          "issueOffset": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,8})$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "homes-import-preview.homesImportPreviewResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "sourceValid": {
+                    "type": "boolean"
+                  },
+                  "totalRecords": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "eligibleRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "validRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "invalidRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "activeHomes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "restrictedHomes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "unresolvedRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "eligibleForWriteRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "ineligibleForWriteRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "exclusions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "row": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "homeName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 50
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "legacyOid": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{24}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "slot": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 1
+                            },
+                            {
+                              "type": "number",
+                              "const": 2
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "row",
+                        "homeName",
+                        "legacyOid"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "sourceValid",
+                  "totalRecords",
+                  "eligibleRecords",
+                  "validRecords",
+                  "invalidRecords",
+                  "activeHomes",
+                  "restrictedHomes",
+                  "unresolvedRecords",
+                  "eligibleForWriteRecords",
+                  "ineligibleForWriteRecords",
+                  "exclusions"
+                ],
+                "additionalProperties": false
+              },
+              "databaseValidation": {
+                "type": "string",
+                "enum": [
+                  "not_checked",
+                  "passed",
+                  "failed"
+                ]
+              },
+              "geographicDraftsChecked": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "partnerSlotsChecked": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "homes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "addresses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "homeContacts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outdatedNames": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "updateDates": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "partners": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "newPartners": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "reusedPartners": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "partnerContacts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "coordinations": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "homes",
+                  "addresses",
+                  "homeContacts",
+                  "outdatedNames",
+                  "updateDates",
+                  "partners",
+                  "newPartners",
+                  "reusedPartners",
+                  "partnerContacts",
+                  "coordinations"
+                ],
+                "additionalProperties": false
+              },
+              "homes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "row": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "homeName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 50
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "legacyOid": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{24}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "slot": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 1
+                            },
+                            {
+                              "type": "number",
+                              "const": 2
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "row",
+                        "homeName",
+                        "legacyOid"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "isRestricted": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "geography": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "resolved",
+                            "unresolved",
+                            "skipped"
+                          ]
+                        },
+                        "checks": {
+                          "type": "object",
+                          "properties": {
+                            "countryId": {
+                              "type": "string",
+                              "enum": [
+                                "resolved",
+                                "unresolved",
+                                "skipped"
+                              ]
+                            },
+                            "region": {
+                              "type": "string",
+                              "enum": [
+                                "resolved",
+                                "unresolved",
+                                "skipped"
+                              ]
+                            },
+                            "district": {
+                              "type": "string",
+                              "enum": [
+                                "resolved",
+                                "unresolved",
+                                "skipped"
+                              ]
+                            },
+                            "locality": {
+                              "type": "string",
+                              "enum": [
+                                "resolved",
+                                "unresolved",
+                                "skipped"
+                              ]
+                            },
+                            "fullPostalAddress": {
+                              "type": "string",
+                              "enum": [
+                                "resolved",
+                                "unresolved",
+                                "skipped"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "countryId",
+                            "region",
+                            "district",
+                            "locality",
+                            "fullPostalAddress"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "path": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "countryId": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "region": {
+                                  "type": "string"
+                                },
+                                "district": {
+                                  "type": "string"
+                                },
+                                "locality": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "countryId",
+                                "region",
+                                "district",
+                                "locality"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "references": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "countryId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "regionId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "districtId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "localityId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "exclusiveMinimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "countryId",
+                                "regionId",
+                                "districtId",
+                                "localityId"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "fullPostalAddress": {
+                          "anyOf": [
+                            {
+                              "maxLength": 255,
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "isRestricted": {
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "checks",
+                        "path",
+                        "references",
+                        "fullPostalAddress",
+                        "isRestricted"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "contacts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          "type": {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          "masked": {
+                            "type": "string",
+                            "const": "••••"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "masked"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "outdatedNames": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "updateDates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                          },
+                          "isLatest": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "isLatest"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "firstUpdate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lastUpdate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "isRestricted",
+                    "geography",
+                    "contacts",
+                    "outdatedNames",
+                    "updateDates",
+                    "firstUpdate",
+                    "lastUpdate"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "partners": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "maxLength": 50
+                    },
+                    "existingPartnerId": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "decision": {
+                      "type": "string",
+                      "enum": [
+                        "reviewed",
+                        "automatic",
+                        "new"
+                      ]
+                    },
+                    "needsReview": {
+                      "type": "boolean"
+                    },
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "homeName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 50
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "legacyOid": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "slot": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 1
+                              },
+                              {
+                                "type": "number",
+                                "const": 2
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "homeName",
+                          "legacyOid"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "homeLinks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "legacyOid": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{24}$"
+                          },
+                          "slots": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "const": 1
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 2
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "legacyOid",
+                          "slots"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "selectedPositionSource": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "row": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "homeName": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 50
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "legacyOid": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-f0-9]{24}$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "slot": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "const": 1
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 2
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "row",
+                            "homeName",
+                            "legacyOid"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "position": {
+                      "anyOf": [
+                        {
+                          "maxLength": 150,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "affiliation": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contacts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          "type": {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          "masked": {
+                            "type": "string",
+                            "const": "••••"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "masked"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "existingPartnerId",
+                    "decision",
+                    "needsReview",
+                    "members",
+                    "homeLinks",
+                    "selectedPositionSource",
+                    "position",
+                    "affiliation",
+                    "contacts"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "blockingIssues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Z][A-Z0-9_]*(?:\\.[A-Z][A-Z0-9_]*)*$"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "warning"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 220
+                    },
+                    "field": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "homeName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 50
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "legacyOid": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "slot": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 1
+                              },
+                              {
+                                "type": "number",
+                                "const": 2
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "homeName",
+                          "legacyOid"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "memberCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "existingPartnerIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "existingPartnerCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "candidateCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "geographicCandidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "name": {
+                            "maxLength": 255,
+                            "type": "string"
+                          },
+                          "isRestricted": {
+                            "type": "boolean"
+                          },
+                          "parentId": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "isRestricted",
+                          "parentId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "existingHomeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "expectedHierarchy": {
+                      "type": "object",
+                      "properties": {
+                        "countryId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "regionId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "districtId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "localityId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "countryId",
+                        "regionId",
+                        "districtId",
+                        "localityId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 80
+                      }
+                    },
+                    "selectedSource": {
+                      "type": "object",
+                      "properties": {
+                        "row": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "homeName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 50
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "legacyOid": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{24}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "slot": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 1
+                            },
+                            {
+                              "type": "number",
+                              "const": 2
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "row",
+                        "homeName",
+                        "legacyOid"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedPartnerId": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "length": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "severity",
+                    "message",
+                    "field",
+                    "members",
+                    "memberCount",
+                    "existingPartnerIds"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "^[A-Z][A-Z0-9_]*(?:\\.[A-Z][A-Z0-9_]*)*$"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "warning"
+                      ]
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 220
+                    },
+                    "field": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "homeName": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 50
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "legacyOid": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{24}$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "slot": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 1
+                              },
+                              {
+                                "type": "number",
+                                "const": 2
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "homeName",
+                          "legacyOid"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "memberCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "existingPartnerIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "existingPartnerCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "candidateCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "geographicCandidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "name": {
+                            "maxLength": 255,
+                            "type": "string"
+                          },
+                          "isRestricted": {
+                            "type": "boolean"
+                          },
+                          "parentId": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "isRestricted",
+                          "parentId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "existingHomeIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "expectedHierarchy": {
+                      "type": "object",
+                      "properties": {
+                        "countryId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "regionId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "districtId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "localityId": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "countryId",
+                        "regionId",
+                        "districtId",
+                        "localityId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 80
+                      }
+                    },
+                    "selectedSource": {
+                      "type": "object",
+                      "properties": {
+                        "row": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "homeName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 50
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "legacyOid": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-f0-9]{24}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "slot": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "const": 1
+                            },
+                            {
+                              "type": "number",
+                              "const": 2
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "row",
+                        "homeName",
+                        "legacyOid"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "requestedPartnerId": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "length": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "severity",
+                    "message",
+                    "field",
+                    "members",
+                    "memberCount",
+                    "existingPartnerIds"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "issueTotals": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "warning"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "severity",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "homes": {
+                    "type": "object",
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "partners": {
+                    "type": "object",
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "blockingIssues": {
+                    "type": "object",
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "warnings": {
+                    "type": "object",
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "homes",
+                  "partners",
+                  "blockingIssues",
+                  "warnings"
+                ],
+                "additionalProperties": false
+              },
+              "eligibleForConfirmation": {
+                "type": "boolean"
+              },
+              "confirmation": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^cards-import-v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$",
+                    "readOnly": true
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "token",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "databaseValidation",
+              "geographicDraftsChecked",
+              "partnerSlotsChecked",
+              "counts",
+              "homes",
+              "partners",
+              "blockingIssues",
+              "warnings",
+              "issueTotals",
+              "pagination",
+              "eligibleForConfirmation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "homes-import.legacyHomeSourceSchema.input": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "object",
+            "properties": {
+              "$oid": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{24}$"
+              }
+            },
+            "required": [
+              "$oid"
+            ],
+            "additionalProperties": false
+          },
+          "homeName": {
+            "type": "string"
+          },
+          "officialName": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "noAddress": {
+            "type": "boolean"
+          },
+          "specialHome": {
+            "type": "boolean"
+          },
+          "acceptableForSchool": {
+            "type": "boolean"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "infoNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "countryId": {
+            "type": "number",
+            "const": 143
+          },
+          "region": {
+            "type": "string"
+          },
+          "district": {
+            "type": "string"
+          },
+          "locality": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "postalName": {
+            "type": "string"
+          },
+          "postalAddressPart": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "oldName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nameContact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nameContact2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "website": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vKontakte": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "instagram": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phoneNumber": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "otherContact": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerEmail": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerEmail2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerPhoneNumber": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerPhoneNumber2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerWhatsApp": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerWhatsApp2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerVKontakte": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerVKontakte2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerTelegramNickname": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerTelegramNickname2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerTelegramId": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerTelegramId2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerTelegramPhoneNumber": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerTelegramPhoneNumber2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerInstagram": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerInstagram2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerFacebook": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerFacebook2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerWebsite": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerWebsite2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerOtherContact": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerOtherContact2": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "officialWebsite": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "officialAddress": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "address": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "adminComment": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "dateLastUpdateClone": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "isDisabled": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "__v": {
+            "description": "The source contract permits any JSON value here."
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 4096
+                  },
+                  {
+                    "maxItems": 128,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4096
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "datesOfUpdates": {
+            "maxItems": 1024,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "$date": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "$numberLong": {
+                          "type": "string",
+                          "maxLength": 20,
+                          "pattern": "^-?(?:0|[1-9]\\d*)$"
+                        }
+                      },
+                      "required": [
+                        "$numberLong"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "$date"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "dateLastUpdate": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "$date": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "$numberLong": {
+                            "type": "string",
+                            "maxLength": 20,
+                            "pattern": "^-?(?:0|[1-9]\\d*)$"
+                          }
+                        },
+                        "required": [
+                          "$numberLong"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "$date"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "_id",
+          "homeName",
+          "officialName",
+          "isActive",
+          "noAddress",
+          "specialHome",
+          "acceptableForSchool",
+          "region",
+          "district",
+          "locality",
+          "postalCode",
+          "postalName"
         ],
         "additionalProperties": false
       },
@@ -29767,7 +33670,6 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                   "description": "The server normalizes this value before applying these constraints."
                 }
               },
@@ -30083,7 +33985,6 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                   "description": "The server normalizes this value before applying these constraints."
                 }
               },
@@ -34048,7 +37949,6 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                           "description": "The server normalizes this value before applying these constraints."
                         }
                       },
@@ -44509,7 +48409,6 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                   "description": "The server normalizes this value before applying these constraints."
                 }
               },
@@ -44853,7 +48752,6 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                           "description": "The server normalizes this value before applying these constraints."
                         }
                       },
@@ -45676,7 +49574,6 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                   "description": "The server normalizes this value before applying these constraints."
                 }
               },
@@ -48712,7 +52609,6 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                   "description": "The server normalizes this value before applying these constraints."
                 }
               },
@@ -49042,7 +52938,6 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                           "description": "The server normalizes this value before applying these constraints."
                         }
                       },
@@ -49977,7 +53872,6 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "pattern": "^(https?:\\/\\/)?([a-z0-9-]+\\.)+[a-z]{2,}(\\/.*)?$",
                   "description": "The server normalizes this value before applying these constraints."
                 }
               },

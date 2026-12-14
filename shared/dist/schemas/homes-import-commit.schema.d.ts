@@ -1,0 +1,72 @@
+import { z } from 'zod';
+export declare const homesImportCommitCountsSchema: z.ZodObject<{
+    homes: z.ZodNumber;
+    addresses: z.ZodNumber;
+    homeContacts: z.ZodNumber;
+    outdatedNames: z.ZodNumber;
+    updateDates: z.ZodNumber;
+    newPartners: z.ZodNumber;
+    reusedPartners: z.ZodNumber;
+    partnerContacts: z.ZodNumber;
+    coordinations: z.ZodNumber;
+    homeSearchRows: z.ZodNumber;
+    partnerSearchRows: z.ZodNumber;
+    exclusions: z.ZodNumber;
+}, z.core.$strict>;
+export declare const homesImportCommitResponseSchema: z.ZodObject<{
+    data: z.ZodObject<{
+        receipt: z.ZodObject<{
+            id: z.ZodUUID;
+            actorUserId: z.ZodNumber;
+            completedAt: z.ZodISODateTime;
+            policyVersion: z.ZodNumber;
+            recordCount: z.ZodNumber;
+            outcome: z.ZodLiteral<"committed">;
+            correlationId: z.ZodUUID;
+            entityType: z.ZodLiteral<"homes">;
+        }, z.core.$strict>;
+        counts: z.ZodObject<{
+            homes: z.ZodNumber;
+            addresses: z.ZodNumber;
+            homeContacts: z.ZodNumber;
+            outdatedNames: z.ZodNumber;
+            updateDates: z.ZodNumber;
+            newPartners: z.ZodNumber;
+            reusedPartners: z.ZodNumber;
+            partnerContacts: z.ZodNumber;
+            coordinations: z.ZodNumber;
+            homeSearchRows: z.ZodNumber;
+            partnerSearchRows: z.ZodNumber;
+            exclusions: z.ZodNumber;
+        }, z.core.$strict>;
+        replayed: z.ZodBoolean;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export declare const homesImportReceiptResponseSchema: z.ZodObject<{
+    data: z.ZodObject<{
+        receipt: z.ZodObject<{
+            id: z.ZodUUID;
+            actorUserId: z.ZodNumber;
+            completedAt: z.ZodISODateTime;
+            policyVersion: z.ZodNumber;
+            recordCount: z.ZodNumber;
+            outcome: z.ZodLiteral<"committed">;
+            correlationId: z.ZodUUID;
+            entityType: z.ZodLiteral<"homes">;
+        }, z.core.$strict>;
+        counts: z.ZodObject<{
+            homes: z.ZodNumber;
+            addresses: z.ZodNumber;
+            homeContacts: z.ZodNumber;
+            outdatedNames: z.ZodNumber;
+            updateDates: z.ZodNumber;
+            newPartners: z.ZodNumber;
+            reusedPartners: z.ZodNumber;
+            partnerContacts: z.ZodNumber;
+            coordinations: z.ZodNumber;
+            homeSearchRows: z.ZodNumber;
+            partnerSearchRows: z.ZodNumber;
+            exclusions: z.ZodNumber;
+        }, z.core.$strict>;
+    }, z.core.$strict>;
+}, z.core.$strict>;

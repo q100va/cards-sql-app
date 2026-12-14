@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isWebsiteUrl } from './website-url.js';
 
 export const positiveInt = z.number().int().positive();
 
@@ -158,12 +159,7 @@ export const facebookSchema = z.preprocess(
 
 export const websiteSchema = z.preprocess(
   toTrim,
-  z
-    .string()
-    .regex(
-      /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i,
-      'Invalid website URL',
-    ),
+  z.string().refine(isWebsiteUrl, 'Invalid website URL'),
 );
 
 export const otherContactSchema = z.preprocess(

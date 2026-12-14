@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { PARTNER_DETAILS_INCLUDE } from '../controllers/home-partner-details.js';
 import { Op, Sequelize } from 'sequelize';
 import {
   Country,
@@ -44,63 +45,6 @@ import {
 } from '../controllers/ctrl-apply-owner-updates.js';
 
 const router = Router();
-
-const PARTNER_DETAILS_INCLUDE = [
-  {
-    model: PartnerContact,
-    as: 'contacts',
-    attributes: ['id', 'type', 'content', 'isRestricted'],
-  },
-  {
-    model: PartnerAddress,
-    as: 'addresses',
-    attributes: ['id', 'isRestricted'],
-    include: [
-      { model: Country, attributes: ['id', 'name'] },
-      { model: Region, attributes: ['id', 'shortName', 'name'] },
-      { model: District, attributes: ['id', 'shortName', 'name'] },
-      { model: Locality, attributes: ['id', 'shortName', 'name'] },
-    ],
-  },
-  {
-    model: HomeCoordination,
-    as: 'coordinations',
-    attributes: [
-      'id',
-      'homeId',
-      'partnerId',
-      'isRecoverable',
-      'isRestricted',
-    ],
-    include: [
-      {
-        model: Home,
-        as: 'home',
-        attributes: ['homeName', 'isRestricted', 'isClose'],
-        include: [
-          {
-            model: HomeAddress,
-            as: 'addresses',
-            attributes: ['id'],
-            where: { isRestricted: false },
-            required: false,
-            include: [
-              {
-                model: Region,
-                attributes: ['shortName'],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    model: PartnerOutdatedName,
-    as: 'outdatedNames',
-    attributes: ['id', 'firstName', 'patronymic', 'lastName'],
-  },
-];
 
 async function refreshPartnerSearch(partnerId, transaction) {
   const partner = await Partner.findByPk(partnerId, {

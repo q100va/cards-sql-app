@@ -1,7 +1,7 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
@@ -40,6 +40,10 @@ describe('FileService download diagnostic identity', () => {
           provideHttpClientTesting(), provideTranslateService(), MessageService,
         ],
       });
+      const translate = TestBed.inject(TranslateService);
+      const missingTemplate = 'The requested template is unavailable.';
+      translate.setTranslation('en', { ERRORS: { FILE: { NOT_FOUND: missingTemplate } } });
+      translate.use('en');
       const logger = TestBed.inject(ClientLoggerService);
       const logError = spyOn(logger, 'error').and.callThrough();
       const toast = spyOn(TestBed.inject(MessageService), 'add');
@@ -83,7 +87,7 @@ describe('FileService download diagnostic identity', () => {
       });
       expect(toast).toHaveBeenCalledOnceWith({
         severity: 'error', summary: 'TOAST.ERROR', sticky: true,
-        detail: `${scenario.json ? 'ERRORS.FILE.NOT_FOUND' : 'ERRORS.SERVER'} (ID: download-request)`,
+        detail: `${scenario.json ? missingTemplate : 'ERRORS.SERVER'} (ID: download-request)`,
       });
 
       hooks.flushInterval();

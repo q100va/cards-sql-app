@@ -46,6 +46,13 @@ Thumbs.db
 .env
 .env.test
 
+# Private legacy exports. Keep synthetic import fixtures in the test suite.
+houses.json
+houses_12_3_2026.json
+houses_contacts_iof.json
+houses_contacts_iof(*).json
+/private-imports/
+
 # xlsx file
 /public/archive
 *.xlsx

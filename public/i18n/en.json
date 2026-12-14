@@ -1665,6 +1665,9 @@
     "IMPORT_USERS": {
       "NAME": "Import users"
     },
+    "IMPORT_HOMES": {
+      "NAME": "Import homes and partners"
+    },
     "BULK_CREATE": {
       "NAME": "Create a list"
     },

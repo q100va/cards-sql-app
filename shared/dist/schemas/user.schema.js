@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isWebsiteUrl } from './website-url.js';
 import { currentPasswordSchema } from './auth.schema.js';
 import { toTrim, emptyToNull, toLowerTrim, keepE164Chars, keepE164CharsNullable, nonEmptyString, nonEmptyTrim, nonEmptyTrimMax, positiveInt, nullableInt, nullableIsoDate, intOptArray, positiveIntParam, } from './common.schema.js';
 import { emailSchema, facebookSchema, instagramSchema, otherContactSchema, phoneNumberSchema, telegramIdSchema, telegramNicknameSchema, vKontakteSchema, websiteSchema, } from './common.schema.js';
@@ -99,10 +100,7 @@ export const facebookControlSchema = z.preprocess(emptyToNull, z
     .string()
     .regex(/^[A-Za-z0-9_.]{5,}$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT')
     .nullable());
-export const websiteControlSchema = z.preprocess(emptyToNull, z
-    .string()
-    .regex(/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i, 'Invalid website URL')
-    .nullable());
+export const websiteControlSchema = z.preprocess(emptyToNull, z.string().refine(isWebsiteUrl, 'Invalid website URL').nullable());
 export const otherContactControlSchema = z.preprocess(emptyToNull, z.string().max(256, { message: 'FORM_VALIDATION.TOO_LONG_256' }).nullable());
 /* ===================== Contacts (draft / ordered / optional) ===================== */
 // Draft

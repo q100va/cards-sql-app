@@ -246,6 +246,7 @@ describe('partners API', () => {
 
     expect(search).not.toBeNull();
     expect(search.content).toContain('Alice');
+    expect(search.content).toContain(home.homeName);
   });
 
   test('returns partner details by id', async () => {

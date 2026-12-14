@@ -189,6 +189,9 @@ export const usersImportIpLimiter = buildLimiter({
   duration: 60,
 });
 
+export const homesImportActorLimiter = buildLimiter({ keyPrefix: 'homes-import-preview:actor', points: 12, duration: 60 });
+export const homesImportIpLimiter = buildLimiter({ keyPrefix: 'homes-import-preview:ip', points: 60, duration: 60 });
+
 export function loginKey(userName) {
   return String(userName ?? '')
     .trim()

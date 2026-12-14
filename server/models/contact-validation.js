@@ -1,4 +1,5 @@
 import CustomError from '../shared/customError.js';
+import { isWebsiteUrl } from '../../shared/dist/schemas/website-url.js';
 
 const EMAIL =
   /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -24,8 +25,7 @@ const INSTAGRAM =
 const FACEBOOK =
   /^[A-Za-z0-9_.]{5,}$/;
 
-const WEBSITE =
-  /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i;
+const WEBSITE = { test: isWebsiteUrl };
 
 function phoneExpression(value) {
   return value.startsWith('+7')

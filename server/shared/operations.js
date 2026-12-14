@@ -16,6 +16,7 @@ export const objects = [
 ];
 
 export const IMPORT_USERS_OPERATION = 'IMPORT_USERS';
+export const IMPORT_HOMES_OPERATION = 'IMPORT_HOMES';
 
 export const OPERATION_FLAG = {
   FULL: 'FULL',
@@ -832,6 +833,14 @@ export const MANAGED_OPERATIONS = [
     accessToAllOps: false,
     operationName: 'OPS.IMPORT_USERS.NAME',
     description: 'Preview and import users from a legacy export',
+    objectName: 'OBJECT.DATA_IMPORT',
+  },
+  {
+    operation: IMPORT_HOMES_OPERATION,
+    object: 'data-import',
+    accessToAllOps: false,
+    operationName: 'OPS.IMPORT_HOMES.NAME',
+    description: 'Preview an import of homes and partners from a legacy export',
     objectName: 'OBJECT.DATA_IMPORT',
   },
 ];

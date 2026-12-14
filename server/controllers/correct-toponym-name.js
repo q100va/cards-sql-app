@@ -5,47 +5,47 @@ const ADDRESS_TYPES = {
     {
       name: "городской округ город-курорт",
       shortName: "г.о. город-курорт",
-      re: /городской округ город-курорт/i,
+      re: /(?<![\p{L}\p{N}-])городской округ города?-курорта?(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "городской округ город",
       shortName: "г.о. город",
-      re: /городской округ город/i,
+      re: /(?<![\p{L}\p{N}-])городской округ города?(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "городской округ",
       shortName: "г.о.",
-      re: /городской округ/i,
+      re: /(?<![\p{L}\p{N}-])городской округ(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "муниципальный район",
       shortName: "м.р-н",
-      re: /муниципальный район/i,
+      re: /(?<![\p{L}\p{N}-])муниципальный район(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "район",
       shortName: "р-н",
-      re: /район/i,
+      re: /(?<![\p{L}\p{N}-])район(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "муниципальный округ",
       shortName: "м.о.",
-      re: /муниципальный округ/i,
+      re: /(?<![\p{L}\p{N}-])муниципальный округ(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "муниципальное образование город",
       shortName: "м.о. город",
-      re: /муниципальное образование город/i,
+      re: /(?<![\p{L}\p{N}-])муниципальное образование города?(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "муниципальное образование",
       shortName: "м.о.",
-      re: /муниципальное образование/i,
+      re: /(?<![\p{L}\p{N}-])муниципальное образование(?![\p{L}\p{N}-])/iu,
     },
     {
       name: "город",
       shortName: "г.",
-      re: /город/i,
+      re: /(?<![\p{L}\p{N}-])город(?![\p{L}\p{N}-])/iu,
     },
   ],
 
@@ -252,6 +252,8 @@ function normalizeName(value) {
     .trim();
 }
 
+export { normalizeName as normalizeToponymName };
+
 function normalizeType(value) {
   return normalizeName(value)
     ?.toLowerCase();
@@ -294,11 +296,7 @@ export function correctDistrictName(
   let shortName;
 
   for (const addressType of addressTypes) {
-    if (
-      normalizedName
-        .toLowerCase()
-        .includes(addressType.name)
-    ) {
+    if (addressType.re.test(normalizedName)) {
       name =
         `${normalizedName
           .replace(addressType.re, "")

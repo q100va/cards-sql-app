@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isWebsiteUrl } from './website-url.js';
 import { toTrim, emptyToNull, keepE164Chars, keepE164CharsNullable, nonEmptyString, nonEmptyTrimMax, positiveInt, nullableInt, nullableIsoDate, intOptArray, emailSchema, facebookSchema, instagramSchema, otherContactSchema, phoneNumberSchema, telegramIdSchema, telegramNicknameSchema, vKontakteSchema, websiteSchema, draftAddressSchema, addressSchema, contactType, optionalContactsSchema, changingContactsSchema, outdatedNameItemSchema, outdatedAddressItemSchema, positiveIntParam, } from './common.schema.js';
 import { PARTNER_AFFILIATION } from '../constants/partners.js';
 const partnerAffiliationSchema = z.union([
@@ -96,10 +97,7 @@ export const facebookControlSchema = z.preprocess(emptyToNull, z
     .string()
     .regex(/^[A-Za-z0-9_.]{5,}$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT')
     .nullable());
-export const websiteControlSchema = z.preprocess(emptyToNull, z
-    .string()
-    .regex(/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i, 'FORM_VALIDATION.CONTACT.INVALID_URL')
-    .nullable());
+export const websiteControlSchema = z.preprocess(emptyToNull, z.string().refine(isWebsiteUrl, 'FORM_VALIDATION.CONTACT.INVALID_URL').nullable());
 export const otherContactControlSchema = z.preprocess(emptyToNull, z.string().max(256, { message: 'FORM_VALIDATION.TOO_LONG_256' }).nullable());
 /* ===================== Contacts (draft / ordered / optional) ===================== */
 // Draft

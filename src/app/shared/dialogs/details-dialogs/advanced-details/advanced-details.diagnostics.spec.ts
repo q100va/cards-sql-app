@@ -1,5 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
 import { of } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
@@ -27,6 +28,7 @@ describe('AdvancedDetails error diagnostic privacy', () => {
   let http: HttpTestingController;
   let logError: jasmine.Spy<ClientLoggerService['error']>;
   let toast: jasmine.Spy<MessageService['add']>;
+  const invalidSchemaMessage = 'Invalid response data format.';
 
   beforeEach(async () => {
     hooks = new ClientLoggerTestHarness();
@@ -37,6 +39,9 @@ describe('AdvancedDetails error diagnostic privacy', () => {
         { provide: AuthService, useValue: { currentUser$: of(resetActor) } satisfies Pick<AuthService, 'currentUser$'> },
       ],
     }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { ERRORS: { INVALID_SCHEMA: invalidSchemaMessage } });
+    translate.use('en');
     spyOn(TestBed.inject(RoleService), 'getRolesNamesList').and.returnValue(of({ data: [] }));
     spyOn(TestBed.inject(AddressService), 'getListOfToponyms').and.returnValue(of({ data: [] }));
     spyOn(TestBed.inject(HomeService), 'getPotentialHomesPickList').and.returnValue(of([]));
@@ -68,7 +73,7 @@ describe('AdvancedDetails error diagnostic privacy', () => {
     const emitted = JSON.stringify({ calls: logError.calls.allArgs(), batch });
     for (const value of Object.values(sensitive)) expect(emitted).not.toContain(value);
     expect(toast).toHaveBeenCalledOnceWith({
-      severity: 'error', summary: 'TOAST.ERROR', detail: 'ERRORS.INVALID_SCHEMA', sticky: true,
+      severity: 'error', summary: 'TOAST.ERROR', detail: invalidSchemaMessage, sticky: true,
     });
     transport.flush(null, { status: 204, statusText: 'No Content' });
   }

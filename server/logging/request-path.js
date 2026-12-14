@@ -1,10 +1,15 @@
 export const VOLUNTEERS_API_PATH = '/api/volunteers';
 export const CONTACT_SEARCH_ROUTE = '/search-contacts/:q';
 const usersImportNamespace = '/api/users/import';
+const homesImportNamespace = '/api/homes/import';
 export const USERS_IMPORT_PREVIEW_PATH = `${usersImportNamespace}/preview`;
 export const USERS_IMPORT_COMMIT_PATH = `${usersImportNamespace}/commit`;
 export const USERS_IMPORT_RECEIPT_PATH = `${usersImportNamespace}/receipt`;
-const importPaths = new Set([USERS_IMPORT_PREVIEW_PATH, USERS_IMPORT_COMMIT_PATH, USERS_IMPORT_RECEIPT_PATH]);
+export const HOMES_IMPORT_PREVIEW_PATH = `${homesImportNamespace}/preview`;
+export const HOMES_IMPORT_COMMIT_PATH = `${homesImportNamespace}/commit`;
+export const HOMES_IMPORT_RECEIPT_PATH = `${homesImportNamespace}/receipt`;
+const importPaths = new Set([USERS_IMPORT_PREVIEW_PATH, USERS_IMPORT_COMMIT_PATH, USERS_IMPORT_RECEIPT_PATH,
+  HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH]);
 const contactNamespace = VOLUNTEERS_API_PATH + '/search-contacts';
 const contactPath = /\/api\/volunteers\/search-contacts(?=\/|\?|$)/i;
 
@@ -27,10 +32,19 @@ export function isUsersImportRequest(req) {
   return /^\/api\/users\/import(?:\/|$)/i.test(path);
 }
 
+export function isPrivateImportRequest(req) {
+  const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '');
+  return /^\/api\/(?:users|homes)\/import(?:\/|$)/i.test(path);
+}
+
+export function importFailureMessage(req) {
+  return isUsersImportRequest(req) ? 'Users import request failed' : 'Homes import request failed';
+}
+
 export function requestLogPath(req) {
-  if (isUsersImportRequest(req)) {
+  if (isPrivateImportRequest(req)) {
     const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '').toLowerCase().replace(/\/$/, '');
-    return importPaths.has(path) ? path : usersImportNamespace;
+    return importPaths.has(path) ? path : isUsersImportRequest(req) ? usersImportNamespace : homesImportNamespace;
   }
   if (!isContactSearchRequest(req)) return originalPath(req);
   // Pino serializes request bindings before Express selects the route.

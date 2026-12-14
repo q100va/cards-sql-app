@@ -9,20 +9,35 @@ export function digest(value) {
   return createHash('sha256').update(value).digest('hex');
 }
 
-export function confirmationContext(database) {
-  const secret = process.env.USERS_IMPORT_CONFIRMATION_KEY;
-  const deploymentId = process.env.USERS_IMPORT_DEPLOYMENT_ID;
-  const otherSecrets = [process.env.PASSWORD_PEPPER, process.env.JWT_ACCESS_SECRET, process.env.JWT_REFRESH_SECRET];
+export function importEnvironment(database, deploymentId) {
+  return digest(JSON.stringify([deploymentId, database.host, database.port ?? 5432, database.database]));
+}
+
+export function homesImportEnvironment(database) {
+  const deploymentId = process.env.HOMES_IMPORT_DEPLOYMENT_ID;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(deploymentId ?? '')) {
+    throw new CustomError('ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE', 503);
+  }
+  return importEnvironment(database, deploymentId);
+}
+
+export function confirmationContext(database, entity = 'users') {
+  const homes = entity === 'homes';
+  const secret = homes ? process.env.HOMES_IMPORT_CONFIRMATION_KEY : process.env.USERS_IMPORT_CONFIRMATION_KEY;
+  const deploymentId = homes ? process.env.HOMES_IMPORT_DEPLOYMENT_ID : process.env.USERS_IMPORT_DEPLOYMENT_ID;
+  const errorCode = homes ? 'ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE' : 'ERRORS.USERS_IMPORT.CONFIRMATION_UNAVAILABLE';
+  const otherSecrets = [process.env.PASSWORD_PEPPER, process.env.JWT_ACCESS_SECRET, process.env.JWT_REFRESH_SECRET,
+    ...(homes ? [process.env.USERS_IMPORT_CONFIRMATION_KEY] : [])];
   if (!/^[A-Za-z0-9_-]{43}$/.test(secret ?? '') ||
       otherSecrets.includes(secret) ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(deploymentId ?? '')) {
-    throw new CustomError('ERRORS.USERS_IMPORT.CONFIRMATION_UNAVAILABLE', 503);
+    throw new CustomError(errorCode, 503);
   }
   const key = Buffer.from(secret, 'base64url');
   if (key.toString('base64url') !== secret) {
-    throw new CustomError('ERRORS.USERS_IMPORT.CONFIRMATION_UNAVAILABLE', 503);
+    throw new CustomError(errorCode, 503);
   }
-  const environment = digest(JSON.stringify([deploymentId, database.host, database.port ?? 5432, database.database]));
+  const environment = importEnvironment(database, deploymentId);
   return { key, environment };
 }
 
@@ -37,12 +52,13 @@ export function issueConfirmation(context, binding, reviewedState) {
   return { token: `${input}.${sign(input, context.key)}`, expiresAt: new Date(expiresAt).toISOString() };
 }
 
-export function rejectExpired(expiresAt) {
-  if (expiresAt <= Date.now()) throw new CustomError('ERRORS.USERS_IMPORT.CONFIRMATION_EXPIRED', 409);
+export function rejectExpired(expiresAt, errors = 'ERRORS.USERS_IMPORT') {
+  if (expiresAt <= Date.now()) throw new CustomError(`${errors}.CONFIRMATION_EXPIRED`, 409);
 }
 
 export function verifyConfirmation(context, token, binding) {
-  const invalid = () => new CustomError('ERRORS.USERS_IMPORT.INVALID_CONFIRMATION', 400);
+  const errors = binding.entityType === 'homes' ? 'ERRORS.HOMES_IMPORT' : 'ERRORS.USERS_IMPORT';
+  const invalid = () => new CustomError(`${errors}.INVALID_CONFIRMATION`, 400);
   if (typeof token !== 'string' || token.length > 1024 || !tokenPattern.test(token)) throw invalid();
   const [, payload, signature] = token.split('.');
   if (!timingSafeEqual(Buffer.from(signature), Buffer.from(sign(`${format}.${payload}`, context.key)))) throw invalid();
@@ -59,8 +75,8 @@ export function verifyConfirmation(context, token, binding) {
     throw invalid();
   }
   if (claims.policyVersion !== binding.policyVersion) {
-    throw new CustomError('ERRORS.USERS_IMPORT.STALE_PREVIEW', 409);
+    throw new CustomError(`${errors}.STALE_PREVIEW`, 409);
   }
-  rejectExpired(claims.expiresAt);
+  rejectExpired(claims.expiresAt, errors);
   return claims;
 }
