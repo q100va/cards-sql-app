@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { isUsersImportRequest } from '../logging/request-path.js';
+import { isPrivateImportRequest } from '../logging/request-path.js';
 
 const HEADERS = [
   'x-request-id',
@@ -34,7 +34,7 @@ export function correlationId() {
   return (req, res, next) => {
     // Reuse a safe upstream request ID or generate a new one.
     const correlationId =
-      (isUsersImportRequest(req) ? null : getIncomingId(req)) ??
+      (isPrivateImportRequest(req) ? null : getIncomingId(req)) ??
       randomUUID();
 
     req.correlationId =

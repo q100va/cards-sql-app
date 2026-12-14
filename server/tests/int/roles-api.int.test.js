@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 
 import { Role, RolePermission } from '../../models/index.js';
 
-import { IMPORT_USERS_OPERATION, MANAGED_OPERATIONS as OPERATIONS, OPERATIONS as bootstrapOperations,
+import { IMPORT_HOMES_OPERATION, IMPORT_USERS_OPERATION, MANAGED_OPERATIONS as OPERATIONS, OPERATIONS as bootstrapOperations,
   isAdministratorOnlyOperation } from '../../shared/operations.js';
 import { syncAllRolesPermissions, syncRolePermissionsFor } from '../../controllers/sync-permissions.js';
 
@@ -134,18 +134,18 @@ describe('roles API', () => {
     expect(await RolePermission.findOne({ where: { roleId: role.id, name: 'EDIT_ROLE' } })).toMatchObject({ access: true });
   });
 
-  test('syncs import access off and requires an explicit Roles UI grant', async () => {
+  test.each([IMPORT_USERS_OPERATION, IMPORT_HOMES_OPERATION])('syncs %s off and requires an explicit Roles UI grant', async code => {
     const target = await createRole();
     const { role: admin, token } = await createAuthorizedRole(['EDIT_ROLE', 'VIEW_LIMITED_ROLES_LIST']);
     const endpoint = '/api/roles/update-role-access';
-    const importAccess = () => RolePermission.findOne({ where: { roleId: target.id, name: IMPORT_USERS_OPERATION } });
+    const importAccess = () => RolePermission.findOne({ where: { roleId: target.id, name: code } });
     const usersGroup = OPERATIONS.find(operation => operation.operation === 'ALL_OPS_USERS');
 
-    expect(bootstrapOperations.some(operation => operation.operation === IMPORT_USERS_OPERATION)).toBe(false);
+    expect(bootstrapOperations.some(operation => operation.operation === code)).toBe(false);
     await syncRolePermissionsFor(target.id);
     expect(await importAccess()).toMatchObject({ access: false, disabled: false });
     const roles = await auth(global.api.get('/api/roles/get-roles'), token).expect(200);
-    const importOperation = roles.body.data.operations.find(operation => operation.operation === IMPORT_USERS_OPERATION);
+    const importOperation = roles.body.data.operations.find(operation => operation.operation === code);
     expect(importOperation).toMatchObject({ object: 'data-import', accessToAllOps: false });
 
     await auth(global.api.patch(endpoint), token).send({
@@ -161,12 +161,12 @@ describe('roles API', () => {
       access: true, roleId: admin.id, operation: importOperation,
     }).expect(200);
     await syncRolePermissionsFor(admin.id);
-    expect(await RolePermission.findOne({ where: { roleId: admin.id, name: IMPORT_USERS_OPERATION } }))
+    expect(await RolePermission.findOne({ where: { roleId: admin.id, name: code } }))
       .toMatchObject({ access: true });
     await auth(global.api.patch(endpoint), token).send({
       access: false, roleId: admin.id, operation: importOperation,
     }).expect(200);
-    expect(await RolePermission.findOne({ where: { roleId: admin.id, name: IMPORT_USERS_OPERATION } }))
+    expect(await RolePermission.findOne({ where: { roleId: admin.id, name: code } }))
       .toMatchObject({ access: false });
     expect(await importAccess()).toMatchObject({ access: false });
   });

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { HOME_DETAILS_INCLUDE } from '../controllers/home-partner-details.js';
 import { Op, Sequelize } from 'sequelize';
 import {
   Country,
@@ -44,78 +45,6 @@ import { applyOwnerUpdates } from '../controllers/ctrl-apply-owner-updates.js';
 import { syncRecipientsAfterHomeUpdate } from '../controllers/ctrl-sync-recipients.js';
 
 const router = Router();
-
-const HOME_DETAILS_INCLUDE = [
-  {
-    model: HomeContact,
-    as: 'contacts',
-    attributes: ['id', 'type', 'content', 'isRestricted'],
-  },
-  {
-    model: HomeAddress,
-    as: 'addresses',
-    attributes: [
-      'id',
-      'isRestricted',
-      'isRecoverable',
-      'postalName',
-      'postalCode',
-      'postalAddressPart',
-      'fullPostalAddress',
-    ],
-    include: [
-      {
-        model: Country,
-        attributes: ['id', 'name'],
-      },
-      {
-        model: Region,
-        attributes: ['id', 'shortName'],
-      },
-      {
-        model: District,
-        attributes: ['id', 'shortName'],
-      },
-      {
-        model: Locality,
-        attributes: ['id', 'shortName'],
-      },
-    ],
-  },
-  {
-    model: HomeOutdatedName,
-    as: 'outdatedNames',
-    attributes: ['id', 'officialName'],
-  },
-  {
-    model: HomeCoordination,
-    as: 'coordinations',
-    attributes: ['id', 'partnerId', 'homeId', 'isRecoverable', 'isRestricted'],
-    include: [
-      {
-        model: Partner,
-        as: 'partner',
-        attributes: ['firstName', 'patronymic', 'lastName'],
-        include: [
-          {
-            model: PartnerContact,
-            as: 'contacts',
-            where: { isRestricted: false },
-            attributes: ['id', 'type', 'content', 'isRestricted'],
-            required: false,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    model: HomeUpdateDate,
-    as: 'updateDates',
-    attributes: ['date'],
-    where: { isLatest: true },
-    required: false,
-  },
-];
 
 async function refreshHomeSearch(homeId, transaction) {
   const home = await Home.findByPk(homeId, {

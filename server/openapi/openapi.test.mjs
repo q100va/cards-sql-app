@@ -93,6 +93,33 @@ test('binds import documentation to the raw upload and one-time disclosure statu
   assert.match(receipt.description, /may still commit/);
 });
 
+test('documents the private Homes preview and commit uploads and protected receipt recovery', () => {
+  const preview = document.paths['/api/homes/import/preview'].post;
+  assert.deepEqual(preview.security, [{ bearerAuth: [] }]);
+  assert.equal(preview['x-administrator-only'], true);
+  assert.deepEqual(preview['x-permissions'].codes, ['IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER']);
+  assert.equal(preview.requestBody['x-max-upload-bytes'], 2097152);
+  assert.equal(preview.requestBody['x-max-json-depth'], 16);
+  assert.equal(preview.requestBody.content['application/json'].schema.maxItems, 1000);
+  assert.deepEqual(preview.parameters.filter(parameter => parameter.in === 'query').map(parameter => parameter.name),
+    ['homeOffset', 'partnerOffset', 'issueOffset']);
+  for (const response of Object.values(preview.responses)) assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+  assert.equal(preview.responses[422].content['application/json'].schema.$ref, '#/components/schemas/PrivateError');
+  const commit = document.paths['/api/homes/import/commit'].post;
+  assert.deepEqual(commit.requestBody, preview.requestBody);
+  assert.equal(commit.responses[200].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, true);
+  assert.equal(commit.responses[201].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, false);
+  assert.deepEqual(Object.keys(document.paths).filter(path => path.startsWith('/api/homes/import/')).sort(),
+    ['commit', 'preview', 'receipt'].map(route => '/api/homes/import/' + route));
+  for (const route of ['commit', 'receipt']) {
+    const operation = document.paths['/api/homes/import/' + route].post;
+    assert.deepEqual(operation['x-permissions'], preview['x-permissions']);
+    assert.equal(operation['x-administrator-only'], true);
+    assert.ok(operation.parameters.some(parameter => parameter.name === 'Idempotency-Key' && parameter.required));
+    for (const response of Object.values(operation.responses)) assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+  }
+});
+
 test('serves local docs only when explicitly enabled in development', async () => {
   const previous = [process.env.NODE_ENV, process.env.OPENAPI_UI_ENABLED];
   const app = express();

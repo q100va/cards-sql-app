@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { InProgressComponent } from './in-progress.component';
 
@@ -8,7 +9,8 @@ describe('InProgressComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [InProgressComponent]
+      imports: [InProgressComponent],
+      providers: [provideTranslateService()],
     })
     .compileComponents();
 

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isWebsiteUrl } from './website-url.js';
 import {
   toTrim,
   emptyToNull,
@@ -239,13 +240,7 @@ export const facebookControlSchema = z.preprocess(
 
 export const websiteControlSchema = z.preprocess(
   emptyToNull,
-  z
-    .string()
-    .regex(
-      /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i,
-      'Invalid website URL',
-    )
-    .nullable(),
+  z.string().refine(isWebsiteUrl, 'Invalid website URL').nullable(),
 );
 
 export const otherContactControlSchema = z.preprocess(

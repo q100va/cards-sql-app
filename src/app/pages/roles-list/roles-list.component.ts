@@ -30,7 +30,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../services/auth.service';
 import { RoleAccess } from '../../../../shared/schemas/role.schema';
 import { HasOpDirective } from '../../directives/has-op.directive';
-import { ADMINISTRATOR_ROLE_NAME, isOrdinaryMatrixPermissionLocked, reservedAdministrativeOperations } from '../../../../shared/constants/administration';
+import { ADMINISTRATOR_ROLE_NAME, isOrdinaryMatrixPermissionLocked, optInAdministrativeOperations, reservedAdministrativeOperations } from '../../../../shared/constants/administration';
 
 @Component({
   selector: 'app-roles-list',
@@ -82,7 +82,7 @@ export class RolesListComponent implements OnInit {
     if (this.isFixedOrdinaryPermission(operation, access.roleId)) return true;
     if (!reservedAdministrativeOperations.has(operation.operation)) return access.disabled;
     return this.isAdministratorRole(access.roleId)
-      ? operation.operation !== 'IMPORT_USERS' && access.access : !access.access;
+      ? !optInAdministrativeOperations.has(operation.operation) && access.access : !access.access;
   }
 
   protected isAccessChecked(operation: Operation, access: RoleAccess): boolean {

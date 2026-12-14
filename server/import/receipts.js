@@ -17,14 +17,15 @@ export function safeImportReceipt(receipt) {
     correlationId, outcome: 'committed' };
 }
 
-export async function recordImportSuccess(request, recordCount, correlationId, transaction) {
+export async function recordImportSuccess(request, recordCount, correlationId, transaction, counts) {
   const receipt = await ImportReceipt.create({
     ...request, id: randomUUID(), completedAt: new Date(), recordCount, correlationId,
   }, { transaction, skipAudit: true });
   await AuditLog.create({
     action: 'create', model: 'import_receipts', entityId: receipt.id,
     actorUserId: receipt.actorUserId, correlationId,
-    diff: { event: 'import_completed', entityType: receipt.entityType, recordCount, outcome: 'committed' },
+    diff: { event: 'import_completed', entityType: receipt.entityType, recordCount, outcome: 'committed',
+      ...(counts && { policyVersion: receipt.policyVersion, counts }) },
   }, { transaction });
   return safeImportReceipt(receipt);
 }

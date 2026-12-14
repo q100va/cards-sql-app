@@ -1,6 +1,8 @@
 import { Op } from 'sequelize';
-import { District, Locality, Region } from "../models/index.js";
 import CustomError from '../shared/customError.js';
+import { formFullPostAddress } from './form-full-post-address.js';
+
+export { formFullPostAddress } from './form-full-post-address.js';
 
 export function fullName(row) {
   const firstName = row['firstName'] ?? '';
@@ -26,48 +28,6 @@ export function collectFlatContacts(draftContacts = {}) {
     }
   }
   return rows;
-}
-
-export async function formFullPostAddress(address, transaction) {
-  const region = await Region.findOne({
-    where: { id: address.regionId },
-    attributes: ['shortName'],
-    transaction,
-  });
-
-  const district = await District.findOne({
-    where: { id: address.districtId },
-    attributes: ['shortPostName'],
-    transaction,
-  });
-
-  const locality = await Locality.findOne({
-    where: { id: address.localityId },
-    attributes: ['shortName'],
-    transaction,
-  });
-
-  const shortRegionName = region.shortName;
-  const postalDistrictName = district.shortPostName;
-  const shortLocalityName = locality.shortName;
-
-  const mainPart =
-    shortRegionName +
-    (postalDistrictName === shortRegionName
-      ? ''
-      : `, ${postalDistrictName}`) +
-    (shortLocalityName === postalDistrictName
-      ? ''
-      : `, ${shortLocalityName}`);
-
-  return [
-    address.postalCode,
-    mainPart,
-    address.postalAddressPart,
-    address.postalName,
-  ]
-    .filter(Boolean)
-    .join(', ');
 }
 
 /**

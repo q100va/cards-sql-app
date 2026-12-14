@@ -13,6 +13,8 @@ export default function ImportReceiptModel(sequelize) {
     policyVersion: { type: DataTypes.INTEGER, allowNull: false },
     recordCount: { type: DataTypes.INTEGER, allowNull: false },
     correlationId: { type: DataTypes.UUID, allowNull: false },
+    homesEnvironment: { type: DataTypes.CHAR(64), allowNull: true },
+    homesCounts: { type: DataTypes.JSONB, allowNull: true },
   }, {
     sequelize,
     modelName: 'import_receipt',
@@ -22,6 +24,8 @@ export default function ImportReceiptModel(sequelize) {
       name: 'uq_import_receipts_entity_actor_key',
       unique: true,
       fields: ['entityType', 'actorUserId', 'idempotencyKeyDigest'],
+    }, {
+      name: 'uq_import_receipts_homes_source', unique: true, fields: ['requestDigest'], where: { entityType: 'homes' },
     }],
   });
 

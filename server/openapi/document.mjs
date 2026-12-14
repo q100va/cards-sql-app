@@ -24,8 +24,8 @@ const correlationParameters = Object.fromEntries(['X-Request-Id', 'X-Correlation
 function operationKey(route) {
   const path = route.path.replace(/\/$/, '');
   const [, group, ...parts] = path.replace(/^\/api\//, '/').split('/');
-  return group === 'users' && parts[0] === 'import'
-    ? { path, group: 'import', key: `${route.method.toUpperCase()} ${parts.slice(1).join('/')}` }
+  return (group === 'users' || group === 'homes') && parts[0] === 'import'
+    ? { path, group: group === 'users' ? 'import' : 'homes-import', key: `${route.method.toUpperCase()} ${parts.slice(1).join('/')}` }
     : { path, group, key: `${route.method.toUpperCase()} ${parts.join('/')}` };
 }
 
@@ -50,14 +50,14 @@ function responseErrors(route, spec, requestBody, auth, group, permission) {
   if (auth === 'requireAuth') statuses[403] = [...statuses[403], 'ERRORS.PASSWORD_CHANGE_REQUIRED'];
   if (permission) statuses[403] = [...statuses[403], 'ERRORS.FORBIDDEN'];
   if (route.validations.length) statuses[422] = [...(statuses[422] ?? []), 'ERRORS.VALIDATION'];
-  if (requestBody && group !== 'import') {
+  if (requestBody && !['import', 'homes-import'].includes(group)) {
     statuses[400] ??= [];
     statuses[413] ??= [];
   }
   if (group === 'api-docs') statuses[404] ??= [];
   for (const code of route.statuses) if (code >= 400) statuses[code] ??= [];
   for (const [code, tags] of Object.entries(spec.errors ?? {})) statuses[code] = [...(statuses[code] ?? []), ...tags];
-  const privateRoute = ['session', 'import'].includes(group) || /\/(reset-password|change-password|create-user)$/.test(route.path);
+  const privateRoute = ['session', 'import', 'homes-import'].includes(group) || /\/(reset-password|change-password|create-user)$/.test(route.path);
   return Object.fromEntries(Object.entries(statuses).map(([status, codes]) => {
     const response = group === 'api-docs' && status === '404'
       ? { description: 'Documentation is unavailable in this environment or from this address.' }
@@ -83,7 +83,7 @@ export async function generateDocument() {
     const permission = spec.permissions ?? route.permission;
     const administrator = spec.administrator ?? (!!permission?.codes?.length &&
       (permission.mode === 'all' ? permission.codes.some(isAdministratorOnlyOperation) : permission.codes.every(isAdministratorOnlyOperation)));
-    const params = [...(spec.headers ?? []), ...(group === 'import' ? [] : Object.keys(correlationParameters)
+    const params = [...(spec.headers ?? []), ...(['import', 'homes-import'].includes(group) ? [] : Object.keys(correlationParameters)
       .map(name => ({ $ref: `#/components/parameters/${name}` })))];
     const inputBody = route.validations.find(item => item.target === 'body');
     const bodySchema = spec.request ?? (inputBody?.schema ? shared(inputBody.schema, 'input') : undefined);
@@ -95,14 +95,16 @@ export async function generateDocument() {
       params.push(...paramList(source, location, route));
     }
     if (spec.params && !route.validations.some(item => item.target === 'params')) params.push(...paramList(spec.params, 'path', route));
+    if (spec.query) params.push(...paramList(await getSchema(spec.query, 'input'), 'query', route));
     const status = route.statuses.find(code => code < 300) ?? 200;
     const responses = {
       ...responseErrors(route, spec, body, auth, group, permission),
       ...(spec.responses ?? { [status]: media(spec.wire, 'Successful response.') }),
     };
-    if (group === 'import' && key === 'POST commit') {
+    if (['import', 'homes-import'].includes(group) && key === 'POST commit') {
       for (const [status, replayed] of [[200, true], [201, false]]) {
-        const description = replayed ? 'Previously committed receipt. No temporary credentials.' : 'Newly committed batch with one-time temporary credentials and receipt.';
+        const description = group === 'homes-import' ? (replayed ? 'Previously committed Homes receipt and counts.' : 'New Homes receipt and persisted counts.') :
+          (replayed ? 'Previously committed receipt. No temporary credentials.' : 'Newly committed batch with one-time temporary credentials and receipt.');
         const shape = responses[status].content['application/json'].schema;
         responses[status] = media({ allOf: [shape, {
           type: 'object', properties: { data: { type: 'object', properties: { replayed: { const: replayed } } } },
@@ -115,7 +117,7 @@ export async function generateDocument() {
         ...(spec.noStore && { 'Cache-Control': { description: 'The response is not cacheable.', schema: { const: 'no-store' } } }),
         ...(status.startsWith('2') && spec.headersOut), ...response.headers,
       };
-      if (status === '429' && (group === 'import' || key === 'PATCH password' || key.endsWith('password'))) {
+      if (status === '429' && (['import', 'homes-import'].includes(group) || key === 'PATCH password' || key.endsWith('password'))) {
         headers['Retry-After'] = { description: 'Seconds until the applicable rate limit resets, when supplied.', schema: { type: 'integer', minimum: 1 } };
       }
       if (status === '429' && key === 'POST sign-in') headers['Retry-After'] = { description: 'Seconds until the sign-in rate limit resets.', schema: { type: 'integer', minimum: 1 } };
@@ -157,7 +159,7 @@ export async function generateDocument() {
     openapi: '3.1.0', info: { title: 'CARDS HTTP API', version: '1.0.0',
       description: 'Explicit Express routes for CARDS. HTTP HEAD and OPTIONS handled implicitly by Express or CORS, and public static files, are infrastructure rather than separate API operations. Application request IDs are returned in X-Request-Id. Outside Users Import, a valid caller-provided X-Request-Id or X-Correlation-Id can be reused. See the repository documentation for refinements, report scope and import recovery.' },
     servers: [{ url: 'http://localhost:8080', description: 'Local development API' }],
-    tags: Object.values(tags).map(name => ({ name })), paths: Object.fromEntries(Object.entries(paths).sort()),
+    tags: [...new Set(Object.values(tags))].map(name => ({ name })), paths: Object.fromEntries(Object.entries(paths).sort()),
     components: { parameters: correlationParameters, schemas: Object.fromEntries(Object.entries(schemas).sort()), securitySchemes: {
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Send Authorization: Bearer <access token>. Access is validated against live account and credential state.' },
       refreshCookie: { type: 'apiKey', in: 'cookie', name: 'rt', description: 'HttpOnly refresh JWT issued by sign-in and rotated by refresh. Browsers send it to /api/session.' },

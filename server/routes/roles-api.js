@@ -13,7 +13,7 @@ import { MANAGED_OPERATIONS, OPERATION_FLAG } from "../shared/operations.js";
 import CustomError from "../shared/customError.js";
 
 import * as roleSchemas from "../../shared/dist/schemas/role.schema.js";
-import { isOrdinaryMatrixPermissionLocked } from '../../shared/dist/constants/administration.js';
+import { isOrdinaryMatrixPermissionLocked, optInAdministrativeOperations } from '../../shared/dist/constants/administration.js';
 import { getResetProtectedRoleIds } from "../security/password-reset-authority.js";
 import { isAdministratorName, isReservedOperation, lockAdministration } from '../security/administrator-authority.js';
 
@@ -138,7 +138,7 @@ router.patch(
         const canonical = roleId === administratorRoleId;
         if (!canonical && isOrdinaryMatrixPermissionLocked(operation)) throw new CustomError('ERRORS.FORBIDDEN', 403);
         if (isReservedOperation(operation.operation)) {
-          if ((!canonical && access) || (canonical && !access && operation.operation !== 'IMPORT_USERS')) {
+          if ((!canonical && access) || (canonical && !access && !optInAdministrativeOperations.has(operation.operation))) {
             throw new CustomError('ERRORS.FORBIDDEN', 403);
           }
         }

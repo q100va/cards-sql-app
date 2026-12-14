@@ -1,5 +1,6 @@
 import { array, boolean, count, data, dateTime, id, integer, nil, nullable, object, shared, string } from './schemas.mjs';
 import { defaultUsersImportLimits } from '../../shared/dist/schemas/users-import.schema.js';
+import { defaultHomesImportLimits } from '../../shared/dist/schemas/homes-import.schema.js';
 
 const schema = (group, name) => shared(`${group}.schema/${name}`);
 const input = (group, name) => shared(`${group}.schema/${name}`, 'input');
@@ -59,6 +60,15 @@ const upload = { required: true, description: 'Send the original UTF-8 JSON byte
   } },
   'x-max-upload-bytes': defaultUsersImportLimits.maxBytes, 'x-max-json-depth': defaultUsersImportLimits.maxDepth };
 const importAuth = { auth: 'requireAuth', permissions: importGrants, administrator: true, noStore: true };
+const homesAuth = { ...importAuth, permissions: permission('IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER') };
+const homesUpload = { required: true, description: 'The original UTF-8 JSON bytes of the approved source. The server verifies the matching v2 partner resolutions against its configured SHA-256.',
+  content: { 'application/json': { schema: { ...array(input('homes-import', 'legacyHomeSourceSchema')), minItems: 1,
+    maxItems: defaultHomesImportLimits.maxRecords } } },
+  'x-max-upload-bytes': defaultHomesImportLimits.maxBytes, 'x-max-json-depth': defaultHomesImportLimits.maxDepth };
+const homesCommit = schema('homes-import-commit', 'homesImportCommitResponseSchema');
+const homesRecoveryErrors = { 400: ['ERRORS.HOMES_IMPORT.INVALID_IDEMPOTENCY_KEY'], 404: ['ERRORS.HOMES_IMPORT.RECEIPT_NOT_FOUND'],
+  429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.HOMES_IMPORT.RECEIPT_NOT_VERIFIED', 'ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE'] };
+const emptyHomesRecoveryErrors = { ...homesRecoveryErrors, 400: [...homesRecoveryErrors[400], 'ERRORS.HOMES_IMPORT.INVALID_UPLOAD'] };
 const passwordErrors = {
   422: ['ERRORS.USER.CURRENT_PASSWORD_REQUIRED', 'ERRORS.USER.CURRENT_PASSWORD_INVALID', 'ERRORS.USER.PASSWORD_UNCHANGED'],
   409: ['ERRORS.USER.PASSWORD_NOT_CHANGED'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'],
@@ -70,7 +80,7 @@ const importUploadErrors = { 400: ['ERRORS.USERS_IMPORT.INVALID_UPLOAD', 'ERRORS
 export const tags = {
   session: 'Session', auth: 'Auth', users: 'Users', roles: 'Roles', homes: 'Homes', seniors: 'Seniors', partners: 'Partners',
   volunteers: 'Volunteers', occasions: 'Occasions', orders: 'Orders', recipients: 'Recipients', toponyms: 'Toponyms', reports: 'Reports',
-  files: 'Files', audit: 'Audit', 'client-logs': 'Client Logs', import: 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
+  files: 'Files', audit: 'Audit', 'client-logs': 'Client Logs', import: 'Data Import', 'homes-import': 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
 };
 
 export const contracts = {
@@ -216,6 +226,34 @@ export const contracts = {
     'POST receipt': { ...importAuth, headers: [importKey], wire: schema('users-import', 'usersImportReceiptResponseSchema'),
       errors: { 400: ['ERRORS.USERS_IMPORT.INVALID_IDEMPOTENCY_KEY'], 404: ['ERRORS.USERS_IMPORT.RECEIPT_NOT_FOUND'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.USERS_IMPORT.RECEIPT_FAILED'] },
       description: 'Send an empty body. Checks for a committed receipt for the submitting actor after confirmation expiry or closure of the migration window. A missing receipt only means none was visible at lookup time. The original request may still commit. This endpoint never returns credentials.' },
+  },
+  'homes-import': {
+    'POST preview': {
+      ...homesAuth,
+      headers: [uploadEncoding, header('x-lang', { type: 'string', enum: ['en', 'ru'], default: 'en' }, 'Language for preview issue explanations.')],
+      query: 'homes-import-preview.schema/homesImportPreviewQuerySchema',
+      wire: schema('homes-import-preview', 'homesImportPreviewResponseSchema'),
+      body: homesUpload,
+      errors: { 400: ['ERRORS.HOMES_IMPORT.INVALID_UPLOAD', 'ERRORS.HOMES_IMPORT.INVALID_UTF8'], 403: ['ERRORS.HOMES_IMPORT.DISABLED'],
+        413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.HOMES_IMPORT.UNSUPPORTED_MEDIA'], 422: ['ERRORS.VALIDATION'],
+        429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.HOMES_IMPORT.PREVIEW_FAILED'],
+        503: ['ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE', 'ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE'] },
+      description: 'Read-only Homes and Partners proposal. Requires HOMES_IMPORT_ENABLED=true and a current canonical Administrator. Accepts at most 2 MiB, 1000 records and 16 JSON container levels. HTTP 200 includes applicable source, geography and identity findings with paginated details and whole-batch totals. X-Lang selects English or Russian explanations. Confirmation is available for 15 minutes for a nonempty, unblocked proposal. Paging and language do not change the reviewed-state digest.',
+    },
+    'POST commit': { ...homesAuth, body: homesUpload,
+      headers: [uploadEncoding, importKey, header('Import-Confirmation', string, 'Required for a new write. A committed identical request can replay without a token.')],
+      responses: { 200: json(homesCommit), 201: json(homesCommit) },
+      errors: { 400: ['ERRORS.HOMES_IMPORT.INVALID_UPLOAD', 'ERRORS.HOMES_IMPORT.INVALID_UTF8', 'ERRORS.HOMES_IMPORT.INVALID_CONFIRMATION', ...homesRecoveryErrors[400]],
+        403: ['ERRORS.HOMES_IMPORT.DISABLED', 'ERRORS.HOMES_IMPORT.MAINTENANCE_REQUIRED'],
+        409: ['ERRORS.HOMES_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.HOMES_IMPORT.CONFIRMATION_EXPIRED', 'ERRORS.HOMES_IMPORT.STALE_PREVIEW',
+          'ERRORS.HOMES_IMPORT.BUSY', 'ERRORS.HOMES_IMPORT.ALREADY_IMPORTED'],
+        413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.HOMES_IMPORT.UNSUPPORTED_MEDIA'], 429: homesRecoveryErrors[429],
+        500: ['ERRORS.HOMES_IMPORT.COMMIT_FAILED'], 503: [...homesRecoveryErrors[503], 'ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE',
+          'ERRORS.HOMES_IMPORT.TIMED_OUT', 'ERRORS.HOMES_IMPORT.OUTCOME_UNCERTAIN'] },
+      description: 'A new commit requires both HOMES_IMPORT_ENABLED=true and HOMES_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes under the same administrator session and a new opaque idempotency key. Atomically writes the graph, search projections, audit event and receipt. HTTP 201 means a new commit. HTTP 200 returns the existing receipt and counts for an identical retry. Use receipt recovery if the outcome is uncertain.' },
+    'POST receipt': { ...homesAuth, headers: [importKey], wire: schema('homes-import-commit', 'homesImportReceiptResponseSchema'),
+      errors: { ...emptyHomesRecoveryErrors, 500: ['ERRORS.HOMES_IMPORT.RECEIPT_FAILED'] },
+      description: 'Send an empty body. Retrieve receipt metadata and counts for this actor and key. If no receipt is visible, an in-flight request may still complete. Recovery remains available after the migration window closes.' },
   },
   'api-docs': {
     'GET ': { responses: { 200: media('text/html', string, 'Swagger UI page') } },

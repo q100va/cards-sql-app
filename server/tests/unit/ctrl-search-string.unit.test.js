@@ -246,6 +246,20 @@ describe('ctrl-search-string', () => {
       expect(result).not.toContain('Brooklyn');
     });
 
+    test('uses the same nested coordination names and active postal region for either search projection', () => {
+      const addresses = [
+        { id: 8, region: { shortName: 'Second active region' } },
+        { id: 1, isRestricted: true, region: { shortName: 'Restricted region' } },
+        { id: 4, region: { shortName: 'First active region' } },
+      ];
+      const partner = { coordinations: [
+        { home: { homeName: 'Active facility', addresses }, isRestricted: false },
+        { home: { homeName: 'Former facility', addresses }, isRestricted: true },
+      ] };
+      expect(createSearchStringFor('partner', partner)).toMatch(/Active facility First active region$/);
+      expect(createOutdatedSearchStringFor('partner', partner)).toBe('Former facility First active region');
+    });
+
     test('includes senior-specific data, spouse, home, and active home address', () => {
       fullName.mockReturnValue('Ivan Petrov');
 

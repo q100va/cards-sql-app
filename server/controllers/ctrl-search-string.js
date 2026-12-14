@@ -83,6 +83,16 @@ export function toSearchToken(value) {
   return String(value).trim();
 }
 
+function pushPartnerCoordinationTokens(tokens, coordination) {
+  const addresses = coordination.home?.addresses ?? [];
+  const address = addresses.reduce((first, entry) =>
+    entry.isRestricted !== true && (!first || entry.id < first.id) ? entry : first, null);
+  tokens.push(
+    toSearchToken(coordination.homeName ?? coordination.home?.homeName),
+    toSearchToken(coordination.regionName ?? address?.region?.shortName),
+  );
+}
+
 function pushAddressTokens(tokens, address) {
   if (!address) return;
   tokens.push(
@@ -418,8 +428,7 @@ export function createSearchStringFor(kind, record) {
   if (kind === 'partner') {
     for (const coordination of config.coordinations(record)) {
       if (!coordination?.isRestricted) {
-        tokens.push(toSearchToken(coordination.homeName));
-        tokens.push(toSearchToken(coordination.regionName));
+        pushPartnerCoordinationTokens(tokens, coordination);
       }
     }
   }
@@ -499,8 +508,7 @@ export function createOutdatedSearchStringFor(kind, record) {
   if (kind === 'partner') {
     for (const coordination of config.coordinations(record)) {
       if (coordination?.isRestricted) {
-        parts.push(toSearchToken(coordination.homeName));
-        parts.push(toSearchToken(coordination.regionName));
+        pushPartnerCoordinationTokens(parts, coordination);
       }
     }
   }
