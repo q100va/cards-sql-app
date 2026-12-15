@@ -117,7 +117,7 @@ export class HomeService implements HomeMainService {
         p.sortParameters.active && p.sortParameters.direction
           ? [
               {
-                field: p.sortParameters.active,
+                field: p.sortParameters.active === 'homeName' ? 'name' : p.sortParameters.active,
                 direction: p.sortParameters.direction,
               },
             ]

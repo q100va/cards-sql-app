@@ -16,7 +16,7 @@ import { By } from '@angular/platform-browser';
 import { HomesListComponent } from '../../pages/homes-list/homes-list.component';
 import { BaseListComponent } from '../base-list/base-list.component';
 import { MessageWrapperService } from '../../services/message.service';
-import { homeSchema } from '../../../../shared/schemas/home.schema';
+import { homeSchema, homesQueryDTOSchema } from '../../../../shared/schemas/home.schema';
 import { environment } from '../../../environments/environment';
 import { TranslateService } from '@ngx-translate/core';
 import { AuthService } from '../../services/auth.service';
@@ -142,6 +142,26 @@ describe('TableComponent request loading and error fallback', () => {
       expect(element.querySelector('tr.mat-row')?.textContent ?? '').toContain('TABLE.NO_DATA_FOR_QUERY');
     }
   }
+
+  it('sends a schema-valid name sort when the Home name header is clicked', () => {
+    start().flush({ data: { list: [rowA], length: 1 } });
+    updateView();
+    const element: HTMLElement = fixture.nativeElement;
+    const header = element.querySelector<HTMLTableCellElement>('th.mat-column-homeName')!;
+
+    for (const direction of ['asc', 'desc'] as const) {
+      header.click();
+      updateView();
+      const request = takePage(0);
+      const body = request.request.serializeBody();
+      if (typeof body !== 'string') throw new Error('Expected a JSON list request');
+      const parsed = homesQueryDTOSchema.safeParse(JSON.parse(body));
+      expect(parsed.success).toBeTrue();
+      expect(parsed.data?.sort).toEqual([{ field: 'name', direction }]);
+      request.flush({ data: { list: [rowA], length: 1 } });
+      updateView();
+    }
+  });
 
   it('opens a Home card for a reviewer and hides unfinished relationship and mutation actions', async () => {
     granted = new Set(['VIEW_HOME', 'VIEW_FULL_HOMES_LIST', 'VIEW_FULL_SENIORS_LIST', 'VIEW_FULL_PARTNERS_LIST']);
