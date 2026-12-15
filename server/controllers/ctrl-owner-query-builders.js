@@ -55,7 +55,13 @@ const OWNER_CONFIG = {
     defaultOrderField: 'homeName',
     orderKeys: {
       name: () => "homeName",
-      regionName: () => [
+      // The primary sort must be available in the subquery that applies the page limit.
+      regionName: (paginated) => paginated ? literal(`(
+        SELECT region.name FROM "home-addresses" AS address
+        LEFT JOIN regions AS region ON region.id = address."regionId"
+        WHERE address."homeId" = "home".id AND address."isRestricted" = false
+        ORDER BY address.id ASC LIMIT 1
+      )`) : [
         { model: HomeAddress, as: 'activeAddress' },
         { model: Region, as: 'region' },
         'name',
@@ -91,31 +97,15 @@ const OWNER_CONFIG = {
 // ── Sorting  ────────────────────────────────────────────────────────────────
 
 /** Build default-safe order array for a given owner kind */
-export function buildOrderFor(kind, sort) {
+export function buildOrderFor(kind, sort, { paginated = false } = {}) {
   const config = OWNER_CONFIG[kind];
   if (!config) throw new CustomError('ERRORS.UNSUPPORTED_TYPE', 500);
 
-  if (!sort?.length) return [[config.defaultOrderField, 'ASC']];
-
-  const [{ field, direction }] = sort;
-  const normalizedDirection = String(direction ?? 'ASC').toUpperCase();
-  const orderDirection = normalizedDirection === 'DESC' ? 'DESC' : 'ASC';
-
-  const orderKeyResolver = config.orderKeys?.[field];
-
-  if (orderKeyResolver) {
-    const orderKey = orderKeyResolver();
-
-    // 1) order-path: [ {model, as}, {model, as}, 'col' ]
-    if (Array.isArray(orderKey)) {
-      return [[...orderKey, orderDirection]];
-    }
-
-    // 2) literal / fn / string field
-    return [[orderKey, orderDirection]];
-  }
-
-  return [[field, orderDirection]];
+  const { field, direction } = sort?.[0] ?? { field: config.defaultOrderField };
+  const orderDirection = String(direction ?? 'ASC').toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+  const orderKey = config.orderKeys?.[field]?.(paginated) ?? field;
+  const primary = Array.isArray(orderKey) ? [...orderKey, orderDirection] : [orderKey, orderDirection];
+  return paginated && orderKey !== 'id' ? [primary, ['id', 'ASC']] : [primary];
 }
 
 // ── Date and content search helpers ────────────────────────────────────────────────────

@@ -299,7 +299,7 @@ router.post(
       } = req.body;
 
       const includeOutdated = !!view?.includeOutdated;
-      const order = buildOrderFor('partner', sort);
+      const order = buildOrderFor('partner', sort, { paginated: true });
 
       // Base filters
       const wherePartner = {};

@@ -4,7 +4,7 @@ export declare const phoneNumberControlSchema: z.ZodPipe<z.ZodTransform<{}, unkn
 export declare const telegramIdControlSchema: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
 export declare const whatsAppControlSchema: z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodNullable<z.ZodString>>;
 export declare const telegramNicknameControlSchema: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
-export declare const vKontakteControlSchema: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
+export { vKontakteControlSchema } from './common.schema.js';
 export declare const instagramControlSchema: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
 export declare const facebookControlSchema: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
 export declare const websiteControlSchema: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
@@ -1140,4 +1140,3 @@ export type PartnerOutdatedData = z.infer<typeof outdatedDataSchema>;
 export type OutdatedHome = z.infer<typeof coordinationItemSchema>;
 export type PartnerChangingData = z.infer<typeof changingDataSchema>;
 export type PartnerOutdatingData = z.infer<typeof outdatingDataSchema>;
-export {};

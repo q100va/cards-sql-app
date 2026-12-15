@@ -24397,9 +24397,9 @@
               "vKontakte": {
                 "type": "array",
                 "items": {
+                  "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                  "description": "The server normalizes this value before applying these constraints."
+                  "maxLength": 255
                 }
               },
               "instagram": {
@@ -28576,9 +28576,9 @@
                       "vKontakte": {
                         "type": "array",
                         "items": {
+                          "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                           "type": "string",
-                          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                          "description": "The server normalizes this value before applying these constraints."
+                          "maxLength": 255
                         }
                       },
                       "instagram": {
@@ -33645,9 +33645,9 @@
               "vKontakte": {
                 "type": "array",
                 "items": {
+                  "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                  "description": "The server normalizes this value before applying these constraints."
+                  "maxLength": 255
                 }
               },
               "instagram": {
@@ -33960,9 +33960,9 @@
               "vKontakte": {
                 "type": "array",
                 "items": {
+                  "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                  "description": "The server normalizes this value before applying these constraints."
+                  "maxLength": 255
                 }
               },
               "instagram": {
@@ -37924,9 +37924,9 @@
                       "vKontakte": {
                         "type": "array",
                         "items": {
+                          "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                           "type": "string",
-                          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                          "description": "The server normalizes this value before applying these constraints."
+                          "maxLength": 255
                         }
                       },
                       "instagram": {
@@ -48384,9 +48384,9 @@
               "vKontakte": {
                 "type": "array",
                 "items": {
+                  "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                  "description": "The server normalizes this value before applying these constraints."
+                  "maxLength": 255
                 }
               },
               "instagram": {
@@ -48727,9 +48727,9 @@
                       "vKontakte": {
                         "type": "array",
                         "items": {
+                          "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                           "type": "string",
-                          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                          "description": "The server normalizes this value before applying these constraints."
+                          "maxLength": 255
                         }
                       },
                       "instagram": {
@@ -49549,9 +49549,9 @@
               "vKontakte": {
                 "type": "array",
                 "items": {
+                  "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                  "description": "The server normalizes this value before applying these constraints."
+                  "maxLength": 255
                 }
               },
               "instagram": {
@@ -52584,9 +52584,9 @@
               "vKontakte": {
                 "type": "array",
                 "items": {
+                  "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                  "description": "The server normalizes this value before applying these constraints."
+                  "maxLength": 255
                 }
               },
               "instagram": {
@@ -52913,9 +52913,9 @@
                       "vKontakte": {
                         "type": "array",
                         "items": {
+                          "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                           "type": "string",
-                          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                          "description": "The server normalizes this value before applying these constraints."
+                          "maxLength": 255
                         }
                       },
                       "instagram": {
@@ -53847,9 +53847,9 @@
               "vKontakte": {
                 "type": "array",
                 "items": {
+                  "description": "VK handle or VK URL. The server normalizes this value before applying these constraints.",
                   "type": "string",
-                  "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\\.(?!\\.))){3,30}[A-Za-z0-9]$",
-                  "description": "The server normalizes this value before applying these constraints."
+                  "maxLength": 255
                 }
               },
               "instagram": {

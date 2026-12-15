@@ -331,7 +331,7 @@ router.post(
       } = req.body;
 
       const includeOutdated = !!view?.includeOutdated;
-      const order = buildOrderFor('home', sort);
+      const order = buildOrderFor('home', sort, { paginated: pageSize > 0 });
 
       // Base filters
       const whereHome = {};
@@ -568,7 +568,7 @@ router.post(
           where: whereUpdateDate,
         },
       ];
-      if (sort?.[0]?.field === 'regionName') {
+      if (!pageSize && sort?.[0]?.field === 'regionName') {
         includes.push({
           model: HomeAddress,
           as: 'activeAddress',

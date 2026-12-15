@@ -431,7 +431,7 @@ router.post(
 
       // Include outdated data when matching search and filters.
       const includeOutdated = !!view?.includeOutdated;
-      const order = buildOrderFor('user', sort);
+      const order = buildOrderFor('user', sort, { paginated: true });
 
       const whereUser = {};
       const whereAddress = {};

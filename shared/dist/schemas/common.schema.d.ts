@@ -19,6 +19,7 @@ export declare const phoneNumberSchema: z.ZodPipe<z.ZodTransform<{}, unknown>, z
 export declare const telegramNicknameSchema: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
 export declare const telegramIdSchema: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
 export declare const vKontakteSchema: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
+export declare const vKontakteControlSchema: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>>>;
 export declare const instagramSchema: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
 export declare const facebookSchema: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;
 export declare const websiteSchema: z.ZodPipe<z.ZodTransform<string, unknown>, z.ZodString>;

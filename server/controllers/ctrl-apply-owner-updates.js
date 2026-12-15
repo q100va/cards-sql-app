@@ -20,7 +20,7 @@ import {
   VolunteerSubscription,
 } from '../models/index.js';
 import CustomError from '../shared/customError.js';
-import { formFullPostAddress } from './ctrl-create-owner-contacts-address.js';
+import { collectFlatContacts, formFullPostAddress } from './ctrl-create-owner-contacts-address.js';
 
 const CONFIG = {
   user: {
@@ -144,13 +144,8 @@ export async function applyOwnerUpdates(ownerKind, id, payload, transaction) {
   }
 
   if (changingData?.contacts) {
-    const contactRows = Object.entries(changingData.contacts)
-      .flatMap(([type, list]) =>
-        (list ?? [])
-          .map((v) => (v ?? '').trim())
-          .filter(Boolean)
-          .map((content) => ({ [config.idField]: id, type, content })),
-      );
+    const contactRows = collectFlatContacts(changingData.contacts)
+      .map(contact => ({ [config.idField]: id, ...contact }));
 
     if (contactRows.length) {
       await config.ContactModel.bulkCreate(contactRows, {

@@ -147,10 +147,7 @@ export const telegramNicknameControlSchema = z.preprocess(emptyToNull, z
     .string()
     .regex(/^@[A-Za-z0-9_]{5,32}$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT')
     .nullable());
-export const vKontakteControlSchema = z.preprocess(emptyToNull, z
-    .string()
-    .regex(/^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\.(?!\.))){3,30}[A-Za-z0-9]$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT')
-    .nullable());
+export { vKontakteControlSchema } from './common.schema.js';
 export const instagramControlSchema = z.preprocess(emptyToNull, z
     .string()
     .regex(/^[A-Za-z0-9_](?:[A-Za-z0-9_]|(?:\.(?!\.))){0,28}[A-Za-z0-9_]$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT')
