@@ -158,6 +158,8 @@ Every data import feature must ship a complete administrator-facing workflow in 
 
 Potential follow-up work includes imports for dependent legacy entities, volunteer email reminders, improvements to deployment automation, and continued accessibility and cross-browser testing.
 
+Seniors Import must use the shared `seniorImportPhotoLinkSchema` so VK photo URLs retain their paths, queries, and fragments when the hostname changes to `vk.ru`. [Senior import schemas](shared/schemas/senior.schema.ts)
+
 ## Acknowledgements
 
 Thank you to the staff and volunteers of **Starost v radost**, whose feedback shaped the requirements and daily workflows.

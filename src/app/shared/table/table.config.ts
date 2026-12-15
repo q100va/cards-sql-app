@@ -1,6 +1,7 @@
 import { ContactParamsForList } from '../../interfaces/base-list';
 import { TranslateService } from '@ngx-translate/core';
 import { PARTNER_AFFILIATIONS } from '../../../../shared/constants/partners';
+import { vkContactLink } from '../../../../shared/schemas/vk-contact';
 import { DateUtilsService } from '../../services/date-utils.service';
 
 export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
@@ -107,7 +108,7 @@ function formatContacts(
       const values = contacts
         .map((contact) =>
           type === 'vKontakte'
-            ? `https://vk.com/${contact.content}`
+            ? vkContactLink(contact.content)
             : contact.content,
         )
         .join(', ');

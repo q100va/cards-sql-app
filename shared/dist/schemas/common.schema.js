@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isWebsiteUrl } from './website-url.js';
+import { isVkContact, normalizeVkContactUrl } from './vk-contact.js';
 export const positiveInt = z.number().int().positive();
 export const positiveIntParam = z.coerce.number().int().positive();
 export const requiredNumber = () => z.number({
@@ -91,15 +92,19 @@ export const telegramNicknameSchema = z.preprocess(toTrim, z
     .string()
     .regex(/^@[A-Za-z0-9_]{5,32}$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT'));
 export const telegramIdSchema = z.preprocess(toTrim, z.string().regex(/^#[0-9]{7,10}$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT'));
-export const vKontakteSchema = z.preprocess(toTrim, z
-    .string()
-    .regex(/^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\.(?!\.))){3,30}[A-Za-z0-9]$/));
+function normalizeVkInput(value) {
+    const trimmed = toTrim(value);
+    return normalizeVkContactUrl(trimmed) ?? trimmed;
+}
+export const vKontakteSchema = z.preprocess(normalizeVkInput, z.string().max(255).refine(isVkContact, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT')
+    .describe('VK handle or VK URL.'));
+export const vKontakteControlSchema = z.preprocess(emptyToNull, vKontakteSchema.nullable());
 export const instagramSchema = z.preprocess(toTrim, z
     .string()
     .regex(/^[A-Za-z0-9_](?:[A-Za-z0-9_]|(?:\.(?!\.))){0,28}[A-Za-z0-9_]$/));
 export const facebookSchema = z.preprocess(toTrim, z.string().regex(/^[A-Za-z0-9_.]{5,}$/));
-export const websiteSchema = z.preprocess(toTrim, z.string().refine(isWebsiteUrl, 'Invalid website URL'));
-export const otherContactSchema = z.preprocess(toTrim, z.string().min(1).max(256));
+export const websiteSchema = z.preprocess(normalizeVkInput, z.string().refine(isWebsiteUrl, 'Invalid website URL'));
+export const otherContactSchema = z.preprocess(normalizeVkInput, z.string().min(1).max(256));
 /* ===================== Address (draft + view) ===================== */
 export const draftAddressSchema = z
     .object({

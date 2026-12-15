@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isWebsiteUrl } from './website-url.js';
+import { isVkContact, normalizeVkContactUrl } from './vk-contact.js';
 
 export const positiveInt = z.number().int().positive();
 
@@ -138,12 +139,18 @@ export const telegramIdSchema = z.preprocess(
   z.string().regex(/^#[0-9]{7,10}$/, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT'),
 );
 
+function normalizeVkInput(value: unknown): string {
+  const trimmed = toTrim(value);
+  return normalizeVkContactUrl(trimmed) ?? trimmed;
+}
+
 export const vKontakteSchema = z.preprocess(
-  toTrim,
-  z
-    .string()
-    .regex(/^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\.(?!\.))){3,30}[A-Za-z0-9]$/),
+  normalizeVkInput,
+  z.string().max(255).refine(isVkContact, 'FORM_VALIDATION.CONTACT.INVALID_CONTACT')
+    .describe('VK handle or VK URL.'),
 );
+
+export const vKontakteControlSchema = z.preprocess(emptyToNull, vKontakteSchema.nullable());
 
 export const instagramSchema = z.preprocess(
   toTrim,
@@ -158,12 +165,12 @@ export const facebookSchema = z.preprocess(
 );
 
 export const websiteSchema = z.preprocess(
-  toTrim,
+  normalizeVkInput,
   z.string().refine(isWebsiteUrl, 'Invalid website URL'),
 );
 
 export const otherContactSchema = z.preprocess(
-  toTrim,
+  normalizeVkInput,
   z.string().min(1).max(256),
 );
 

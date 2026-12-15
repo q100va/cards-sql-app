@@ -1,4 +1,5 @@
 import { Op } from 'sequelize';
+import { normalizeVkContactUrl } from '../../shared/dist/schemas/vk-contact.js';
 import CustomError from '../shared/customError.js';
 import { formFullPostAddress } from './form-full-post-address.js';
 
@@ -21,10 +22,18 @@ export function fullName(row) {
 
 export function collectFlatContacts(draftContacts = {}) {
   const rows = [];
+  const seenVkLinks = new Set();
   for (const [type, list] of Object.entries(draftContacts)) {
     for (const value of list ?? []) {
       const content = (value ?? '').trim();
-      if (content) rows.push({ type, content });
+      if (!content) continue;
+      const vk = type === 'vKontakte' || type === 'website' || type === 'otherContact' ? normalizeVkContactUrl(content) : null;
+      if (vk) {
+        const key = `${type}:${vk}`;
+        if (seenVkLinks.has(key)) continue;
+        seenVkLinks.add(key);
+      }
+      rows.push({ type, content: vk ?? content });
     }
   }
   return rows;

@@ -58,6 +58,13 @@ describe('ctrl-owner-query-builders', () => {
   });
 
   describe('buildOrderFor', () => {
+    test('breaks page ties by ascending ID while preserving primary field and direction', () => {
+      const paginated = { paginated: true };
+      expect(buildOrderFor('user', undefined, paginated)).toEqual([['userName', 'ASC'], ['id', 'ASC']]);
+      expect(buildOrderFor('partner', [{ field: 'name', direction: 'desc' }], paginated))
+        .toEqual([['firstName', 'DESC'], ['id', 'ASC']]);
+      expect(buildOrderFor('home', [{ field: 'id', direction: 'DESC' }], paginated)).toEqual([['id', 'DESC']]);
+    });
     test('uses the configured default sort when no sort is provided', () => {
       expect(buildOrderFor('user')).toEqual([
         ['userName', 'ASC'],

@@ -3,6 +3,7 @@ import {
   telegramIdSchema, telegramNicknameSchema, vKontakteSchema,
 } from '../schemas/common.schema.js';
 import { normalizeWebsiteUrl } from '../schemas/website-url.js';
+import { normalizeVkContactUrl } from '../schemas/vk-contact.js';
 
 export const homeContactFields = {
   website: 'website',
@@ -45,7 +46,6 @@ export type ContactSource = string | string[] | null | undefined;
 
 const phoneTypes = new Set<HomesImportContactType>(['phoneNumber', 'whatsApp', 'telegramPhoneNumber']);
 const handleHosts = {
-  vKontakte: ['vk.com', 'www.vk.com'],
   instagram: ['instagram.com', 'www.instagram.com'],
   facebook: ['facebook.com', 'www.facebook.com'],
   telegramNickname: ['t.me', 'telegram.me'],
@@ -83,7 +83,9 @@ function providerHandle(type: keyof typeof handleHosts, value: string): string {
 }
 
 export function normalizeImportContact(type: HomesImportContactType, value: string): ContactResult {
-  let content = value.trim().normalize('NFC');
+  const trimmed = value.trim();
+  const vk = type === 'vKontakte' || type === 'website' || type === 'otherContact' ? normalizeVkContactUrl(trimmed) : null;
+  let content = vk ?? trimmed.normalize('NFC');
   if (type === 'website') {
     const normalized = normalizeWebsiteUrl(content);
     if (!normalized) return { problem: 'invalid' };
@@ -97,7 +99,7 @@ export function normalizeImportContact(type: HomesImportContactType, value: stri
     if (normalized.split('@')[1]?.split('.').at(-1)?.startsWith('xn--')) return { problem: 'idn' };
     content = normalized;
   }
-  if (type === 'vKontakte' || type === 'telegramNickname' || type === 'instagram' || type === 'facebook') {
+  if (type === 'telegramNickname' || type === 'instagram' || type === 'facebook') {
     content = providerHandle(type, content);
   }
   const result = contactSchemas[type].safeParse(content);
@@ -113,9 +115,11 @@ export function contactValues(type: HomesImportContactType, source: ContactSourc
   const values = Array.isArray(source) ? source : [source];
   return values.flatMap(value => {
     if (type === 'otherContact') return [value.trim()];
-    if (type === 'website') {
+    if (type === 'website' || type === 'vKontakte') {
       // Delimiters can be part of a URL path or query. Split only before an explicit next URL.
-      return value.split(/\r\n?|\n|[,;]\s+(?=https?:\/\/)|\s+(?=https?:\/\/)/i).map(part => part.trim());
+      const links = value.split(/\r\n?|\n|[,;]\s+(?=https?:\/\/)|\s+(?=https?:\/\/)/i).map(part => part.trim());
+      return type === 'website' ? links : links.flatMap(part =>
+        normalizeVkContactUrl(part) ? [part] : part.split(/[,;]+/).map(handle => handle.trim()));
     }
     const parts = value.split(/[\r\n;,]+/).map(part => part.trim());
     if (phoneTypes.has(type)) return parts.flatMap(part => part.split(/\s+(?=\+\d)/));
@@ -129,7 +133,12 @@ export function contactValues(type: HomesImportContactType, source: ContactSourc
 
 export function importContactKey(type: HomesImportContactType, content: string): string {
   const kind = phoneTypes.has(type) ? 'phone' : type;
-  const key = type === 'vKontakte' || type === 'telegramNickname' || type === 'instagram' || type === 'facebook'
+  if (type === 'vKontakte') {
+    const url = normalizeVkContactUrl(content);
+    const handle = url && /^(?:https?:\/\/)?vk\.ru\/([A-Za-z0-9_.]+)\/?$/.exec(url)?.[1];
+    return kind + ':' + (handle ? handle.toLowerCase() : url ?? content.toLowerCase());
+  }
+  const key = type === 'telegramNickname' || type === 'instagram' || type === 'facebook'
     ? content.toLowerCase()
     : content;
   return kind + ':' + key;

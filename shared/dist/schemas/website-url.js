@@ -1,8 +1,12 @@
+import { normalizeVkContactUrl } from './vk-contact.js';
 const websiteParts = /^(https?:\/\/)?([^/]+)(\/.*)?$/iu;
 const dnsLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const topLevelDomain = /^(?:[a-z]{2,}|xn--[a-z0-9-]+)$/;
 /** Normalize only the scheme and hostname. Retain the optional scheme and the original path. */
 export function normalizeWebsiteUrl(value) {
+    const vk = normalizeVkContactUrl(value);
+    if (vk)
+        return vk;
     if (/[\s\\\p{Cc}\p{Cs}]/u.test(value) || /\p{Cf}/u.test(value.replace(/[\u200c\u200d]/gu, '')))
         return null;
     const parts = websiteParts.exec(value);

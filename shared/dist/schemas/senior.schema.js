@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emptyToNull, nonEmptyString, nonEmptyTrimMax, positiveInt, positiveIntParam, nullableInt, nullableIsoDate, intOptArray, addressRefFullSchema, addressRefShortSchema, outdatedNameItemSchema, } from './common.schema.js';
+import { normalizeVkContactUrl } from './vk-contact.js';
 export const nullableDateOnly = z.preprocess((v) => {
     if (v == null || v === '')
         return null;
@@ -19,6 +20,7 @@ export const nullableDateOnly = z.preprocess((v) => {
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .nullable());
 const nullableString = z.preprocess(emptyToNull, z.string().max(500, { message: 'FORM_VALIDATION.TOO_LONG_500' }).nullable());
+export const seniorImportPhotoLinkSchema = nullableString.transform(value => value === null ? null : normalizeVkContactUrl(value) ?? value);
 const nullableName = z.preprocess(emptyToNull, z.string().max(50, { message: 'FORM_VALIDATION.TOO_LONG_50' }).nullable());
 /* ===================== DTOs ===================== */
 export const checkSeniorDataSchema = z
@@ -437,7 +439,7 @@ export const seniorRowSchema = z.object({
     gender: z.enum(['male', 'female']).nullable().optional(),
     comment: nullableString.optional(),
     infoNote: nullableString.optional(),
-    photoLink: nullableString.optional(),
+    photoLink: seniorImportPhotoLinkSchema.optional(),
     kindergarten: nullableString.optional(),
     teacher: nullableString.optional(),
     veteran: nullableString.optional(),
@@ -460,7 +462,7 @@ export const seniorPreSchema = z.object({
     gender: z.enum(['male', 'female']),
     comment: nullableString.optional(),
     infoNote: nullableString.optional(),
-    photoLink: nullableString.optional(),
+    photoLink: seniorImportPhotoLinkSchema.optional(),
     kindergarten: nullableString.optional(),
     teacher: nullableString.optional(),
     veteran: nullableString.optional(),
@@ -575,7 +577,7 @@ const acceptedChangesSchema = z.object({
     dateOfConsent: nullableDateOnly.optional(),
     comment: nullableString.optional(),
     infoNote: nullableString.optional(),
-    photoLink: nullableString.optional(),
+    photoLink: seniorImportPhotoLinkSchema.optional(),
     kindergarten: nullableString.optional(),
     teacher: nullableString.optional(),
     veteran: nullableString.optional(),
@@ -608,7 +610,7 @@ export const differencesResponseSchema = z.object({
     homeId: positiveInt,
 });
 export const bulkUpdateSchema = z.object({
-    admitted: z.array(seniorRawSchema),
+    admitted: z.array(seniorRawSchema.extend({ photoLink: seniorImportPhotoLinkSchema })),
     removed: z.array(seniorRawSchema),
     updated: z.array(z.object({
         seniorId: positiveInt,

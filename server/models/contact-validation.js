@@ -1,5 +1,6 @@
 import CustomError from '../shared/customError.js';
 import { isWebsiteUrl } from '../../shared/dist/schemas/website-url.js';
+import { isVkContact } from '../../shared/dist/schemas/vk-contact.js';
 
 const EMAIL =
   /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -16,8 +17,7 @@ const TELEGRAM_ID =
 const TELEGRAM_NICKNAME =
   /^@[A-Za-z0-9_]{5,32}$/;
 
-const VKONTAKTE =
-  /^[A-Za-z0-9](?:[A-Za-z0-9_]|(?:\.(?!\.))){3,30}[A-Za-z0-9]$/;
+const VKONTAKTE = { test: isVkContact };
 
 const INSTAGRAM =
   /^[A-Za-z0-9_](?:[A-Za-z0-9_]|(?:\.(?!\.))){0,28}[A-Za-z0-9_]$/;

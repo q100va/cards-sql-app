@@ -177,7 +177,7 @@ test('normalizes multiple contacts, preserves URL delimiters and keeps free text
     email: ['  A@EXAMPLE.TEST; b@example.test,  A@EXAMPLE.TEST ', 'c@example.test d@example.test'],
     phoneNumber: '+7 (900) 111-22-33; +1 (202) 555-0143',
     website: ['https://bücher.de/a,b?q=x;y', 'https://example.test/path', 'https://пример.рф/'],
-    vKontakte: 'https://vk.com/example_team',
+    vKontakte: 'https://www.vk.com/example_team?tag=A;B,C#Section',
     otherContact: 'Text; preserve, punctuation.\nSecond line',
   }));
   expect(result.summary.sourceValid).toBe(true);
@@ -185,7 +185,7 @@ test('normalizes multiple contacts, preserves URL delimiters and keeps free text
   expect(contacts.map(({ content }) => content)).toEqual([
     'https://xn--bcher-kva.de/a,b?q=x;y', 'https://example.test/path', 'https://xn--e1afmkfd.xn--p1ai/',
     'a@example.test', 'b@example.test', 'c@example.test', 'd@example.test',
-    'example_team', '+79001112233', '+12025550143', 'Text; preserve, punctuation.\nSecond line',
+    'https://vk.ru/example_team?tag=A;B,C#Section', '+79001112233', '+12025550143', 'Text; preserve, punctuation.\nSecond line',
   ]);
   for (const { type, content, isRestricted } of contacts) {
     expect(regularExpression(type, content)?.test(content) ?? true).toBe(true);
