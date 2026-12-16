@@ -34,6 +34,7 @@ import HomeSearchModel from './home-search.js';
 import HomeCoordinationModel from './home-coordination.js';
 import HomeUpdateDateModel from './home-update-date.js';
 import SeniorModel from './senior.js';
+import SeniorImportMappingModel from './senior-import-mapping.js';
 import SeniorOutdatedNameModel from './senior-outdated-name.js';
 import SeniorSearchModel from './senior-search.js';
 import OccasionModel from './occasion.js';
@@ -76,6 +77,7 @@ const HomeSearch = HomeSearchModel(sequelize);
 const HomeCoordination = HomeCoordinationModel(sequelize);
 const HomeUpdateDate = HomeUpdateDateModel(sequelize);
 const Senior = SeniorModel(sequelize);
+const SeniorImportMapping = SeniorImportMappingModel(sequelize);
 const SeniorOutdatedName = SeniorOutdatedNameModel(sequelize);
 const SeniorSearch = SeniorSearchModel(sequelize);
 const Occasion = OccasionModel(sequelize);
@@ -614,7 +616,7 @@ export {
   VolunteerAddress, Volunteer, VolunteerContact, VolunteerSearch, VolunteerOutdatedName,
   VolunteerSubscription, VolunteerCooperation, VolunteerInstitute,
   Home, HomeAddress, HomeContact, HomeOutdatedName, HomeSearch, HomeCoordination, HomeUpdateDate,
-  Senior, SeniorOutdatedName, SeniorSearch,
+  Senior, SeniorImportMapping, SeniorOutdatedName, SeniorSearch,
   Occasion, Recipient, Order, OrderRecipient
 };
 

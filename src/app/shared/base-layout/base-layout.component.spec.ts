@@ -177,6 +177,19 @@ afterEach(() => {
     expect(queryMenuItem('nav-data-import')).not.toBeNull();
   }));
 
+  it('shows Data Import for a Seniors-only Administrator while both grants are effective', fakeAsync(() => {
+    const grants = ['IMPORT_SENIORS', 'ADD_NEW_SENIOR'].map(operation => ({ operation, access: true, disabled: false }));
+    auth.setPerms(grants);
+    fixture.detectChanges();
+    openProfileMenu();
+    expect(queryMenuItem('nav-data-import')).not.toBeNull();
+
+    auth.setPerms(grants.slice(0, 1));
+    fixture.detectChanges();
+    tick();
+    expect(queryMenuItem('nav-data-import')).toBeNull();
+  }));
+
   it('shows items after permissions arrive (ALL_OPS_ROLES & VIEW_*_USERS_LIST)', fakeAsync(() => {
     // simulate permissions load
     auth.setPerms([

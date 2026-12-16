@@ -19,6 +19,7 @@ const EXCLUDE_MODELS = new Set([
   'home-searches',
   'senior-search',
   'senior-searches',
+  'senior_import_mappings',
 ]);
 
 const EXCLUDE_FIELDS = new Set([

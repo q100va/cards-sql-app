@@ -14536,6 +14536,1042 @@
         }
       }
     },
+    "/api/seniors/import/commit": {
+      "post": {
+        "operationId": "postSeniorsImportCommit",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Commit",
+        "description": "A new commit requires SENIORS_IMPORT_ENABLED=true and SENIORS_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes, confirmation and an opaque idempotency key. Writes new Seniors, legacy ID associations, search projections, audit and receipt atomically. Existing Seniors are preserved. An exact retry returns the existing receipt and counts. Use receipt recovery if the outcome is uncertain. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_SENIORS",
+            "ADD_NEW_SENIOR"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          },
+          {
+            "in": "header",
+            "name": "Import-Confirmation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for a new write. A committed identical request can replay without a token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Original UTF-8 bytes of the prepared Seniors JSON array. Send the same bytes for preview and commit. Spouse links must be null. UTC timestamps must be representable in milliseconds.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/seniors-import.preparedSeniorSchema.input"
+                },
+                "minItems": 1,
+                "maxItems": 5000
+              }
+            }
+          },
+          "x-max-upload-bytes": 10485760,
+          "x-max-json-depth": 16
+        },
+        "responses": {
+          "200": {
+            "description": "Previously committed Seniors receipt and counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/seniors-import-commit.seniorsImportCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "New Seniors receipt and persisted counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/seniors-import-commit.seniorsImportCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.INVALID_CONFIRMATION",
+              "ERRORS.SENIORS_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.SENIORS_IMPORT.INVALID_UPLOAD",
+              "ERRORS.SENIORS_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED",
+              "ERRORS.SENIORS_IMPORT.DISABLED",
+              "ERRORS.SENIORS_IMPORT.MAINTENANCE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting state prevents this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.ALREADY_IMPORTED",
+              "ERRORS.SENIORS_IMPORT.BUSY",
+              "ERRORS.SENIORS_IMPORT.CONFIRMATION_EXPIRED",
+              "ERRORS.SENIORS_IMPORT.IDEMPOTENCY_CONFLICT",
+              "ERRORS.SENIORS_IMPORT.STALE_PREVIEW"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.COMMIT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.SENIORS_IMPORT.OUTCOME_UNCERTAIN",
+              "ERRORS.SENIORS_IMPORT.RECEIPT_NOT_VERIFIED",
+              "ERRORS.SENIORS_IMPORT.TIMED_OUT"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seniors/import/preview": {
+      "post": {
+        "operationId": "postSeniorsImportPreview",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Preview",
+        "description": "Read-only Seniors import preview. Requires SENIORS_IMPORT_ENABLED=true. Homes resolve by exact name and normalized current region. HTTP 200 includes batch counts and a page of validation and duplicate findings. A batch with no blocking findings receives a 15-minute confirmation bound to the exact upload, actor, environment and reviewed plan. Signing uses SENIORS_IMPORT_CONFIRMATION_KEY and SENIORS_IMPORT_DEPLOYMENT_ID. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_SENIORS",
+            "ADD_NEW_SENIOR"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "in": "header",
+            "name": "x-lang",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ru"
+              ],
+              "default": "en"
+            },
+            "description": "Language for preview issue explanations."
+          },
+          {
+            "name": "issueOffset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9]\\d{0,8})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Original UTF-8 bytes of the prepared Seniors JSON array. Send the same bytes for preview and commit. Spouse links must be null. UTC timestamps must be representable in milliseconds.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/seniors-import.preparedSeniorSchema.input"
+                },
+                "minItems": 1,
+                "maxItems": 5000
+              }
+            }
+          },
+          "x-max-upload-bytes": 10485760,
+          "x-max-json-depth": 16
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/seniors-import-preview.seniorsImportPreviewResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.INVALID_UPLOAD",
+              "ERRORS.SENIORS_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED",
+              "ERRORS.SENIORS_IMPORT.DISABLED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation or a business rule rejected the input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VALIDATION"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.PREVIEW_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.CONFIRMATION_UNAVAILABLE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/seniors/import/receipt": {
+      "post": {
+        "operationId": "postSeniorsImportReceipt",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Receipt",
+        "description": "Send an empty body. Retrieve receipt metadata and counts for the original actor and key with current Administrator grants. Recovery works with both import flags disabled and requires the same deployment binding. A missing receipt may indicate that the commit is still in flight. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_SENIORS",
+            "ADD_NEW_SENIOR"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/seniors-import-commit.seniorsImportReceiptResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.SENIORS_IMPORT.INVALID_UPLOAD"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested record or resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.RECEIPT_NOT_FOUND"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.RECEIPT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.SENIORS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.SENIORS_IMPORT.RECEIPT_NOT_VERIFIED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seniors/unblock-senior": {
       "patch": {
         "operationId": "patchSeniorsUnblockSenior",
@@ -47184,6 +48220,645 @@
           "restoringData",
           "outdatingData",
           "deletingData"
+        ],
+        "additionalProperties": false
+      },
+      "seniors-import-commit.seniorsImportCommitResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "seniors"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "seniors": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "mappings": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "seniors",
+                  "mappings"
+                ],
+                "additionalProperties": false
+              },
+              "replayed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "receipt",
+              "counts",
+              "replayed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "seniors-import-commit.seniorsImportReceiptResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "seniors"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "seniors": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "mappings": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "seniors",
+                  "mappings"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "receipt",
+              "counts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "seniors-import-preview.seniorsImportPreviewQuerySchema.input": {
+        "type": "object",
+        "properties": {
+          "issueOffset": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,8})$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "seniors-import-preview.seniorsImportPreviewResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "sourceValid": {
+                "type": "boolean"
+              },
+              "databaseValidation": {
+                "type": "string",
+                "enum": [
+                  "not_checked",
+                  "passed",
+                  "failed"
+                ]
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "totalRecords": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "legacyIds": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "resolvedRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "resolvedHomes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "eligibleRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "totalRecords",
+                  "legacyIds",
+                  "resolvedRecords",
+                  "resolvedHomes",
+                  "eligibleRecords"
+                ],
+                "additionalProperties": false
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "row": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "field": {
+                      "type": "string",
+                      "maxLength": 80,
+                      "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*(?:\\.\\$?[A-Za-z_][A-Za-z0-9_]*)*$"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 80,
+                      "pattern": "^[A-Z][A-Z0-9_]*(?:\\.[A-Z][A-Z0-9_]*)*$"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "const": "error"
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 220
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "severity",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "issues": {
+                    "type": "object",
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "limit": {
+                        "type": "number",
+                        "const": 25
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "issues"
+                ],
+                "additionalProperties": false
+              },
+              "eligibleForConfirmation": {
+                "type": "boolean"
+              },
+              "confirmation": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^cards-import-v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$",
+                    "readOnly": true
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "token",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "sourceValid",
+              "databaseValidation",
+              "counts",
+              "issues",
+              "pagination",
+              "eligibleForConfirmation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "seniors-import.preparedSeniorSchema.input": {
+        "type": "object",
+        "properties": {
+          "legacyIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 24,
+              "maxLength": 24,
+              "pattern": "^[0-9a-f]{24}$"
+            }
+          },
+          "region": {
+            "type": "string"
+          },
+          "homeName": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "patronymic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birthDate": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "male",
+              "female"
+            ]
+          },
+          "confirmedFirstName": {
+            "default": false,
+            "type": "boolean"
+          },
+          "confirmedLastName": {
+            "default": false,
+            "type": "boolean"
+          },
+          "confirmedPatronymic": {
+            "default": false,
+            "type": "boolean"
+          },
+          "confirmedBirthDate": {
+            "default": false,
+            "type": "boolean"
+          },
+          "personalNoAddr": {
+            "default": false,
+            "type": "boolean"
+          },
+          "infoNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kindergarten": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "teacher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "veteran": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "childOfWar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profession": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "honoraryStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interests": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orthodoxBeliever": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photoLink": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateOfConsent": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateOfStart": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+          },
+          "dateOfExit": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isRestricted": {
+            "type": "boolean"
+          },
+          "causeOfRestriction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateOfRestriction": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spouseId": {
+            "default": null,
+            "type": "null"
+          }
+        },
+        "required": [
+          "legacyIds",
+          "region",
+          "homeName",
+          "firstName",
+          "gender",
+          "dateOfStart",
+          "isRestricted"
         ],
         "additionalProperties": false
       },

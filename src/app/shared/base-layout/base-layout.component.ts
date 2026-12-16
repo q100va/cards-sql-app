@@ -21,7 +21,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { IdleService } from '../../services/idle.service';
 import { AuthUser } from '../../../../shared/schemas/auth.schema';
 import { HasOpDirective } from '../../directives/has-op.directive';
-import { canImportHomes, canImportUsers } from '../../guards/import-permissions';
+import { canImportAny } from '../../guards/import-permissions';
 
 @Component({
   selector: 'app-base-layout',
@@ -255,7 +255,7 @@ export class BaseLayoutComponent {
   ];
 
   readonly menuItems = computed(() => {
-    const canImport = canImportUsers(this.auth) || canImportHomes(this.auth, this.user());
+    const canImport = canImportAny(this.auth, this.user());
     return this.menu.filter(item => item.link !== '/data-import' || canImport);
   });
 

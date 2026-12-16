@@ -112,7 +112,7 @@ describe('Client logging through application interceptors', () => {
     expect(logout).not.toHaveBeenCalled();
   });
 
-  for (const route of ['users/import/commit', 'homes/import/preview', 'homes/import/commit', 'homes/import/receipt']) {
+  for (const route of ['users/import/commit', 'homes/import/preview', 'homes/import/commit', 'homes/import/receipt', 'seniors/import/preview']) {
     it(`does not log or automatically replay ${route}`, () => {
       const url = `${environment.apiUrl}/api/${route}`;
       const failure = jasmine.createSpy('controlled import failure');

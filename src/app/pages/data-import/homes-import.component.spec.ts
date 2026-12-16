@@ -5,13 +5,14 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideTranslateService } from '@ngx-translate/core';
+import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 import type { AuthUser } from '../../../../shared/schemas/auth.schema';
 import { environment } from '../../../environments/environment';
 import { AuthInterceptor } from '../../interceptors/auth.interceptor';
 import { AuthService } from '../../services/auth.service';
 import type { HomesImportPreview, HomesImportResult } from './homes-import-api.service';
-import { HomesImportComponent } from './homes-import.component';
+import { CatalogueImportComponent } from './catalogue-import.component';
 import { clearPendingImport, readPendingImport } from './pending-import';
 
 const actor: AuthUser = {
@@ -49,7 +50,7 @@ function eligible(validFor = 900_000, reviewedState = 'a'.repeat(64)): HomesImpo
 
 describe('Homes and Partners Import', () => {
   const base = `${environment.apiUrl}/api/homes/import`;
-  let fixture: ComponentFixture<HomesImportComponent>;
+  let fixture: ComponentFixture<CatalogueImportComponent>;
   let http: HttpTestingController;
   let overlay: HTMLElement;
   const permissions = signal(grants);
@@ -62,8 +63,9 @@ describe('Homes and Partners Import', () => {
     spyOn(crypto.subtle, 'digest').and.callFake(async (_algorithm, input) =>
       new Uint8Array(32).fill(new Uint8Array(input as ArrayBuffer)[0]).buffer);
     TestBed.configureTestingModule({
-      imports: [HomesImportComponent, NoopAnimationsModule],
-      providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting(), provideTranslateService(), {
+      imports: [CatalogueImportComponent, NoopAnimationsModule],
+      providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting(), provideTranslateService(),
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { importEntity: 'homes' } } } }, {
         provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true,
       }, { provide: AuthService, useValue: {
         currentUser$: new BehaviorSubject(actor), sessionChanged$: session, has: (operation: string) => permissions().includes(operation),
@@ -83,7 +85,7 @@ describe('Homes and Partners Import', () => {
   });
 
   function createPage(): void {
-    fixture = TestBed.createComponent(HomesImportComponent);
+    fixture = TestBed.createComponent(CatalogueImportComponent);
     fixture.detectChanges();
   }
 

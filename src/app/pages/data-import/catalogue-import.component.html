@@ -1,0 +1,141 @@
+@let completed = result();
+@if (!hasAccess()) {
+  <p role="alert">{{ labels + '_FEEDBACK.ACCESS' | translate }}</p>
+} @else if (completed) {
+  <mat-card appearance="outlined" class="import-card" aria-labelledby="result-title">
+    <mat-card-content>
+      <h2 id="result-title">{{ labels + '_SUCCESS' | translate }}</h2>
+      <dl class="receipt">
+        <div><dt>{{ 'DATA_IMPORT.COMPLETED_AT' | translate }}</dt><dd>{{ formatDate(completed.receipt.completedAt) }}</dd></div>
+        <div><dt>{{ 'DATA_IMPORT.RECEIPT_ID' | translate }}</dt><dd><code>{{ completed.receipt.id }}</code></dd></div>
+        <div><dt>{{ 'DATA_IMPORT.REFERENCE' | translate }}</dt><dd><code>{{ completed.receipt.correlationId }}</code></dd></div>
+      </dl>
+      <app-import-counts [counts]="completed.counts" [labelPrefix]="labels + '_COUNTS'" />
+      <div class="actions">
+        @if (isSeniors) {
+          <button mat-stroked-button type="button" (click)="downloadReceipt()" data-cy="download-seniors-receipt">
+            {{ 'DATA_IMPORT.SENIORS_DOWNLOAD_RECEIPT' | translate }}
+          </button>
+        }
+        <button mat-stroked-button type="button" (click)="finish()" [attr.data-cy]="'finish-' + entity + '-import'">
+          {{ 'DATA_IMPORT.FINISH' | translate }}
+        </button>
+      </div>
+    </mat-card-content>
+  </mat-card>
+} @else if (activity() === 'commit') {
+  <mat-card appearance="outlined" class="import-card">
+    <mat-card-content>
+      <h2 role="status">{{ labels + '_COMMIT_PENDING' | translate }}</h2>
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="labels + '_COMMIT_PENDING' | translate" />
+    </mat-card-content>
+  </mat-card>
+} @else {
+  @if (hasPending()) {
+    <mat-card appearance="outlined" class="import-card" aria-labelledby="reconcile-title">
+      <mat-card-content>
+        <h2 id="reconcile-title">{{ 'DATA_IMPORT.RECONCILE' | translate }}</h2>
+        <p>{{ 'DATA_IMPORT.RECONCILE_DETAIL' | translate }}</p>
+        @if (activity() === 'receipt') {
+          <p role="status">{{ 'DATA_IMPORT.CHECKING_RECEIPT' | translate }}</p>
+          <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.CHECKING_RECEIPT' | translate" />
+        }
+        <div class="actions">
+          <button mat-flat-button type="button" [disabled]="!!activity()" (click)="checkReceipt()" [attr.data-cy]="'check-' + entity + '-receipt'">
+            {{ 'DATA_IMPORT.CHECK_RECEIPT' | translate }}
+          </button>
+          @if (canResume()) {
+            <button mat-stroked-button type="button" [disabled]="!!activity()" (click)="resumeImport()" [attr.data-cy]="'resume-' + entity + '-import'">
+              {{ 'DATA_IMPORT.RESUME_IMPORT' | translate }}
+            </button>
+          }
+        </div>
+      </mat-card-content>
+    </mat-card>
+  }
+
+  @if (!hasPending() || resuming()) {
+    <mat-card appearance="outlined" class="import-card" aria-labelledby="file-title">
+      <mat-card-content>
+        <h2 id="file-title">{{ (resuming() ? 'DATA_IMPORT.RESUME_IMPORT' : labels) | translate }}</h2>
+        @if (resuming()) { <p>{{ 'DATA_IMPORT.RESUME_DETAIL' | translate }}</p> }
+        <app-import-file [file]="file()" [disabled]="fileLocked()" [fileLimitLabel]="labels + '_FILE_LIMIT'" (selection)="selectFile($event)" />
+        <div class="actions">
+          <button mat-stroked-button type="button" [disabled]="!file() || !!activity()" (click)="runPreview()" [attr.data-cy]="'preview-' + entity + '-import'">
+            {{ (preview() ? 'DATA_IMPORT.REFRESH_PREVIEW' : 'DATA_IMPORT.PREVIEW') | translate }}
+          </button>
+        </div>
+        @if (activity() === 'preview') {
+          <p role="status">{{ 'DATA_IMPORT.PREVIEW_PENDING' | translate }}</p>
+          <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.PREVIEW_PENDING' | translate" />
+        }
+        @if (activity() === 'verifying') {
+          <p role="status">{{ 'DATA_IMPORT.VERIFYING_FILE' | translate }}</p>
+          <mat-progress-bar mode="indeterminate" [attr.aria-label]="'DATA_IMPORT.VERIFYING_FILE' | translate" />
+        }
+      </mat-card-content>
+    </mat-card>
+  }
+
+  @if (notice()) { <p role="alert">{{ feedbackLabel(notice()) | translate }}</p> }
+
+  @if (preview(); as summary) {
+    <mat-card appearance="outlined" class="import-card" aria-labelledby="preview-title">
+      <mat-card-content>
+        <h2 id="preview-title">{{ 'DATA_IMPORT.PREVIEW_RESULTS' | translate }}</h2>
+        <p role="status">{{ (summary.eligibleForConfirmation ? (hasConfirmation() ? 'DATA_IMPORT.ELIGIBLE' : 'DATA_IMPORT.NEEDS_PREVIEW')
+            : 'DATA_IMPORT.INELIGIBLE') | translate }}</p>
+        @if (expiresAt(); as expiration) {
+          <p>{{ 'DATA_IMPORT.EXPIRES_AT' | translate : { when: formatDate(expiration) } }}</p>
+        }
+        @let sourceValid = isHomesPreview(summary) ? summary.source.sourceValid : summary.sourceValid;
+        <p>
+          {{ 'DATA_IMPORT.SOURCE_STATUS' | translate }} · {{ (sourceValid ? 'DATA_IMPORT.passed' : 'DATA_IMPORT.failed') | translate }}<br>
+          {{ 'DATA_IMPORT.DATABASE_STATUS' | translate }} · {{ 'DATA_IMPORT.' + summary.databaseValidation | translate }}
+        </p>
+        @if (isHomesPreview(summary)) {
+          <app-homes-import-preview [summary]="summary" [busy]="!!activity()" (pageChange)="changePage($event)" />
+        } @else {
+          <app-import-counts [counts]="summary.counts" labelPrefix="DATA_IMPORT.SENIORS_COUNTS" />
+          @if (summary.pagination.issues.total) {
+            <section aria-labelledby="seniors-preview-issues" [attr.aria-busy]="!!activity()">
+              <h3 id="seniors-preview-issues">{{ 'DATA_IMPORT.ISSUES' | translate }} ({{ summary.pagination.issues.total }})</h3>
+              <div class="table-scroll" tabindex="0" role="region" aria-labelledby="seniors-preview-issues">
+                <table>
+                  <thead><tr>
+                    <th scope="col">{{ 'DATA_IMPORT.ROW' | translate }}</th>
+                    <th scope="col">{{ 'DATA_IMPORT.FIELD' | translate }}</th>
+                    <th scope="col">{{ 'DATA_IMPORT.DESCRIPTION' | translate }}</th>
+                  </tr></thead>
+                  <tbody>
+                    @for (issue of summary.issues; track $index) {
+                      <tr><td>{{ issue.row ?? '—' }}</td><td><code>{{ issue.field ?? '—' }}</code></td><td>{{ issue.message }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <app-import-pages [page]="summary.pagination.issues" [busy]="!!activity()" section="seniors-issues"
+                labelledBy="seniors-preview-issues" (offsetChange)="changePage($event)" />
+            </section>
+          }
+        }
+        <div class="actions">
+          <button mat-flat-button type="button" [disabled]="!canConfirm()" (click)="confirmImport()" [attr.data-cy]="'review-' + entity + '-import'">
+            {{ 'DATA_IMPORT.REVIEW' | translate }}
+          </button>
+        </div>
+      </mat-card-content>
+    </mat-card>
+  }
+}
+
+<ng-template #confirm let-count>
+  <h2 mat-dialog-title>{{ labels + '_CONFIRM_TITLE' | translate }}</h2>
+  <mat-dialog-content>{{ labels + '_CONFIRM_ATOMIC' | translate : { count } }}</mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [mat-dialog-close]="false" cdkFocusInitial>{{ 'PASSWORD_UI.CANCEL' | translate }}</button>
+    <button mat-flat-button type="button" [disabled]="!hasConfirmation() || !hasAccess()" [mat-dialog-close]="true" [attr.data-cy]="'commit-' + entity + '-import'">
+      {{ labels + '_COMMIT' | translate }}
+    </button>
+  </mat-dialog-actions>
+</ng-template>

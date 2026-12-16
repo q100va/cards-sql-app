@@ -14,6 +14,7 @@ import type { ImportRequestFailure } from './private-import-http';
 type Activity = 'preview' | 'confirm' | 'verifying' | 'commit' | 'receipt';
 type ImportConfirmation = { token: string; expiresAt: string };
 type ConfirmablePreview = { eligibleForConfirmation: boolean; confirmation?: ImportConfirmation };
+type PreviewSummary<Preview> = Preview extends ConfirmablePreview ? Omit<Preview, 'confirmation'> : never;
 
 interface ImportApi<Preview, Result> {
   preview(file: File): Observable<Preview>;
@@ -26,7 +27,7 @@ export abstract class ImportWorkflow<Preview extends ConfirmablePreview, Result 
   protected abstract readonly api: ImportApi<Preview, Result>;
   protected abstract readonly entity: ImportEntity;
   protected abstract readonly maxBytes: number;
-  protected abstract validRecordCount(summary: Omit<Preview, 'confirmation'>): number;
+  protected abstract validRecordCount(summary: PreviewSummary<Preview>): number;
 
   protected readonly auth = inject(AuthService);
   protected readonly dialog = inject(MatDialog);
@@ -38,7 +39,7 @@ export abstract class ImportWorkflow<Preview extends ConfirmablePreview, Result 
   private readonly confirmTemplate = viewChild.required<TemplateRef<{ $implicit: number }>>('confirm');
 
   protected readonly file = signal<File | null>(null);
-  protected readonly preview = signal<Omit<Preview, 'confirmation'> | null>(null);
+  protected readonly preview = signal<PreviewSummary<Preview> | null>(null);
   protected readonly expiresAt = signal<string | null>(null);
   protected readonly result = signal<Result | null>(null);
   protected readonly activity = signal<Activity | null>(null);
@@ -212,7 +213,7 @@ export abstract class ImportWorkflow<Preview extends ConfirmablePreview, Result 
 
   private acceptPreview({ confirmation, ...summary }: Preview): void {
     this.activity.set(null);
-    this.preview.set(summary);
+    this.preview.set(summary as PreviewSummary<Preview>);
     if (!summary.eligibleForConfirmation || !confirmation) return;
     this.expiresAt.set(confirmation.expiresAt);
     this.confirmation.set(confirmation);

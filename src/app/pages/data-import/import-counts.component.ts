@@ -9,7 +9,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     <dl>
       @for (item of counts() | keyvalue : null; track item.key) {
         <div>
-          <dt>{{ 'DATA_IMPORT.HOMES_COUNTS.' + item.key | translate }}</dt>
+          <dt>{{ labelPrefix() + '.' + item.key | translate }}</dt>
           <dd>{{ item.value === null ? ('DATA_IMPORT.UNKNOWN' | translate) : (item.value | number) }}</dd>
         </div>
       }
@@ -23,4 +23,5 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class ImportCountsComponent {
   readonly counts = input.required<Readonly<Record<string, number | null>>>();
+  readonly labelPrefix = input('DATA_IMPORT.HOMES_COUNTS');
 }

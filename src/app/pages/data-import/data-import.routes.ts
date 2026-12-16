@@ -4,7 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { Routes } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
-import { canImportHomes, canImportUsers } from '../../guards/import-permissions';
+import { canImportHomes, canImportSeniors, canImportUsers } from '../../guards/import-permissions';
 import { permissionGuard } from '../../guards/route-perms.guard';
 import { AuthService } from '../../services/auth.service';
 
@@ -23,6 +23,11 @@ import { AuthService } from '../../services/auth.service';
           {{ 'DATA_IMPORT.HOMES' | translate }}
         </a>
       }
+      @if (showSeniors()) {
+        <a mat-button routerLink="seniors" routerLinkActive="active" ariaCurrentWhenActive="page">
+          {{ 'DATA_IMPORT.SENIORS' | translate }}
+        </a>
+      }
     </nav>
     <router-outlet />
   `,
@@ -38,15 +43,24 @@ class DataImportCenterComponent {
   private readonly user = toSignal(this.auth.currentUser$, { initialValue: null });
   protected readonly showUsers = computed(() => canImportUsers(this.auth));
   protected readonly showHomes = computed(() => canImportHomes(this.auth, this.user()));
+  protected readonly showSeniors = computed(() => canImportSeniors(this.auth, this.user()));
 }
+
+const catalogueImportPage = () => import('./catalogue-import.component').then(module => module.CatalogueImportComponent);
 
 export const dataImportRoutes: Routes = [{
   path: '', component: DataImportCenterComponent,
   children: [
-    { path: '', pathMatch: 'full', redirectTo: () => canImportUsers(inject(AuthService)) ? 'users' : 'homes' },
+    { path: '', pathMatch: 'full', redirectTo: () => {
+      const auth = inject(AuthService);
+      if (canImportUsers(auth)) return 'users';
+      return canImportHomes(auth, auth.getCurrentUserSnapshot()) ? 'homes' : 'seniors';
+    } },
     { path: 'users', canMatch: [permissionGuard(canImportUsers)],
       loadComponent: () => import('./users-import.component').then(module => module.UsersImportComponent) },
     { path: 'homes', canMatch: [permissionGuard(auth => canImportHomes(auth, auth.getCurrentUserSnapshot()))],
-      loadComponent: () => import('./homes-import.component').then(module => module.HomesImportComponent) },
+      data: { importEntity: 'homes' }, loadComponent: catalogueImportPage },
+    { path: 'seniors', canMatch: [permissionGuard(auth => canImportSeniors(auth, auth.getCurrentUserSnapshot()))],
+      data: { importEntity: 'seniors' }, loadComponent: catalogueImportPage },
   ],
 }];

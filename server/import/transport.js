@@ -57,6 +57,16 @@ export function importIdempotencyKey(errors = 'ERRORS.USERS_IMPORT') {
 
 export const readIdempotencyKey = importIdempotencyKey();
 
+export function emptyImportBody(errors) {
+  return (req, _res, next) => {
+    const length = req.get('Content-Length');
+    if (req.get('Transfer-Encoding') || (length && !/^0+$/.test(length))) {
+      return next(new CustomError(`${errors}.INVALID_UPLOAD`, 400));
+    }
+    return next();
+  };
+}
+
 export function importEndpoint(fallbackCode, handler) {
   return async (req, res, next) => {
     try {

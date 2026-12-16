@@ -1,0 +1,6 @@
+h3 { margin-block-end: .25rem; }
+.table-scroll { overflow: auto; max-block-size: 24rem; }
+table { border-collapse: collapse; inline-size: 100%; }
+th, td { text-align: start; vertical-align: top; padding: .5rem; overflow-wrap: anywhere; }
+th, td { border-block-end: 1px solid var(--mat-sys-outline-variant, #ccc); }
+.details { display: block; margin-block-start: .25rem; }

@@ -15,6 +15,8 @@ export default function ImportReceiptModel(sequelize) {
     correlationId: { type: DataTypes.UUID, allowNull: false },
     homesEnvironment: { type: DataTypes.CHAR(64), allowNull: true },
     homesCounts: { type: DataTypes.JSONB, allowNull: true },
+    seniorsEnvironment: { type: DataTypes.CHAR(64), allowNull: true },
+    seniorsCounts: { type: DataTypes.JSONB, allowNull: true },
   }, {
     sequelize,
     modelName: 'import_receipt',
@@ -26,6 +28,8 @@ export default function ImportReceiptModel(sequelize) {
       fields: ['entityType', 'actorUserId', 'idempotencyKeyDigest'],
     }, {
       name: 'uq_import_receipts_homes_source', unique: true, fields: ['requestDigest'], where: { entityType: 'homes' },
+    }, {
+      name: 'uq_import_receipts_seniors_source', unique: true, fields: ['requestDigest'], where: { entityType: 'seniors' },
     }],
   });
 

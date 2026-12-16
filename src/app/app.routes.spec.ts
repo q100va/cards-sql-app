@@ -133,6 +133,25 @@ describe('production routing denial destination', () => {
     expect(router.url).toBe('/data-import/users');
   });
 
+  it('guards the Seniors Import deep link and sends a Seniors-only administrator to that tab', async () => {
+    auth.grant('IMPORT_SENIORS', 'ADD_NEW_SENIOR');
+    await router.navigateByUrl('/data-import/seniors');
+    expectTerminalDenial(router);
+
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    expect(await router.navigateByUrl('/data-import')).toBeTrue();
+    expect(router.url).toBe('/data-import/seniors');
+    expect(await router.navigateByUrl('/data-import/homes')).toBeTrue();
+    expectTerminalDenial(router);
+  });
+
+  it('denies Seniors Import when the create grant is missing even with another import grant', async () => {
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    auth.grant('IMPORT_USERS', 'ADD_NEW_USER', 'IMPORT_SENIORS');
+    await router.navigateByUrl('/data-import/seniors');
+    expectTerminalDenial(router);
+  });
+
   it('redirects a flagged administrator away from business routes without a forbidden loop', async () => {
     auth.grant('VIEW_FULL_USERS_LIST', 'VIEW_AUDIT_LOG');
     auth.currentUser$.next({ ...auth.currentUser$.value!, mustChangePassword: true });

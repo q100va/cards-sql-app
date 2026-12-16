@@ -7,7 +7,7 @@ import { commitHomesImport, recoverHomesImport } from '../controllers/commit-hom
 import { homesImportAccess, homesImportBinding } from '../import/homes-access.js';
 import { homePartnerResolutionMaxBytes } from '../import/home-partner-resolutions.js';
 import { digest } from '../import/confirmation.js';
-import { boundedImportUpload, importEndpoint, importIdempotencyKey, limitImports, readImportText } from '../import/transport.js';
+import { boundedImportUpload, emptyImportBody, importEndpoint, importIdempotencyKey, limitImports, readImportText } from '../import/transport.js';
 import { validateRequest } from '../middlewares/validate-request.js';
 import { homesImportActorLimiter, homesImportIpLimiter } from '../security/rate-limit.js';
 import CustomError from '../shared/customError.js';
@@ -19,14 +19,6 @@ const readIdempotencyKey = importIdempotencyKey(errors);
 const recoveryGuards = [...homesImportAccess.authenticate, limit, readIdempotencyKey];
 
 const resolutionsUnavailable = () => new CustomError(`${errors}.RESOLUTIONS_UNAVAILABLE`, 503);
-
-function requireEmptyBody(req, _res, next) {
-  const length = req.get('Content-Length');
-  if (req.get('Transfer-Encoding') || (length && !/^0+$/.test(length))) {
-    return next(new CustomError(`${errors}.INVALID_UPLOAD`, 400));
-  }
-  return next();
-}
 
 async function readResolutionBytes() {
   let file;
@@ -85,7 +77,7 @@ export const commitHomesImportRoute = [...recoveryGuards, readUpload,
   }),
 ];
 
-export const receiptHomesImportRoute = [...recoveryGuards, requireEmptyBody,
+export const receiptHomesImportRoute = [...recoveryGuards, emptyImportBody(errors),
   importEndpoint(`${errors}.RECEIPT_FAILED`, async (req, res) => {
     const data = await recoverHomesImport(req.user, req.importKeyDigest);
     res.status(200).json({ data });

@@ -1,6 +1,7 @@
 import { array, boolean, count, data, dateTime, id, integer, nil, nullable, object, shared, string } from './schemas.mjs';
 import { defaultUsersImportLimits } from '../../shared/dist/schemas/users-import.schema.js';
 import { defaultHomesImportLimits } from '../../shared/dist/schemas/homes-import.schema.js';
+import { defaultSeniorsImportLimits } from '../../shared/dist/schemas/seniors-import-preview.schema.js';
 
 const schema = (group, name) => shared(`${group}.schema/${name}`);
 const input = (group, name) => shared(`${group}.schema/${name}`, 'input');
@@ -69,6 +70,14 @@ const homesCommit = schema('homes-import-commit', 'homesImportCommitResponseSche
 const homesRecoveryErrors = { 400: ['ERRORS.HOMES_IMPORT.INVALID_IDEMPOTENCY_KEY'], 404: ['ERRORS.HOMES_IMPORT.RECEIPT_NOT_FOUND'],
   429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.HOMES_IMPORT.RECEIPT_NOT_VERIFIED', 'ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE'] };
 const emptyHomesRecoveryErrors = { ...homesRecoveryErrors, 400: [...homesRecoveryErrors[400], 'ERRORS.HOMES_IMPORT.INVALID_UPLOAD'] };
+const seniorsAuth = { ...importAuth, permissions: permission('IMPORT_SENIORS', 'ADD_NEW_SENIOR') };
+const seniorsUpload = { required: true, description: 'Original UTF-8 bytes of the prepared Seniors JSON array. Send the same bytes for preview and commit. Spouse links must be null. UTC timestamps must be representable in milliseconds.',
+  content: { 'application/json': { schema: { ...array(input('seniors-import', 'preparedSeniorSchema')), minItems: 1,
+    maxItems: defaultSeniorsImportLimits.maxRecords } } },
+  'x-max-upload-bytes': defaultSeniorsImportLimits.maxBytes, 'x-max-json-depth': defaultSeniorsImportLimits.maxDepth };
+const seniorsCommit = schema('seniors-import-commit', 'seniorsImportCommitResponseSchema');
+const seniorsRecoveryErrors = { 400: ['ERRORS.SENIORS_IMPORT.INVALID_IDEMPOTENCY_KEY', 'ERRORS.SENIORS_IMPORT.INVALID_UPLOAD'],
+  429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.SENIORS_IMPORT.RECEIPT_NOT_VERIFIED', 'ERRORS.SENIORS_IMPORT.CONFIRMATION_UNAVAILABLE'] };
 const passwordErrors = {
   422: ['ERRORS.USER.CURRENT_PASSWORD_REQUIRED', 'ERRORS.USER.CURRENT_PASSWORD_INVALID', 'ERRORS.USER.PASSWORD_UNCHANGED'],
   409: ['ERRORS.USER.PASSWORD_NOT_CHANGED'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'],
@@ -80,7 +89,8 @@ const importUploadErrors = { 400: ['ERRORS.USERS_IMPORT.INVALID_UPLOAD', 'ERRORS
 export const tags = {
   session: 'Session', auth: 'Auth', users: 'Users', roles: 'Roles', homes: 'Homes', seniors: 'Seniors', partners: 'Partners',
   volunteers: 'Volunteers', occasions: 'Occasions', orders: 'Orders', recipients: 'Recipients', toponyms: 'Toponyms', reports: 'Reports',
-  files: 'Files', audit: 'Audit', 'client-logs': 'Client Logs', import: 'Data Import', 'homes-import': 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
+  files: 'Files', audit: 'Audit', 'client-logs': 'Client Logs', import: 'Data Import', 'homes-import': 'Data Import',
+  'seniors-import': 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
 };
 
 export const contracts = {
@@ -254,6 +264,35 @@ export const contracts = {
     'POST receipt': { ...homesAuth, headers: [importKey], wire: schema('homes-import-commit', 'homesImportReceiptResponseSchema'),
       errors: { ...emptyHomesRecoveryErrors, 500: ['ERRORS.HOMES_IMPORT.RECEIPT_FAILED'] },
       description: 'Send an empty body. Retrieve receipt metadata and counts for this actor and key. If no receipt is visible, an in-flight request may still complete. Recovery remains available after the migration window closes.' },
+  },
+  'seniors-import': {
+    'POST preview': {
+      ...seniorsAuth,
+      headers: [uploadEncoding, header('x-lang', { type: 'string', enum: ['en', 'ru'], default: 'en' }, 'Language for preview issue explanations.')],
+      query: 'seniors-import-preview.schema/seniorsImportPreviewQuerySchema',
+      wire: schema('seniors-import-preview', 'seniorsImportPreviewResponseSchema'),
+      body: seniorsUpload,
+      errors: { 400: ['ERRORS.SENIORS_IMPORT.INVALID_UPLOAD', 'ERRORS.SENIORS_IMPORT.INVALID_UTF8'],
+        403: ['ERRORS.SENIORS_IMPORT.DISABLED'], 413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.SENIORS_IMPORT.UNSUPPORTED_MEDIA'],
+        422: ['ERRORS.VALIDATION'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.SENIORS_IMPORT.PREVIEW_FAILED'],
+        503: ['ERRORS.SENIORS_IMPORT.CONFIRMATION_UNAVAILABLE'] },
+      description: 'Read-only Seniors import preview. Requires SENIORS_IMPORT_ENABLED=true. Homes resolve by exact name and normalized current region. HTTP 200 includes batch counts and a page of validation and duplicate findings. A batch with no blocking findings receives a 15-minute confirmation bound to the exact upload, actor, environment and reviewed plan. Signing uses SENIORS_IMPORT_CONFIRMATION_KEY and SENIORS_IMPORT_DEPLOYMENT_ID.',
+    },
+    'POST commit': { ...seniorsAuth, body: seniorsUpload,
+      headers: [uploadEncoding, importKey, header('Import-Confirmation', string, 'Required for a new write. A committed identical request can replay without a token.')],
+      responses: { 200: json(seniorsCommit), 201: json(seniorsCommit) },
+      errors: { ...seniorsRecoveryErrors,
+        400: [...seniorsRecoveryErrors[400], 'ERRORS.SENIORS_IMPORT.INVALID_UTF8', 'ERRORS.SENIORS_IMPORT.INVALID_CONFIRMATION'],
+        403: ['ERRORS.SENIORS_IMPORT.DISABLED', 'ERRORS.SENIORS_IMPORT.MAINTENANCE_REQUIRED'],
+        409: ['ERRORS.SENIORS_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.SENIORS_IMPORT.CONFIRMATION_EXPIRED',
+          'ERRORS.SENIORS_IMPORT.STALE_PREVIEW', 'ERRORS.SENIORS_IMPORT.BUSY', 'ERRORS.SENIORS_IMPORT.ALREADY_IMPORTED'],
+        413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.SENIORS_IMPORT.UNSUPPORTED_MEDIA'],
+        500: ['ERRORS.SENIORS_IMPORT.COMMIT_FAILED'],
+        503: [...seniorsRecoveryErrors[503], 'ERRORS.SENIORS_IMPORT.TIMED_OUT', 'ERRORS.SENIORS_IMPORT.OUTCOME_UNCERTAIN'] },
+      description: 'A new commit requires SENIORS_IMPORT_ENABLED=true and SENIORS_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes, confirmation and an opaque idempotency key. Writes new Seniors, legacy ID associations, search projections, audit and receipt atomically. Existing Seniors are preserved. An exact retry returns the existing receipt and counts. Use receipt recovery if the outcome is uncertain.' },
+    'POST receipt': { ...seniorsAuth, headers: [importKey], wire: schema('seniors-import-commit', 'seniorsImportReceiptResponseSchema'),
+      errors: { ...seniorsRecoveryErrors, 404: ['ERRORS.SENIORS_IMPORT.RECEIPT_NOT_FOUND'], 500: ['ERRORS.SENIORS_IMPORT.RECEIPT_FAILED'] },
+      description: 'Send an empty body. Retrieve receipt metadata and counts for the original actor and key with current Administrator grants. Recovery works with both import flags disabled and requires the same deployment binding. A missing receipt may indicate that the commit is still in flight.' },
   },
   'api-docs': {
     'GET ': { responses: { 200: media('text/html', string, 'Swagger UI page') } },

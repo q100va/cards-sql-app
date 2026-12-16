@@ -4,6 +4,7 @@ import CustomError from '../shared/customError.js';
 const format = 'cards-import-v1';
 const lifetimeMs = 15 * 60 * 1000;
 const tokenPattern = /^cards-import-v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/;
+const confirmationPrefixes = { users: 'USERS_IMPORT', homes: 'HOMES_IMPORT', seniors: 'SENIORS_IMPORT' };
 
 export function digest(value) {
   return createHash('sha256').update(value).digest('hex');
@@ -13,21 +14,25 @@ export function importEnvironment(database, deploymentId) {
   return digest(JSON.stringify([deploymentId, database.host, database.port ?? 5432, database.database]));
 }
 
-export function homesImportEnvironment(database) {
-  const deploymentId = process.env.HOMES_IMPORT_DEPLOYMENT_ID;
+export function importReceiptEnvironment(database, entity) {
+  const prefix = confirmationPrefixes[entity];
+  const deploymentId = process.env[`${prefix}_DEPLOYMENT_ID`];
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(deploymentId ?? '')) {
-    throw new CustomError('ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE', 503);
+    throw new CustomError(`ERRORS.${prefix}.CONFIRMATION_UNAVAILABLE`, 503);
   }
   return importEnvironment(database, deploymentId);
 }
 
+export const homesImportEnvironment = database => importReceiptEnvironment(database, 'homes');
+
 export function confirmationContext(database, entity = 'users') {
-  const homes = entity === 'homes';
-  const secret = homes ? process.env.HOMES_IMPORT_CONFIRMATION_KEY : process.env.USERS_IMPORT_CONFIRMATION_KEY;
-  const deploymentId = homes ? process.env.HOMES_IMPORT_DEPLOYMENT_ID : process.env.USERS_IMPORT_DEPLOYMENT_ID;
-  const errorCode = homes ? 'ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE' : 'ERRORS.USERS_IMPORT.CONFIRMATION_UNAVAILABLE';
+  const prefix = confirmationPrefixes[entity];
+  const secret = process.env[`${prefix}_CONFIRMATION_KEY`];
+  const deploymentId = process.env[`${prefix}_DEPLOYMENT_ID`];
+  const errorCode = `ERRORS.${prefix}.CONFIRMATION_UNAVAILABLE`;
   const otherSecrets = [process.env.PASSWORD_PEPPER, process.env.JWT_ACCESS_SECRET, process.env.JWT_REFRESH_SECRET,
-    ...(homes ? [process.env.USERS_IMPORT_CONFIRMATION_KEY] : [])];
+    ...(entity !== 'users' ? [process.env.USERS_IMPORT_CONFIRMATION_KEY] : []),
+    ...(entity === 'seniors' ? [process.env.HOMES_IMPORT_CONFIRMATION_KEY] : [])];
   if (!/^[A-Za-z0-9_-]{43}$/.test(secret ?? '') ||
       otherSecrets.includes(secret) ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(deploymentId ?? '')) {
@@ -57,7 +62,7 @@ export function rejectExpired(expiresAt, errors = 'ERRORS.USERS_IMPORT') {
 }
 
 export function verifyConfirmation(context, token, binding) {
-  const errors = binding.entityType === 'homes' ? 'ERRORS.HOMES_IMPORT' : 'ERRORS.USERS_IMPORT';
+  const errors = `ERRORS.${confirmationPrefixes[binding.entityType]}`;
   const invalid = () => new CustomError(`${errors}.INVALID_CONFIRMATION`, 400);
   if (typeof token !== 'string' || token.length > 1024 || !tokenPattern.test(token)) throw invalid();
   const [, payload, signature] = token.split('.');
