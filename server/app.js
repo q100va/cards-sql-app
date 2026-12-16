@@ -10,6 +10,7 @@ import { syncUsersWithCredentialState } from './migrations/sync-users.mjs';
 import logger from './logging/logger.js';
 import {
   isPrivateImportRequest, HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH,
+  SENIORS_IMPORT_PREVIEW_PATH, SENIORS_IMPORT_COMMIT_PATH, SENIORS_IMPORT_RECEIPT_PATH,
   USERS_IMPORT_COMMIT_PATH, USERS_IMPORT_PREVIEW_PATH, USERS_IMPORT_RECEIPT_PATH, VOLUNTEERS_API_PATH,
 } from './logging/request-path.js';
 
@@ -30,6 +31,7 @@ import FilesApi from './routes/files-api.js';
 import UsersApi from './routes/users-api.js';
 import { commitUsersImportRoute, previewUsersImportRoute, receiptUsersImportRoute } from './routes/users-import-preview-api.js';
 import { commitHomesImportRoute, previewHomesImportRoute, receiptHomesImportRoute } from './routes/homes-import-api.js';
+import { commitSeniorsImportRoute, previewSeniorsImportRoute, receiptSeniorsImportRoute } from './routes/seniors-import-api.js';
 import { guardHomesMaintenance } from './import/homes-access.js';
 import HomesApi from './routes/homes-api.js';
 import SeniorsApi from './routes/seniors-api.js';
@@ -88,6 +90,7 @@ import {
   HomeCoordination,
   HomeUpdateDate,
   Senior,
+  SeniorImportMapping,
   SeniorOutdatedName,
   SeniorSearch,
   Occasion,
@@ -118,6 +121,9 @@ app.post(USERS_IMPORT_RECEIPT_PATH, receiptUsersImportRoute);
 app.post(HOMES_IMPORT_PREVIEW_PATH, previewHomesImportRoute);
 app.post(HOMES_IMPORT_COMMIT_PATH, commitHomesImportRoute);
 app.post(HOMES_IMPORT_RECEIPT_PATH, receiptHomesImportRoute);
+app.post(SENIORS_IMPORT_PREVIEW_PATH, previewSeniorsImportRoute);
+app.post(SENIORS_IMPORT_COMMIT_PATH, commitSeniorsImportRoute);
+app.post(SENIORS_IMPORT_RECEIPT_PATH, receiptSeniorsImportRoute);
 app.use((req, res, next) => isPrivateImportRequest(req) ? notFound(req, res, next) : next());
 app.use(['/api/homes', '/api/partners', '/api/seniors', '/api/toponyms'], guardHomesMaintenance);
 
@@ -264,6 +270,7 @@ const MODELS_TO_SYNC = [
   RefreshToken,
 
   Senior,
+  SeniorImportMapping,
   SeniorOutdatedName,
   SeniorSearch,
 

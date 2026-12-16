@@ -1,6 +1,6 @@
 import { makeAccessToken } from './factories/access-token.js';
 
-import { HomeUpdateDate, Recipient, Senior, SeniorSearch } from '../../models/index.js';
+import { HomeUpdateDate, Recipient, Senior, SeniorImportMapping, SeniorSearch } from '../../models/index.js';
 
 import { OCCASION_STATUS } from '../../../shared/dist/constants/occasions.js';
 
@@ -690,6 +690,21 @@ describe('seniors API', () => {
 
     expect(deletion.status).toBe(409);
     expect(await Senior.findByPk(senior.id)).not.toBeNull();
+  });
+
+  test('counts legacy mappings as dependencies and preserves the mapped Senior', async () => {
+    const actor = await createAuthorizedActor(['ADD_NEW_SENIOR', 'DELETE_SENIOR']);
+    const fixture = await createBasicFixture(actor);
+    const { senior } = await createSeniorThroughApi(actor.token, fixture.home.id);
+    await SeniorImportMapping.bulkCreate(['a', 'b'].map(hex => ({ legacyObjectId: hex.repeat(24), seniorId: senior.id })));
+
+    const check = await auth(global.api.get(`/api/seniors/check-senior-before-delete/${senior.id}`), actor.token).expect(200);
+    expect(check.body).toEqual({ data: 2, code: 'ERRORS.SENIOR.HAS_DEPENDENCIES' });
+
+    const deletion = await auth(global.api.delete(`/api/seniors/delete-senior/${senior.id}`), actor.token).expect(409);
+    expect(deletion.body).toMatchObject({ data: null, code: 'ERRORS.SENIOR.HAS_DEPENDENCIES' });
+    expect(await Senior.findByPk(senior.id)).not.toBeNull();
+    expect(await SeniorImportMapping.count({ where: { seniorId: senior.id } })).toBe(2);
   });
 
   test('blocks senior and marks active recipient absent', async () => {

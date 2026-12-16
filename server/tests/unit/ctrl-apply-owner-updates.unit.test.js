@@ -136,7 +136,7 @@ jest.unstable_mockModule('../../models/index.js', () => ({
 }));
 
 jest.unstable_mockModule(
-  '../../controllers/ctrl-create-owner-contacts-address.js',
+  '../../controllers/form-full-post-address.js',
   () => ({
     formFullPostAddress,
   }),

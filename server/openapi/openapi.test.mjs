@@ -120,6 +120,31 @@ test('documents the private Homes preview and commit uploads and protected recei
   }
 });
 
+test('documents the private Seniors preview, commit and receipt contracts', () => {
+  const preview = document.paths['/api/seniors/import/preview'].post;
+  assert.equal(preview['x-administrator-only'], true);
+  assert.deepEqual(preview['x-permissions'].codes, ['IMPORT_SENIORS', 'ADD_NEW_SENIOR']);
+  assert.equal(preview.requestBody['x-max-upload-bytes'], 10 * 1024 * 1024);
+  assert.equal(preview.requestBody.content['application/json'].schema.maxItems, 5000);
+  assert.ok(preview.parameters.some(parameter => parameter.name === 'issueOffset' && parameter.in === 'query'));
+  assert.equal(preview.responses[422].content['application/json'].schema.$ref, '#/components/schemas/PrivateError');
+  for (const response of Object.values(preview.responses)) assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+  const commit = document.paths['/api/seniors/import/commit'].post;
+  const receipt = document.paths['/api/seniors/import/receipt'].post;
+  assert.deepEqual(commit.requestBody, preview.requestBody);
+  for (const [status, replayed] of [[200, true], [201, false]]) {
+    assert.equal(commit.responses[status].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, replayed);
+  }
+  assert.ok(commit.parameters.some(parameter => parameter.name === 'Import-Confirmation'));
+  assert.equal(receipt.requestBody, undefined);
+  for (const operation of [commit, receipt]) {
+    assert.deepEqual(operation['x-permissions'], preview['x-permissions']);
+    assert.equal(operation['x-administrator-only'], true);
+    assert.ok(operation.parameters.some(parameter => parameter.name === 'Idempotency-Key' && parameter.required));
+    for (const response of Object.values(operation.responses)) assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+  }
+});
+
 test('serves local docs only when explicitly enabled in development', async () => {
   const previous = [process.env.NODE_ENV, process.env.OPENAPI_UI_ENABLED];
   const app = express();

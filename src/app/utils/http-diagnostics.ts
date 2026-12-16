@@ -16,5 +16,5 @@ export function isClientLogTransport(req: HttpRequest<unknown>): boolean {
 }
 
 export function isPrivateImportRequest(req: HttpRequest<unknown>): boolean {
-  return /^\/api\/(?:users|homes)\/import(?:\/|$)/i.test(diagnosticPath(req.url));
+  return /^\/api\/(?:users|homes|seniors)\/import(?:\/|$)/i.test(diagnosticPath(req.url));
 }

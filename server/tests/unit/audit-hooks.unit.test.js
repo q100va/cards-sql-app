@@ -124,17 +124,21 @@ describe('initAuditHooks', () => {
 
     const { Model: RefreshToken } = createModel({ tableName: 'refresh_tokens' });
 
+    const { Model: SeniorImportMapping } = createModel({ tableName: 'senior_import_mappings', primaryKey: 'legacyObjectId' });
+
     initAuditHooks({
       models: {
         audit_log: AuditLog,
         user: User,
         refreshToken: RefreshToken,
+        senior_import_mapping: SeniorImportMapping,
       },
     });
 
     expect(User.addHook).toHaveBeenCalledTimes(4);
 
     expect(RefreshToken.addHook).not.toHaveBeenCalled();
+    expect(SeniorImportMapping.addHook).not.toHaveBeenCalled();
 
     expect(logger.info).toHaveBeenCalledWith('Audit hooks initialized');
   });

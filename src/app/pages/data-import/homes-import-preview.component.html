@@ -1,7 +1,3 @@
-<p>
-  {{ 'DATA_IMPORT.SOURCE_STATUS' | translate }} · {{ (summary().source.sourceValid ? 'DATA_IMPORT.passed' : 'DATA_IMPORT.failed') | translate }}<br>
-  {{ 'DATA_IMPORT.DATABASE_STATUS' | translate }} · {{ 'DATA_IMPORT.' + summary().databaseValidation | translate }}
-</p>
 <app-import-counts [counts]="sourceCounts()" />
 
 @if (summary().source.exclusions.length) {
@@ -99,16 +95,7 @@
         }
       </div>
     }
-    @if (page.total > page.limit && page.total > page.offset) {
-      <div class="page-controls" role="group" [attr.aria-labelledby]="'homes-preview-' + section">
-        <button mat-button type="button" [disabled]="busy() || page.offset === 0" (click)="changePage(section, -1)" [attr.data-cy]="section + '-previous'">
-          {{ 'DATA_IMPORT.HOMES_LABEL.previous' | translate }}
-        </button>
-        <span aria-live="polite">{{ 'DATA_IMPORT.HOMES_LABEL.range' | translate : { start: page.offset + 1, end: pageEnd(page), total: page.total } }}</span>
-        <button mat-button type="button" [disabled]="busy() || pageEnd(page) === page.total" (click)="changePage(section, 1)" [attr.data-cy]="section + '-next'">
-          {{ 'DATA_IMPORT.HOMES_LABEL.next' | translate }}
-        </button>
-      </div>
-    }
+    <app-import-pages [page]="page" [section]="section" [labelledBy]="'homes-preview-' + section" [busy]="busy()"
+      (offsetChange)="changePage(section, $event)" />
   </section>
 }

@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 
 import { Role, RolePermission } from '../../models/index.js';
 
-import { IMPORT_HOMES_OPERATION, IMPORT_USERS_OPERATION, MANAGED_OPERATIONS as OPERATIONS, OPERATIONS as bootstrapOperations,
+import { IMPORT_HOMES_OPERATION, IMPORT_SENIORS_OPERATION, IMPORT_USERS_OPERATION, MANAGED_OPERATIONS as OPERATIONS, OPERATIONS as bootstrapOperations,
   isAdministratorOnlyOperation } from '../../shared/operations.js';
 import { syncAllRolesPermissions, syncRolePermissionsFor } from '../../controllers/sync-permissions.js';
 
@@ -134,7 +134,7 @@ describe('roles API', () => {
     expect(await RolePermission.findOne({ where: { roleId: role.id, name: 'EDIT_ROLE' } })).toMatchObject({ access: true });
   });
 
-  test.each([IMPORT_USERS_OPERATION, IMPORT_HOMES_OPERATION])('syncs %s off and requires an explicit Roles UI grant', async code => {
+  test.each([IMPORT_USERS_OPERATION, IMPORT_HOMES_OPERATION, IMPORT_SENIORS_OPERATION])('syncs %s off and requires an explicit Roles UI grant', async code => {
     const target = await createRole();
     const { role: admin, token } = await createAuthorizedRole(['EDIT_ROLE', 'VIEW_LIMITED_ROLES_LIST']);
     const endpoint = '/api/roles/update-role-access';

@@ -10,6 +10,23 @@
     "ENTITIES": "Import types",
     "USERS": "Users",
     "HOMES": "Homes and Partners",
+    "SENIORS": "Seniors",
+    "SENIORS_FILE_LIMIT": "Maximum file size: 10 MiB.",
+    "SENIORS_CONFIRM_TITLE": "Confirm Seniors Import",
+    "SENIORS_CONFIRM_ATOMIC": "Import {{count}} new Senior records and their legacy ID mappings in one transaction.",
+    "SENIORS_COMMIT": "Import Seniors",
+    "SENIORS_COMMIT_PENDING": "Importing Seniors…",
+    "SENIORS_SUCCESS": "Seniors import complete",
+    "SENIORS_DOWNLOAD_RECEIPT": "Download receipt (JSON)",
+    "SENIORS_COUNTS": {
+      "totalRecords": "Source records", "legacyIds": "Legacy IDs in the file", "resolvedRecords": "Records matched to a home",
+      "resolvedHomes": "Matched homes", "eligibleRecords": "Ready to import", "seniors": "Imported Seniors", "mappings": "Saved legacy ID mappings"
+    },
+    "SENIORS_FEEDBACK": {
+      "DISABLED": "Seniors Import is disabled. Ask the infrastructure operator about the import window.",
+      "ACCESS": "This action requires an Administrator session with both Seniors import permissions. Sign in again or check your access.",
+      "FILE_TOO_LARGE": "Choose a file no larger than 10 MiB."
+    },
     "HOMES_FILE_LIMIT": "Maximum file size: 2 MiB.",
     "HOMES_PROPOSED_COUNTS": "Proposed changes",
     "HOMES_CONFIRM_TITLE": "Confirm Homes and Partners Import",
@@ -1702,6 +1719,9 @@
     },
     "IMPORT_HOMES": {
       "NAME": "Import homes and partners"
+    },
+    "IMPORT_SENIORS": {
+      "NAME": "Import residents"
     },
     "BULK_CREATE": {
       "NAME": "Create a list"

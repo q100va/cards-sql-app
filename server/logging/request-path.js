@@ -2,14 +2,19 @@ export const VOLUNTEERS_API_PATH = '/api/volunteers';
 export const CONTACT_SEARCH_ROUTE = '/search-contacts/:q';
 const usersImportNamespace = '/api/users/import';
 const homesImportNamespace = '/api/homes/import';
+const seniorsImportNamespace = '/api/seniors/import';
 export const USERS_IMPORT_PREVIEW_PATH = `${usersImportNamespace}/preview`;
 export const USERS_IMPORT_COMMIT_PATH = `${usersImportNamespace}/commit`;
 export const USERS_IMPORT_RECEIPT_PATH = `${usersImportNamespace}/receipt`;
 export const HOMES_IMPORT_PREVIEW_PATH = `${homesImportNamespace}/preview`;
 export const HOMES_IMPORT_COMMIT_PATH = `${homesImportNamespace}/commit`;
 export const HOMES_IMPORT_RECEIPT_PATH = `${homesImportNamespace}/receipt`;
+export const SENIORS_IMPORT_PREVIEW_PATH = `${seniorsImportNamespace}/preview`;
+export const SENIORS_IMPORT_COMMIT_PATH = `${seniorsImportNamespace}/commit`;
+export const SENIORS_IMPORT_RECEIPT_PATH = `${seniorsImportNamespace}/receipt`;
 const importPaths = new Set([USERS_IMPORT_PREVIEW_PATH, USERS_IMPORT_COMMIT_PATH, USERS_IMPORT_RECEIPT_PATH,
-  HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH]);
+  HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH,
+  SENIORS_IMPORT_PREVIEW_PATH, SENIORS_IMPORT_COMMIT_PATH, SENIORS_IMPORT_RECEIPT_PATH]);
 const contactNamespace = VOLUNTEERS_API_PATH + '/search-contacts';
 const contactPath = /\/api\/volunteers\/search-contacts(?=\/|\?|$)/i;
 
@@ -27,24 +32,25 @@ export function isCredentialRequest(req) {
   return /^\/api\/(?:session(?:\/|$)|users\/(?:create-user|change-password|reset-password)\/?$)/i.test(path);
 }
 
-export function isUsersImportRequest(req) {
-  const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '');
-  return /^\/api\/users\/import(?:\/|$)/i.test(path);
+export function isPrivateImportRequest(req) {
+  return Boolean(privateImportEntity(req));
 }
 
-export function isPrivateImportRequest(req) {
-  const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '');
-  return /^\/api\/(?:users|homes)\/import(?:\/|$)/i.test(path);
+function privateImportEntity(req) {
+  const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '').toLowerCase();
+  return /^\/api\/(users|homes|seniors)\/import(?:\/|$)/.exec(path)?.[1];
 }
 
 export function importFailureMessage(req) {
-  return isUsersImportRequest(req) ? 'Users import request failed' : 'Homes import request failed';
+  const entity = privateImportEntity(req) ?? 'homes';
+  return `${entity[0].toUpperCase()}${entity.slice(1)} import request failed`;
 }
 
 export function requestLogPath(req) {
-  if (isPrivateImportRequest(req)) {
+  const entity = privateImportEntity(req);
+  if (entity) {
     const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '').toLowerCase().replace(/\/$/, '');
-    return importPaths.has(path) ? path : isUsersImportRequest(req) ? usersImportNamespace : homesImportNamespace;
+    return importPaths.has(path) ? path : `/api/${entity}/import`;
   }
   if (!isContactSearchRequest(req)) return originalPath(req);
   // Pino serializes request bindings before Express selects the route.

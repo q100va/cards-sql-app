@@ -8,6 +8,7 @@ import {
   District,
   Locality,
   Senior,
+  SeniorImportMapping,
   SeniorSearch,
   SeniorOutdatedName,
   HomeAddress,
@@ -110,6 +111,7 @@ async function countSeniorDependencies(
   const [
     recipientsCount,
     spouseCount,
+    mappingsCount,
   ] = await Promise.all([
     Recipient.count({
       where: {
@@ -124,11 +126,13 @@ async function countSeniorDependencies(
       },
       transaction,
     }),
+    SeniorImportMapping.count({ where: { seniorId }, transaction }),
   ]);
 
   return (
     recipientsCount +
-    spouseCount
+    spouseCount +
+    mappingsCount
   );
 }
 
