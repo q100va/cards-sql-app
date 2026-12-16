@@ -463,7 +463,7 @@ router.post(
 
       // Search current data only unless outdated data is explicitly included.
       const includeOutdated = !!view?.includeOutdated;
-      const order = buildOrderFor("senior", sort);
+      const order = buildOrderFor("senior", sort, { paginated: sort?.[0]?.field === "status" });
 
       const whereSenior = {};
       const whereAddress = {};
@@ -474,6 +474,7 @@ router.post(
       switch (view?.homeOption) {
         case "only-active":
           whereHome.isRestricted = false;
+          whereHome.isClose = false;
           break;
         case "only-blocked":
           whereHome.isRestricted = true;
@@ -493,6 +494,7 @@ router.post(
         switch (view?.option) {
           case "only-active": {
             whereSenior.isRestricted = false;
+            whereSenior.dateOfExit = null;
             break;
           }
           case "only-blocked": {
@@ -526,9 +528,12 @@ router.post(
         );
       }
       if (filters?.general?.dateExitRange) {
-        whereSenior.dateOfExit = betweenDatesInclusive(
+        const exitRange = betweenDatesInclusive(
           filters.general.dateExitRange,
         );
+        whereSenior.dateOfExit = whereSenior.dateOfExit === null
+          ? { [Op.is]: null, ...exitRange }
+          : exitRange;
       }
 
       // Birth-date part filters apply only to seniors with a birth date.
