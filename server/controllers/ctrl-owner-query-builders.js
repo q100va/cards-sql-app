@@ -8,6 +8,16 @@ import {
 } from '../models/index.js';
 import CustomError from '../shared/customError.js';
 
+// Keep the active region available in the subquery that applies the page limit.
+function activeHomeRegionSort(homeIdColumn) {
+  return literal(`(
+    SELECT region.name FROM "home-addresses" AS address
+    LEFT JOIN regions AS region ON region.id = address."regionId"
+    WHERE address."homeId" = ${homeIdColumn} AND address."isRestricted" = false
+    ORDER BY address.id ASC LIMIT 1
+  )`);
+}
+
 // ── CONFIG per owner ───────────────────────────────────────────────────────────
 const OWNER_CONFIG = {
   user: {
@@ -55,13 +65,7 @@ const OWNER_CONFIG = {
     defaultOrderField: 'homeName',
     orderKeys: {
       name: () => "homeName",
-      // The primary sort must be available in the subquery that applies the page limit.
-      regionName: (paginated) => paginated ? literal(`(
-        SELECT region.name FROM "home-addresses" AS address
-        LEFT JOIN regions AS region ON region.id = address."regionId"
-        WHERE address."homeId" = "home".id AND address."isRestricted" = false
-        ORDER BY address.id ASC LIMIT 1
-      )`) : [
+      regionName: (paginated) => paginated ? activeHomeRegionSort('"home".id') : [
         { model: HomeAddress, as: 'activeAddress' },
         { model: Region, as: 'region' },
         'name',
@@ -88,7 +92,7 @@ const OWNER_CONFIG = {
         literal(
           `(SELECT "homeName" FROM "homes" AS "home" WHERE "home"."id" = "senior"."homeId")`,
         ),
-      regionName: () => [
+      regionName: (paginated) => paginated ? activeHomeRegionSort('"senior"."homeId"') : [
         { model: Home, as: 'home' },
         { model: HomeAddress, as: 'activeAddress' },
         { model: Region, as: 'region' },

@@ -1,13 +1,13 @@
 import { makeAccessToken } from './factories/access-token.js';
 
-import { HomeUpdateDate, Recipient, Senior, SeniorImportMapping, SeniorSearch } from '../../models/index.js';
+import { HomeUpdateDate, Recipient, Senior, SeniorImportMapping, SeniorOutdatedName, SeniorSearch } from '../../models/index.js';
 
 import { OCCASION_STATUS } from '../../../shared/dist/constants/occasions.js';
 
 import { createRoleWithOperations } from './factories/role.js';
 
 import { createLocation } from './factories/toponym.js';
-import { createHome, createHomeFixture } from './factories/home.js';
+import { createHome, createHomeAddress, createHomeFixture } from './factories/home.js';
 import { createRecipient as createRecipientRow } from './factories/recipient.js';
 import { createOccasion } from './factories/occasion.js';
 import { createUserInstance } from './factories/user.js';
@@ -684,6 +684,62 @@ describe('seniors API', () => {
       })).expect(200);
       expect(response.body.data.length).toBe(expectedIds.length);
       expect(response.body.data.list.map(senior => senior.id)).toEqual([id]);
+    }
+  });
+
+  test('orders all other Seniors sorts before pagination and keeps ID ties across pages', async () => {
+    const actor = await createAuthorizedActor(['VIEW_LIMITED_SENIORS_LIST']);
+    const groups = new Map();
+    for (const [index, name] of ['Alpha', 'Middle', 'Zulu'].entries()) {
+      const location = await createLocation({ country: { name: `${name} Country` }, region: { name, shortName: name } });
+      const { home } = await createHomeFixture(location, {
+        home: { homeName: name }, address: { ...HOME_FIXTURE.address, id: 20 + index },
+      });
+      groups.set(name, { location, home, day: `0${index + 1}` });
+    }
+
+    const { location: history } = groups.get('Alpha');
+    await createHomeAddress({
+      id: 1, homeId: groups.get('Zulu').home.id, isRestricted: true,
+      countryId: history.country.id, regionId: history.region.id, districtId: history.district.id, localityId: history.locality.id,
+      postalCode: '123456', postalName: 'Old address', fullPostalAddress: 'Fixture historical address',
+    });
+
+    for (const [id, name] of [[104, 'Middle'], [101, 'Middle'], [103, 'Alpha'], [102, 'Zulu']]) {
+      const { home, day } = groups.get(name);
+      await Senior.create({ ...seniorDraft(home.id, {
+        lastName: name, birthDate: `1940-01-${day}`, dateOfStart: `2026-01-${day}T00:00:00Z`, comment: name,
+        gender: name === 'Alpha' ? 'male' : 'female', dateOfExit: name === 'Middle' ? null : `2026-10-${day}T00:00:00Z`,
+      }), dateOfConsent: `2026-01-${day}`, id });
+    }
+    await SeniorOutdatedName.bulkCreate(['Previous', 'Historical'].map(firstName => ({ seniorId: 101, firstName })));
+
+    async function expectPages(sort, expectedIds) {
+      const ids = [];
+      for (let number = 0; number < 2; number++) {
+        const response = await auth(global.api.post('/api/seniors/get-seniors'), actor.token)
+          .send(seniorsQuery({ page: { size: 2, number }, sort })).expect(200);
+        expect(response.body.data.length).toBe(expectedIds.length);
+        expect(response.body.data.list).toHaveLength(2);
+        ids.push(...response.body.data.list.map(({ id }) => id));
+      }
+      expect({ sort, ids }).toEqual({ sort, ids: expectedIds });
+    }
+
+    const orders = { asc: [103, 101, 104, 102], desc: [102, 101, 104, 103] };
+    const genderOrders = { asc: [103, 101, 102, 104], desc: [101, 102, 104, 103] };
+    const exitOrders = { asc: [103, 102, 101, 104], desc: [101, 104, 102, 103] };
+    const idOrders = { asc: [101, 102, 103, 104], desc: [104, 103, 102, 101] };
+
+    await expectPages(undefined, orders.asc);
+    await expectPages([], orders.asc);
+    for (const [direction, ids] of Object.entries(orders)) {
+      for (const field of ['name', 'home', 'regionName', 'birthDate', 'dateOfStart', 'dateOfConsent', 'comment']) {
+        await expectPages([{ field, direction }], ids);
+      }
+      await expectPages([{ field: 'gender', direction }], genderOrders[direction]);
+      await expectPages([{ field: 'dateOfExit', direction }], exitOrders[direction]);
+      await expectPages([{ field: 'id', direction }], idOrders[direction]);
     }
   });
 

@@ -206,6 +206,7 @@ export declare const seniorsQueryDTOSchema: z.ZodObject<{
     }, z.core.$strip>;
     sort: z.ZodOptional<z.ZodArray<z.ZodObject<{
         field: z.ZodEnum<{
+            id: "id";
             name: "name";
             regionName: "regionName";
             comment: "comment";

@@ -463,7 +463,7 @@ router.post(
 
       // Search current data only unless outdated data is explicitly included.
       const includeOutdated = !!view?.includeOutdated;
-      const order = buildOrderFor("senior", sort, { paginated: sort?.[0]?.field === "status" });
+      const order = buildOrderFor("senior", sort, { paginated: true });
 
       const whereSenior = {};
       const whereAddress = {};

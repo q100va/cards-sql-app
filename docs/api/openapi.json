@@ -46866,6 +46866,7 @@
                 "field": {
                   "type": "string",
                   "enum": [
+                    "id",
                     "name",
                     "regionName",
                     "home",

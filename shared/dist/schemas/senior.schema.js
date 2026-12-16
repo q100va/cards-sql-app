@@ -247,6 +247,7 @@ export const updateSeniorDataSchema = z
 /* ========= Senior query DTO ========= */
 const sortDir = z.enum(['asc', 'desc']);
 const seniorSortField = z.enum([
+    'id',
     'name',
     'regionName',
     'home',

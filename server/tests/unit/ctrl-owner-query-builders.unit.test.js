@@ -64,6 +64,8 @@ describe('ctrl-owner-query-builders', () => {
       expect(buildOrderFor('partner', [{ field: 'name', direction: 'desc' }], paginated))
         .toEqual([['firstName', 'DESC'], ['id', 'ASC']]);
       expect(buildOrderFor('home', [{ field: 'id', direction: 'DESC' }], paginated)).toEqual([['id', 'DESC']]);
+      expect(buildOrderFor('senior', undefined, paginated)).toEqual([['lastName', 'ASC'], ['id', 'ASC']]);
+      expect(buildOrderFor('senior', [{ field: 'id', direction: 'desc' }], paginated)).toEqual([['id', 'DESC']]);
     });
     test('uses the configured default sort when no sort is provided', () => {
       expect(buildOrderFor('user')).toEqual([
