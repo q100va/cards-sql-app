@@ -177,6 +177,21 @@ describe('SeniorService domain contracts', () => {
     };
   }
 
+  for (const direction of ['asc', 'desc'] as const) {
+    it(`sends the DTO status sort in ${direction} order with both view filters`, () => {
+      const filters = listFilters();
+      filters.sortParameters = { active: 'status', direction };
+      service.getList(filters, 5, 2).subscribe();
+      const request = http.expectOne(base + '/get-seniors');
+      const { page, sort, view } = seniorsQueryDTOSchema.parse(bodyOf(request));
+      expect({ page, sort, view }).toEqual({
+        page: { size: 5, number: 2 }, sort: [{ field: 'status', direction }],
+        view: { option: 'only-active', homeOption: 'exclude-closed', includeOutdated: false },
+      });
+      request.flush({ data: { list: [], length: 0 } });
+    });
+  }
+
   it('serializes date ranges, selected IDs, false filters, and exact search without mutating callers', () => {
     const filters = listFilters();
     const from = new Date('2026-01-01T00:00:00.000Z');

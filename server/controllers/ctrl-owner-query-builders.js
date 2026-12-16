@@ -79,7 +79,11 @@ const OWNER_CONFIG = {
     defaultOrderField: 'lastName',
     orderKeys: {
       name: () => "lastName",
-      status: () => "isRestricted",
+      status: () => literal(`CASE
+        WHEN "senior"."dateOfExit" IS NOT NULL THEN 2
+        WHEN "senior"."isRestricted" THEN 1
+        ELSE 0
+      END`),
       home: () =>
         literal(
           `(SELECT "homeName" FROM "homes" AS "home" WHERE "home"."id" = "senior"."homeId")`,

@@ -616,6 +616,77 @@ describe('seniors API', () => {
     expect(res.body.data.list[0].firstName).toBe('SearchTarget');
   });
 
+  test('combines all resident statuses with Home statuses and exit-date filters', async () => {
+    const actor = await createAuthorizedActor(['VIEW_LIMITED_SENIORS_LIST']);
+    const location = await createLocation(LOCATION);
+    const restriction = { isRestricted: true, causeOfRestriction: 'Fixture restriction', dateOfRestriction: '2026-01-01T00:00:00Z' };
+    const closure = { isClose: true, dateOfClose: '2026-11-01T00:00:00Z' };
+    const homeStates = { open: {}, blocked: restriction, closed: closure, blockedClosed: { ...restriction, ...closure } };
+    const exit = { dateOfExit: '2026-10-01T00:00:00Z' };
+    const residentStates = { active: {}, restricted: { isRestricted: true }, departed: exit,
+      restrictedDeparted: { ...exit, isRestricted: true } };
+    const residents = {};
+    for (const [homeState, attributes] of Object.entries(homeStates)) {
+      const { home } = await createHomeFixture(location, {
+        ...HOME_FIXTURE, home: { ...HOME_FIXTURE.home, ...attributes, homeName: `Fixture ${homeState}` },
+      });
+      const created = await Senior.bulkCreate(Object.entries(residentStates).map(([firstName, attributes]) =>
+        seniorDraft(home.id, { firstName, ...attributes })));
+      residents[homeState] = Object.fromEntries(created.map(({ firstName, id }) => [firstName, id]));
+    }
+
+    const homeOptions = { all: Object.keys(homeStates), 'only-active': ['open'], 'only-blocked': ['blocked'],
+      'only-closed': ['closed', 'blockedClosed'], 'exclude-closed': ['open', 'blocked'] };
+    const residentOptions = { all: Object.keys(residentStates), 'only-active': ['active'], 'only-blocked': ['restricted'],
+      'only-discharged': ['departed', 'restrictedDeparted'], 'exclude-discharged': ['active', 'restricted'] };
+
+    async function expectResidents(view, filters, ids) {
+      const response = await auth(global.api.post('/api/seniors/get-seniors'), actor.token)
+        .send(seniorsQuery({ view, filters })).expect(200);
+      const { list, length } = response.body.data;
+      expect({ view, filters, ids: list.map(senior => senior.id).sort((a, b) => a - b), length })
+        .toEqual({ view, filters, ids: ids.sort((a, b) => a - b), length: ids.length });
+    }
+
+    for (const [homeOption, homes] of Object.entries(homeOptions)) {
+      for (const [option, states] of Object.entries(residentOptions)) {
+        // The closed-home view disables the resident filter and shows the whole historical roster.
+        const expectedStates = homeOption === 'only-closed' ? residentOptions.all : states;
+        await expectResidents({ option, homeOption }, {}, homes.flatMap(home => expectedStates.map(state => residents[home][state])));
+      }
+    }
+
+    const filters = { general: { dateExitRange: ['2026-10-01', '2026-10-01'] } };
+    for (const option of ['only-active', 'only-blocked', 'exclude-discharged']) {
+      await expectResidents({ option, homeOption: 'only-active' }, filters, []);
+    }
+    await expectResidents({ option: 'only-discharged', homeOption: 'only-active' }, filters,
+      [residents.open.departed, residents.open.restrictedDeparted]);
+  });
+
+  test.each([
+    ['asc', [12, 45, 28, 72, 33, 90]],
+    ['desc', [33, 90, 28, 72, 12, 45]],
+  ])('sorts resident status %s before selecting a page with ascending ID ties', async (direction, expectedIds) => {
+    const actor = await createAuthorizedActor(['VIEW_LIMITED_SENIORS_LIST']);
+    const location = await createLocation(LOCATION);
+    const { home } = await createHomeFixture(location, HOME_FIXTURE);
+    const exit = { dateOfExit: '2026-10-01T00:00:00Z' };
+    const restriction = { isRestricted: true };
+    for (const [id, attributes] of [[90, exit], [45, {}], [72, restriction], [12, {}],
+      [33, { ...exit, ...restriction }], [28, restriction]]) {
+      await Senior.create({ ...seniorDraft(home.id, attributes), id });
+    }
+
+    for (const [number, id] of expectedIds.entries()) {
+      const response = await auth(global.api.post('/api/seniors/get-seniors'), actor.token).send(seniorsQuery({
+        page: { size: 1, number }, sort: [{ field: 'status', direction }],
+      })).expect(200);
+      expect(response.body.data.length).toBe(expectedIds.length);
+      expect(response.body.data.list.map(senior => senior.id)).toEqual([id]);
+    }
+  });
+
   test('returns only non-discharged seniors in home senior list', async () => {
     const actor = await createAuthorizedActor(['ADD_NEW_SENIOR', 'VIEW_SENIOR']);
 
