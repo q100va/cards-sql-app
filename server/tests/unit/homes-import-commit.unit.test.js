@@ -2,7 +2,9 @@ import { jest } from '@jest/globals';
 import { homesImportCommitResponseSchema, homesImportReceiptResponseSchema }
   from '../../../shared/dist/schemas/homes-import-commit.schema.js';
 import { confirmationContext, issueConfirmation, verifyConfirmation } from '../../import/confirmation.js';
-import { executeImportTransaction } from '../../import/transaction.js';
+
+jest.unstable_mockModule('../../database.js', () => ({ default: {} }));
+const { executeImportTransaction } = await import('../../import/transaction.js');
 
 const hash = 'a'.repeat(64);
 const receipt = {
@@ -56,4 +58,33 @@ test('classifies uncertain acknowledgement only after the transaction callback s
   expect(write).toHaveBeenCalledWith(transaction);
   write.mockRejectedValue(storageError);
   await expect(executeImportTransaction(write, uncertain, run)).rejects.toBe(storageError);
+});
+
+test('passes each resolved country and parent chain unchanged into HomeAddress persistence', async () => {
+  const Home = { bulkCreate: jest.fn(async rows => rows.map((row, index) => ({ ...row, id: index + 10 }))) };
+  const HomeAddress = { bulkCreate: jest.fn(async () => []) };
+  jest.unstable_mockModule('../../models/index.js', () => ({
+    Home, HomeAddress, HomeContact: {}, HomeCoordination: {}, HomeOutdatedName: {}, HomeUpdateDate: {},
+    Partner: {}, PartnerContact: {},
+  }));
+  jest.unstable_mockModule('../../controllers/refresh-home-partner-search.js', () => ({
+    refreshImportedSearch: async () => ({ homeSearchRows: 2, partnerSearchRows: 0 }),
+  }));
+  const { persistHomesImport } = await import('../../import/persist-homes-import.js');
+  const transaction = { synthetic: true };
+  const addresses = [
+    { countryId: 143, regionId: 1, districtId: 2, localityId: 3, fullPostalAddress: 'Fixture Russia' },
+    { countryId: 19, regionId: 4, districtId: 5, localityId: 6, fullPostalAddress: 'Fixture Belarus' },
+  ];
+  const drafts = addresses.map((_address, index) => ({ legacyOid: String(index), home: { homeName: 'Fixture ' + index },
+    homeContacts: [], outdatedNames: [], updateDates: [] }));
+  const result = await persistHomesImport({
+    geography: { resolved: drafts.map(({ legacyOid }, index) => ({ legacyOid, address: addresses[index] })) },
+    affectedHomes: [], partnerResult: { plan: { homes: drafts, partners: [] }, summary: { source: { excluded: [] } } },
+  }, transaction, () => {});
+  expect(HomeAddress.bulkCreate).toHaveBeenCalledWith(
+    [{ ...addresses[0], homeId: 10 }, { ...addresses[1], homeId: 11 }],
+    expect.objectContaining({ transaction, validate: true }),
+  );
+  expect(result).toMatchObject({ homes: 2, addresses: 2, exclusions: 0 });
 });

@@ -2,8 +2,10 @@ import { Op, QueryTypes } from 'sequelize';
 import { formFullPostAddress } from '../controllers/form-full-post-address.js';
 import { normalizeToponymName } from '../controllers/correct-toponym-name.js';
 
-const countryId = 143;
-const countryNames = new Set(['россия', 'russia', 'российская федерация']);
+const countryNames = new Map([
+  [143, new Set(['россия', 'russia', 'российская федерация'])],
+  [19, new Set(['беларусь', 'белоруссия', 'республика беларусь', 'belarus', 'republic of belarus'])],
+]);
 const levels = [
   { model: 'Region', field: 'region', parent: 'countryId', parentField: 'countryId', postalField: 'shortName' },
   { model: 'District', field: 'district', parent: 'region', parentField: 'regionId', postalField: 'shortPostName' },
@@ -21,9 +23,11 @@ function parentIdFor(entry, level) {
 }
 
 function countryFailure(country, requestedId) {
+  const names = countryNames.get(requestedId);
+  if (!names) return 'INVALID_COUNTRY';
   if (!country) return 'MISSING_COUNTRY';
-  if (country.id !== countryId || requestedId !== countryId ||
-      typeof country.name !== 'string' || !countryNames.has(normalize(country.name))) return 'INVALID_COUNTRY';
+  if (country.id !== requestedId ||
+      typeof country.name !== 'string' || !names.has(normalize(country.name))) return 'INVALID_COUNTRY';
   return country.isRestricted === false ? null : 'RESTRICTED_COUNTRY';
 }
 
@@ -41,7 +45,7 @@ function issue(entry, field, code, options = {}) {
     code,
     severity: 'error',
     expectedHierarchy: {
-      countryId,
+      countryId: entry.draft.countryId,
       regionId: entry.references.region?.id ?? null,
       districtId: entry.references.district?.id ?? null,
       localityId: entry.references.locality?.id ?? null,
@@ -154,7 +158,7 @@ async function addressColumnLimit(HomeAddress, transaction) {
 
 function formatInput({ draft, references }) {
   return {
-    countryId,
+    countryId: references.countryId.id,
     regionId: references.region.id,
     districtId: references.district.id,
     localityId: references.locality.id,
@@ -186,8 +190,12 @@ export async function resolveHomeGeography(geographicDrafts, transaction, refere
     return model.findAll({ ...options, transaction });
   };
   if (entries.length) {
-    const [country] = await lookup(models.Country, { where: { id: countryId }, attributes: lookupAttributes, raw: true });
+    const ids = [...new Set(entries.map(({ draft }) => draft.countryId).filter(id => countryNames.has(id)))];
+    const countries = ids.length ?
+      await lookup(models.Country, { where: { id: { [Op.in]: ids } }, attributes: lookupAttributes, raw: true }) : [];
+    const countriesById = new Map(countries.map(country => [country.id, country]));
     for (const entry of entries) {
+      const country = countriesById.get(entry.draft.countryId);
       const countryIssue = countryFailure(country, entry.draft.countryId);
       if (countryIssue) {
         entry.checks.countryId = 'unresolved';

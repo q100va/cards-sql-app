@@ -3,8 +3,7 @@ import { contactValues, homeContactFields, importContactKey, normalizeImportCont
 import { homeRestrictionDate, mongoHomeDateSchema, normalizeHomeUpdateDates } from '../import/homes-import-dates.js';
 import { inspectHomesImportJson } from '../import/homes-import-json.js';
 import { normalizePartnerName, parseHomePartner } from '../import/homes-import-partners.js';
-const excludedNames = new Set(['ВИШНЕВКА', 'НОВЫЙ_СВЕТ', 'ПЕЛАГЕЕВКА', 'СТРЕЛКОВОЕ']);
-const countryId = 143;
+const defaultCountryId = 143;
 const slots = [1, 2];
 const code = {
     required: 'IMPORT.REQUIRED',
@@ -56,7 +55,7 @@ const partnerContactShape = Object.fromEntries(partnerFields.flatMap(field => [
     [field, optionalContact], [field + '2', optionalContact],
 ]));
 const postalFields = {
-    countryId: z.literal(countryId, { error: code.country }).optional(),
+    countryId: z.literal([defaultCountryId, 19], { error: code.country }).optional(),
     region: requiredText(200),
     district: requiredText(200),
     locality: requiredText(200),
@@ -176,7 +175,7 @@ function mapPartner(source, slot, earliest, issue, approvedSecondComponent) {
 }
 function mapPostalDraft(source) {
     return {
-        isRestricted: false, isRecoverable: true, countryId,
+        isRestricted: false, isRecoverable: true, countryId: source.countryId ?? defaultCountryId,
         postalCode: source.postalCode, postalAddressPart: source.postalAddressPart, postalName: source.postalName,
         region: source.region, district: source.district, locality: source.locality,
     };
@@ -346,7 +345,6 @@ function parseHomesSource(input, overrides, surnameClassifications) {
     const structureIssue = inspectHomesImportJson(text, maxDepth);
     if (structureIssue)
         return fileFailure(structureIssue, source.length);
-    const excluded = [];
     const eligible = [];
     const mappedHomes = [];
     const issues = [];
@@ -361,10 +359,6 @@ function parseHomesSource(input, overrides, surnameClassifications) {
         const homeName = homeNameSchema.safeParse(raw?.homeName).data ?? null;
         const legacyOid = legacyObjectId.safeParse(raw?._id).data?.$oid ?? null;
         const ref = { row: index + 1, homeName, legacyOid };
-        if (homeName && excludedNames.has(homeName)) {
-            excluded.push(ref);
-            continue;
-        }
         eligible.push(ref);
         if (homeName && legacyOid) {
             const postalSource = postalDraftSourceSchema.safeParse(row);
@@ -433,7 +427,7 @@ function parseHomesSource(input, overrides, surnameClassifications) {
             eligibleRecords: eligible.length,
             validRecords: eligible.length - invalidRecords,
             invalidRecords,
-            excluded,
+            excluded: [],
             epochAffectedHomes,
             epochOnlyHomes,
             blockingErrors,

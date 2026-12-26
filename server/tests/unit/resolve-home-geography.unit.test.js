@@ -127,6 +127,35 @@ test('matches locality types, numbers and parentheses without removing their dis
   })]);
 });
 
+test('scopes and renders same-named paths separately for Russia and Belarus', async () => {
+  references.countries.push({ id: 19, name: 'Республика Беларусь', isRestricted: false });
+  references.regions.push({ ...references.regions[0], id: 50, countryId: 19, shortName: 'Белорусская обл.' });
+  references.districts.push({ ...references.districts[0], id: 51, regionId: 50, shortPostName: 'Белорусский р-н' });
+  references.localities.push({ ...references.localities[0], id: 52, districtId: 51, shortName: 'Белорусское село' });
+  const result = await resolveHomeGeography([draft(1), draft(2, { countryId: 19 }), draft(3, { countryId: 19, region: 'Южный край' })],
+    transaction);
+  expect(result.resolved.map(({ address }) => [address.countryId, address.regionId, address.districtId, address.localityId]))
+    .toEqual([[143, 11, 21, 31], [19, 50, 51, 52]]);
+  expect(result.resolved[1].address.fullPostalAddress)
+    .toBe('012345, Белорусская обл., Белорусский р-н, Белорусское село, Synthetic Home');
+  expect(result.issues).toEqual([expect.objectContaining({
+    row: 3, code: 'HOMES_GEOGRAPHY.WRONG_PARENT_REGION',
+    expectedHierarchy: { countryId: 19, regionId: null, districtId: null, localityId: null },
+  })]);
+  expect(Country.findAll).toHaveBeenCalledTimes(1);
+  expect(Country.findAll).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { [Op.in]: [143, 19] } } }));
+});
+
+test('blocks restricted Belarus and unsupported country IDs without falling back to Russia', async () => {
+  references.countries.push({ id: 19, name: 'Беларусь', isRestricted: true });
+  const result = await resolveHomeGeography([draft(1, { countryId: 19 }), draft(2, { countryId: 20 })], transaction);
+  expect(result.resolved).toEqual([]);
+  expect(result.issues.map(({ code, expectedHierarchy }) => [code, expectedHierarchy.countryId])).toEqual([
+    ['HOMES_GEOGRAPHY.RESTRICTED_COUNTRY', 19], ['HOMES_GEOGRAPHY.INVALID_COUNTRY', 20],
+  ]);
+  expect(Region.findAll).not.toHaveBeenCalled();
+});
+
 test.each([
   [[], 'MISSING_COUNTRY'],
   [[{ id: 143, name: 'Российская Федерация', isRestricted: true }], 'RESTRICTED_COUNTRY'],

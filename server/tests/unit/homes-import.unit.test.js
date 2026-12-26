@@ -66,14 +66,20 @@ test.each([undefined, ' ', null])('requires a non-empty officialName for input %
   })]);
 });
 
-test('excludes explicit names independently of array order and before row validation', () => {
-  const excluded = ['ВИШНЕВКА', 'НОВЫЙ_СВЕТ', 'ПЕЛАГЕЕВКА', 'СТРЕЛКОВОЕ'].map(homeName => ({ homeName }));
-  const result = parse(excluded[3], source({ noAddress: true }), ...excluded.slice(0, 3));
-  expect(result.summary).toMatchObject({ sourceValid: true, totalRecords: 5, validRecords: 1 });
-  expect(result.summary.excluded.map(ref => [ref.row, ref.homeName])).toEqual([
-    [1, 'СТРЕЛКОВОЕ'], [3, 'ВИШНЕВКА'], [4, 'НОВЫЙ_СВЕТ'], [5, 'ПЕЛАГЕЕВКА'],
-  ]);
-  expect(result.mappedHomes[0].address.postalCode).toBe('010203');
+test('validates all four formerly excluded homes and preserves explicit country IDs', () => {
+  const names = ['ВИШНЕВКА', 'НОВЫЙ_СВЕТ', 'ПЕЛАГЕЕВКА', 'СТРЕЛКОВОЕ'];
+  const rows = names.map((homeName, index) => source({
+    _id: { $oid: String(index + 1).repeat(24) }, homeName, countryId: index === 0 ? 19 : 143,
+  }));
+  const result = parse(...rows);
+  expect(result.summary).toMatchObject({ sourceValid: true, totalRecords: 4, eligibleRecords: 4, validRecords: 4, excluded: [] });
+  expect(result.mappedHomes.map(row => [row.home.homeName, row.address.countryId]))
+    .toEqual(names.map((name, index) => [name, index === 0 ? 19 : 143]));
+  expect(result.diagnostics.geographicDrafts.map(row => row.address.countryId)).toEqual([19, 143, 143, 143]);
+
+  const incomplete = parse(...rows.map(row => ({ ...row, locality: undefined })));
+  expect(incomplete.summary).toMatchObject({ sourceValid: false, eligibleRecords: 4, invalidRecords: 4, excluded: [] });
+  expect(errors(incomplete).map(({ field }) => field)).toEqual(names.map(() => 'locality'));
 });
 
 test('validates name and ObjectId duplicates and enforces strict source keys and booleans', () => {

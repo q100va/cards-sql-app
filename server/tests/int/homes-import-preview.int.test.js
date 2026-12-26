@@ -243,10 +243,9 @@ test('checks all models in one bounded read-only snapshot and returns accurate c
     expect(read).toHaveBeenCalledTimes(1);
     expect(read.mock.calls[0][0].transaction).toBe(snapshot);
   }
-  expect(result.source).toMatchObject({ sourceValid: true, totalRecords: 3, eligibleRecords: 2,
-    eligibleForWriteRecords: 2, validRecords: 2, invalidRecords: 0, activeHomes: 1, restrictedHomes: 1,
-    exclusions: [{ row: 3, legacyOid: oid(3), homeName: 'ВИШНЕВКА' }] });
-  expect(result.counts).toEqual({ homes: 2, addresses: 2, homeContacts: 2, outdatedNames: 1, updateDates: 3,
+  expect(result.source).toMatchObject({ sourceValid: true, totalRecords: 3, eligibleRecords: 3,
+    eligibleForWriteRecords: 3, validRecords: 3, invalidRecords: 0, activeHomes: 2, restrictedHomes: 1, exclusions: [] });
+  expect(result.counts).toEqual({ homes: 3, addresses: 3, homeContacts: 2, outdatedNames: 1, updateDates: 4,
     partners: 1, newPartners: 1, reusedPartners: 0, partnerContacts: 1, coordinations: 2 });
   expect(result.homes[0]).toMatchObject({ source: { row: 1, legacyOid: oid(1) }, geography: { status: 'resolved',
     references: { countryId: 143, regionId: region.id, districtId: district.id, localityId: locality.id },
@@ -413,7 +412,6 @@ test('commits the graph, preserves reused Partner scalars, refreshes searches an
       nameContact: 'Анна Ким - директор', partnerEmail, partnerWhatsApp: '+79001234567',
       nameContact2: 'Борис - директор', partnerEmail2: 'boris@example.test' }),
     row(3, { nameContact: 'Борис - директор', partnerEmail: 'boris@example.test' }),
-    row(99, { homeName: 'ВИШНЕВКА' }),
   ];
   const fixture = await prepareCommit(source, {
     nameClassifications: [{ legacyOid: oid(7), slot: 1, secondComponent: 'lastName' }],
@@ -430,7 +428,7 @@ test('commits the graph, preserves reused Partner scalars, refreshes searches an
   const confirmation = await fixture.confirmation();
   const result = homesImportCommitResponseSchema.parse((await commit(fixture.token, fixture.bytes, confirmation).expect(201)).body).data;
   expect(result).toMatchObject({ replayed: false, counts: { homes: 2, addresses: 2, homeContacts: 1, outdatedNames: 1, updateDates: 3,
-    newPartners: 1, reusedPartners: 1, partnerContacts: 2, coordinations: 3, homeSearchRows: 5, partnerSearchRows: 3, exclusions: 1 } });
+    newPartners: 1, reusedPartners: 1, partnerContacts: 2, coordinations: 3, homeSearchRows: 5, partnerSearchRows: 3, exclusions: 0 } });
   expect(JSON.stringify(result)).not.toMatch(/example\.test|legacyOid|sourceSha256|homesEnvironment/);
   const storedReceipt = await ImportReceipt.findByPk(result.receipt.id, { raw: true });
   expect(storedReceipt).toMatchObject({ requestDigest: digest(fixture.bytes), homesCounts: result.counts });
@@ -803,12 +801,13 @@ test('retains receipt and exact-byte duplicate protection after Home deletion', 
 const authoritativeTest = process.env.CARDS_PREVIEW_AUTHORITATIVE_CASE === 'true' ? test : test.skip;
 authoritativeTest('previews, commits and reconciles the checksummed approved batch on disposable PostgreSQL', async () => {
   const { token } = await administrator();
-  const input = new URL('../../../private-imports/homes-geography-approved-output/', import.meta.url);
-  const bytes = await readFile(new URL('houses_contacts_iof.geography-corrected.json', input));
-  const approvals = new URL('homes-partner-resolutions.v2.json', input);
+  const input = new URL('../../../private-imports/homes-production-all-approved-output/', import.meta.url);
+  const source = new URL('houses_contacts_iof.geography-corrected.production.all.json', input);
+  const bytes = await readFile(source);
+  const approvals = new URL('homes-partner-resolutions.v2.production.all.json', input);
   const approvalBytes = await readFile(approvals);
-  expect(digest(bytes)).toBe('9f5fdf9cb76b83378813d590c9f5bb17bf7ef494ded90b60df5c2bfd15451531');
-  expect(digest(approvalBytes)).toBe('2f8f17891477fd659e76aa3dafe0751c09af55a847125415eca757e8060b6db9');
+  expect(digest(bytes)).toBe('fd1e07106a3409487e3048f094d10358403d31afc74cc0e5d87325dd2a738037');
+  expect(digest(approvalBytes)).toBe('f7367f5ce949236d5ab0b2997ad58b4a77fbb4cec117cbd86cd427ccbb0f900f');
   process.env.HOMES_IMPORT_RESOLUTION_FILE = fileURLToPath(approvals);
   process.env.HOMES_IMPORT_RESOLUTION_SHA256 = digest(approvalBytes);
   const resolutions = readHomePartnerResolutions(bytes, approvalBytes);
@@ -816,11 +815,12 @@ authoritativeTest('previews, commits and reconciles the checksummed approved bat
   const { geographicDrafts } = validated.diagnostics;
   const { homeDrafts: mappedHomes } = validated.partnerResolution;
   const key = name => normalizeToponymName(name.normalize('NFC')).replace(/\s+/gu, ' ').toLowerCase();
+  const regionKey = address => JSON.stringify([address.countryId, key(address.region)]);
   const regions = new Map(), districts = new Map(), localities = new Map();
   for (const { address } of geographicDrafts) {
-    const region = key(address.region);
+    const region = regionKey(address);
     if (!regions.has(region)) regions.set(region, {
-      id: regions.size + 1, countryId: 143, name: address.region, shortName: `Test region ${regions.size + 1}`,
+      id: regions.size + 1, countryId: address.countryId, name: address.region, shortName: `Test region ${regions.size + 1}`,
     });
     const regionId = regions.get(region).id;
     const district = JSON.stringify([regionId, key(address.district)]);
@@ -832,7 +832,7 @@ authoritativeTest('previews, commits and reconciles the checksummed approved bat
       id: localities.size + 1, districtId, name: address.locality, shortName: 'Test locality',
     });
   }
-  await Country.create({ id: 143, name: 'Россия' });
+  await Country.bulkCreate([{ id: 143, name: 'Россия' }, { id: 19, name: 'Беларусь' }]);
   await Region.bulkCreate([...regions.values()]);
   await District.bulkCreate([...districts.values()]);
   await Locality.bulkCreate([...localities.values()]);
@@ -841,10 +841,10 @@ authoritativeTest('previews, commits and reconciles the checksummed approved bat
   const previewMs = Math.round(performance.now() - previewStart);
   expect({ eligible: result.eligibleForConfirmation, issues: result.issueTotals.filter(issue => issue.severity === 'error') })
     .toEqual({ eligible: true, issues: [] });
-  expect(result.source).toMatchObject({ totalRecords: 537, eligibleRecords: 533, eligibleForWriteRecords: 533, unresolvedRecords: 0 });
-  expect(result.counts).toMatchObject({ homes: 533, addresses: 533, partners: 305, newPartners: 305,
-    reusedPartners: 0, partnerContacts: 401, coordinations: 359 });
-  expect(result.partnerSlotsChecked).toBe(359);
+  expect(result.source).toMatchObject({ totalRecords: 536, eligibleRecords: 536, eligibleForWriteRecords: 536,
+    unresolvedRecords: 0, exclusions: [] });
+  expect(result.counts).toMatchObject({ homes: 536, addresses: 536, reusedPartners: 0, coordinations: 362 });
+  expect(result.partnerSlotsChecked).toBe(362);
   expect(result.pagination.blockingIssues.total).toBe(0);
   expect(await ImportReceipt.count()).toBe(0);
   expect(await Home.count()).toBe(0);
@@ -877,8 +877,7 @@ authoritativeTest('previews, commits and reconciles the checksummed approved bat
     ...reviewCounts, exclusions: validated.summary.excluded.length,
     homeSearchRows: mappedHomes.length + mappedHomes.filter(home => home.outdatedNames.length).length, partnerSearchRows: partners,
   });
-  expect(committed.counts).toMatchObject({ homes: 533, addresses: 533, newPartners: 305, partnerContacts: 401,
-    coordinations: 359 });
+  expect(committed.counts).toMatchObject({ homes: 536, addresses: 536, coordinations: 362, exclusions: 0 });
   const reconcileStart = performance.now();
   const recovered = homesImportReceiptResponseSchema.parse((await recovery('receipt', token).expect(200)).body).data;
   expect(recovered).toEqual({ receipt: committed.receipt, counts: committed.counts });
@@ -891,22 +890,19 @@ authoritativeTest('previews, commits and reconciles the checksummed approved bat
   expect(rows).toHaveLength(mappedHomes.length);
   const joined = new Map(rows.map(entry => [entry.homeName, entry]));
   const names = new Map(mappedHomes.map(({ legacyOid, home }) => [legacyOid, home.homeName]));
-  for (const { home } of mappedHomes) {
+  for (const { home, address } of mappedHomes) {
     const { search, ...record } = joined.get(home.homeName);
     expect(record).toMatchObject({ homeName: home.homeName, officialName: home.officialName,
       isRestricted: home.isRestricted, dateOfStart: home.dateOfStart, dateOfRestriction: home.dateOfRestriction,
-      countryId: 143, addressRestricted: false, addressRecoverable: true });
+      countryId: address.countryId, addressRestricted: false, addressRecoverable: true });
     expect(search.includes(home.homeName.replace(/\s+/gu, ' '))).toBe(true);
   }
   for (const { legacyOid, address } of geographicDrafts) {
-    const regionId = regions.get(key(address.region)).id;
+    const regionId = regions.get(regionKey(address)).id;
     const districtId = districts.get(JSON.stringify([regionId, key(address.district)])).id;
     const localityId = localities.get(JSON.stringify([districtId, key(address.locality)])).id;
     expect(joined.get(names.get(legacyOid))).toMatchObject({ regionId, districtId, localityId, postalCode: address.postalCode,
       postalName: address.postalName, postalAddressPart: address.postalAddressPart });
-  }
-  for (const excluded of validated.summary.excluded) {
-    expect(await Home.count({ where: { homeName: excluded.homeName } })).toBe(0);
   }
   const countsByModel = {
     homes: Home, addresses: HomeAddress, homeContacts: HomeContact, outdatedNames: HomeOutdatedName, updateDates: HomeUpdateDate,
@@ -926,8 +922,8 @@ authoritativeTest('previews, commits and reconciles the checksummed approved bat
   await expectCode(commit(token, bytes, result.confirmation.token, otherKey), 409, 'ERRORS.HOMES_IMPORT.ALREADY_IMPORTED');
   expect(await ImportReceipt.count()).toBe(1);
   const stored = await ImportReceipt.findByPk(committed.receipt.id);
-  expect(digest(await readFile(new URL('houses_contacts_iof.geography-corrected.json', input)))).toBe(stored.requestDigest);
-  expect(digest(await readFile(approvals))).toBe('2f8f17891477fd659e76aa3dafe0751c09af55a847125415eca757e8060b6db9');
+  expect(digest(await readFile(source))).toBe(stored.requestDigest);
+  expect(digest(await readFile(approvals))).toBe('f7367f5ce949236d5ab0b2997ad58b4a77fbb4cec117cbd86cd427ccbb0f900f');
   console.info('Homes import disposable rehearsal', JSON.stringify({
     previewMs, commitMs, fenceMs, reconciliationMs: Math.round(performance.now() - reconcileStart),
     geographicFixtures: { regions: regions.size, districts: districts.size, localities: localities.size },

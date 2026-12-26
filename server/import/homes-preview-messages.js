@@ -20,7 +20,7 @@ const messages = {
   DUPLICATE_HOME_NAME: ['The home name occurs more than once in the upload.', 'Название учреждения встречается в файле несколько раз.'],
   FIELD_LENGTH: ['The field exceeds its length limit.', 'Длина поля превышает допустимый предел.'],
   INVALID_POSTAL_CODE: ['The postal code is invalid.', 'Почтовый индекс некорректен.'],
-  INVALID_COUNTRY: ['The country does not match the supported Russian reference.', 'Страна не соответствует справочной записи России.'],
+  INVALID_COUNTRY: ['The country does not match an approved reference for Russia or Belarus.', 'Страна не соответствует разрешённой справочной записи России или Беларуси.'],
   UNMAPPED_SOURCE_FIELD: ['A populated source field has no approved destination.', 'Для заполненного поля не утверждено назначение.'],
   INVALID_CONTACT: ['The contact format is invalid for its type.', 'Формат контакта не соответствует его типу.'],
   UNSUPPORTED_IDN: ['The website domain is unsupported by a destination validator.', 'Проверка сайта не поддерживает указанный домен.'],

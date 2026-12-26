@@ -4,7 +4,7 @@ import { type PartnerNameIssue } from '../import/homes-import-partners.js';
 declare const slots: readonly [1, 2];
 type Slot = typeof slots[number];
 declare const postalDraftSourceSchema: z.ZodObject<{
-    countryId: z.ZodOptional<z.ZodLiteral<143>>;
+    countryId: z.ZodOptional<z.ZodLiteral<19 | 143>>;
     region: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
     district: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
     locality: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
@@ -53,7 +53,7 @@ declare const sourceFields: z.ZodObject<{
     oldName: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
     nameContact: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
     nameContact2: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
-    countryId: z.ZodOptional<z.ZodLiteral<143>>;
+    countryId: z.ZodOptional<z.ZodLiteral<19 | 143>>;
     region: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
     district: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
     locality: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
@@ -113,7 +113,7 @@ export declare const legacyHomeSourceSchema: z.ZodObject<{
     oldName: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
     nameContact: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
     nameContact2: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
-    countryId: z.ZodOptional<z.ZodLiteral<143>>;
+    countryId: z.ZodOptional<z.ZodLiteral<19 | 143>>;
     region: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
     district: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
     locality: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
@@ -187,7 +187,7 @@ declare function mapPartner(source: LegacyHome, slot: Slot, earliest: Date | und
 declare function mapPostalDraft(source: z.output<typeof postalDraftSourceSchema>): {
     isRestricted: false;
     isRecoverable: true;
-    countryId: number;
+    countryId: 19 | 143;
     postalCode: string;
     postalAddressPart: string | null;
     postalName: string;
@@ -215,7 +215,7 @@ declare function mapHomeSource(source: LegacyHome, dates: Date[], issue: RowIssu
     address: {
         isRestricted: false;
         isRecoverable: true;
-        countryId: number;
+        countryId: 19 | 143;
         postalCode: string;
         postalAddressPart: string | null;
         postalName: string;

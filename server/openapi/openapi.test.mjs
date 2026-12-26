@@ -101,6 +101,8 @@ test('documents the private Homes preview and commit uploads and protected recei
   assert.equal(preview.requestBody['x-max-upload-bytes'], 2097152);
   assert.equal(preview.requestBody['x-max-json-depth'], 16);
   assert.equal(preview.requestBody.content['application/json'].schema.maxItems, 1000);
+  const countryId = document.components.schemas['homes-import.legacyHomeSourceSchema.input'].properties.countryId;
+  assert.deepEqual([...countryId.enum].sort((left, right) => left - right), [19, 143]);
   assert.deepEqual(preview.parameters.filter(parameter => parameter.in === 'query').map(parameter => parameter.name),
     ['homeOffset', 'partnerOffset', 'issueOffset']);
   for (const response of Object.values(preview.responses)) assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');

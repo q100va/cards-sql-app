@@ -2,7 +2,25 @@
 
 Use this checklist in the approved import window for the intended target. The Phase 9C.8 rehearsal ran on disposable PostgreSQL. [Rehearsal evidence and receipt design](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal)
 
-## Updated production package
+## Current approved packages
+
+| Target | Private directory | Homes | Coordination links | Exclusions |
+| --- | --- | ---: | ---: | ---: |
+| Owner-approved existing catalogue | `private-imports/homes-additional-four-approved-output/` | 4 | 4 | 0 |
+| Clean production catalogue | `private-imports/homes-production-all-approved-output/` | 536 | 362 | 0 |
+
+| Package | File within its private directory | Verified SHA-256 |
+| --- | --- | --- |
+| Additional four source | `houses_contacts_iof.additional-four.json` | `7a08cc755b2036f8dc68b539c514ca9c2a3bd72c26bb01ae1f0d983cad7caf5c` |
+| Additional four v2 | `homes-partner-resolutions.v2.additional-four.json` | `5439a8e8586f07c428a24b3444818d55708725b8388063bac310421569948fe7` |
+| Full production source | `houses_contacts_iof.geography-corrected.production.all.json` | `fd1e07106a3409487e3048f094d10358403d31afc74cc0e5d87325dd2a738037` |
+| Full production v2 | `homes-partner-resolutions.v2.production.all.json` | `f7367f5ce949236d5ab0b2997ad58b4a77fbb4cec117cbd86cd427ccbb0f900f` |
+
+- [x] **Verify both private packages.** Both `SHA256SUMS.txt` manifests, the v1 and v2 source bindings, and the owner-review chains passed verification. Offline plans with in-memory reference fixtures matched the counts above. Each plan has one Home in country 19 (Belarus). The additional package had zero offline warnings and the full package had 132. Git ignores both directories and tracks nothing under `private-imports/`.
+- [ ] **Confirm the target and reviewed separation.** The additional batch keeps the two partners separate using existing Partner ID 165. Confirm that the target still has ID 165 with the owner-approved name in the additional package's private review. The full batch uses its own legacy source-slot pair and is approved for a clean catalogue. Validate live geography, postal formatting, and Partner decisions in the authorized Preview for the selected target.
+- [ ] **Pin the matching Render approval.** Keep `HOMES_IMPORT_ENABLED=false` until the authorized Preview window. Use a stable `HOMES_IMPORT_DEPLOYMENT_ID` and a dedicated 32-byte base64url `HOMES_IMPORT_CONFIRMATION_KEY`. Upload the exact matching v2 file as a Render Secret File. Set `HOMES_IMPORT_RESOLUTION_FILE` to `/etc/secrets/homes-partner-resolutions.v2.additional-four.json` or `/etc/secrets/homes-partner-resolutions.v2.production.all.json` and set `HOMES_IMPORT_RESOLUTION_SHA256` to that file's digest above. Set `HOMES_IMPORT_MAINTENANCE=true` for the authorized import window. [Render secret files](https://render.com/docs/configure-environment-variables#secret-files)
+
+## Historical production package
 
 - [x] **Verify the private package.** The five files are in `private-imports/homes-production-approved-output/`. Git ignores each file, and `git ls-files -- private-imports/` returned no paths. Both resolutions bind to the production source. The v2 approval binds to the production v1 bytes and the original owner-review bytes. The sole removed identity group linked the retired ЯСЕНЕВО slot to the retained МОСКВА_НОВОЯСЕНЕВСКИЙ slot. The remaining identity decisions match the historical approvals.
 - [x] **Verify the production counts offline.** The source and approved Partner plan produced 536 source records, 4 unchanged exclusions, 532 eligible Homes, and 358 Home–Partner coordination links. The approved merges preserve the combined update dates, and ТОРЧИНО has a valid address, coordinator, and contact in the plan. After applying the v2 resolutions, the offline review reported zero blockers and 132 source warnings. The target Preview still needs to verify live geography and Partner decisions.
@@ -16,8 +34,6 @@ Verified SHA-256 digests for files in `private-imports/homes-production-approved
 | `homes-partner-resolutions.v2.production.json` | `22a16dc1a513a5a6373c3c882ea021eec2948714b26897eddab927cf95cc34c8` |
 | `homes-geography-source-changes.production.json` | `b1ac121402a50bafe860bf96e8a967b5d389361041af0032c28a66bec4c41256` |
 | `homes-geography-source-validation.production.json` | `f21a7a4c9975de34e218f62888e6cd28d00493aadcae4f67a452a28a221282e4` |
-
-- [ ] **Pin the production Render settings.** Keep `HOMES_IMPORT_ENABLED=false` until the authorized Preview window. Use a stable `HOMES_IMPORT_DEPLOYMENT_ID` and a dedicated 32-byte base64url `HOMES_IMPORT_CONFIRMATION_KEY`. Upload the exact production v2 bytes as the Render Secret File `homes-partner-resolutions.v2.production.json`. Set `HOMES_IMPORT_RESOLUTION_FILE=/etc/secrets/homes-partner-resolutions.v2.production.json` and `HOMES_IMPORT_RESOLUTION_SHA256=22a16dc1a513a5a6373c3c882ea021eec2948714b26897eddab927cf95cc34c8`. Set `HOMES_IMPORT_MAINTENANCE=true` for the authorized import window. [Render secret files](https://render.com/docs/configure-environment-variables#secret-files)
 
 ## Temporary Render and Neon deployment
 
@@ -37,7 +53,7 @@ Verified SHA-256 digests for files in `private-imports/homes-production-approved
 
 - [ ] **Preview the pinned batch.** Confirm the file path and SHA-256 pins for the approved target and the deployed `HOMES_IMPORT_RESOLUTION_SHA256`. Set `HOMES_IMPORT_ENABLED=true`, open **Data Import → Homes and Partners**, and select the approved JSON file. Review the counts, exclusions, warnings, geographic results and Partner reuse decisions. Continue with zero blockers and a fresh confirmation for the approved proposal.
 - [ ] **Commit once.** Choose **Review and import** and confirm from the same authorized account. The UI sends the original bytes, confirmation and idempotency key. Keep the browser tab available until reconciliation is complete. [API behavior](phase9c6-homes-import-commit.md#receipt-recovery)
-- [ ] **Reconcile before reopening writes.** Record the receipt UUID and correlation ID. For the updated production batch, verify 532 imported Homes and 358 coordination links. Compare the other count fields with the approved production Preview and the stored graph. Verify the four exclusions stayed outside the catalogue, generated foreign keys and current and historical search rows are correct, and the receipt has one sanitized `import_completed` audit event. Spot-check preserved Partner scalars on reuse. [Historical rehearsal counts](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal)
+- [ ] **Reconcile before reopening writes.** Record the receipt UUID and correlation ID. Compare the stored graph and receipt with the selected package counts and approved Preview. Verify country 19 persists on the Belarus address, generated foreign keys and search rows are correct, and the receipt has one sanitized `import_completed` audit event. Spot-check preserved Partner scalars on reuse. [Historical rehearsal counts](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal)
 
 ## Recovery and closeout
 

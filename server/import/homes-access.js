@@ -23,5 +23,5 @@ export function guardHomesMaintenance(req, _res, next) {
 }
 
 export function homesImportBinding(actor, requestDigest) {
-  return { entityType: 'homes', actorUserId: actor.id, credentialVersion: actor.credentialVersion, policyVersion: 3, requestDigest };
+  return { entityType: 'homes', actorUserId: actor.id, credentialVersion: actor.credentialVersion, policyVersion: 4, requestDigest };
 }

@@ -112,6 +112,19 @@ test('supports an explicit distinct pair without relaxing the general matching r
   expect(unapproved.plan).toBeNull();
 });
 
+test('keeps a source slot distinct from an explicitly reviewed catalogue partner only while that target matches', async () => {
+  const rows = [row(1, { partnerEmail: verifiedContact })];
+  const catalogue = { partners: [existing(165)], contacts: [contact(165, verifiedContact)] };
+  const decisions = { distinct: [{ member: ref(1), from: { existingPartnerId: 165 } }] };
+  const approved = await fixture(rows, { ...catalogue, decisions }).run();
+  expect(approved.plan.partners).toEqual([expect.objectContaining({ existingPartnerId: null,
+    homeLinks: [{ legacyOid: oid(1), slots: [1] }] })]);
+  expect((await fixture(rows, catalogue).run()).plan.partners[0].existingPartnerId).toBe(165);
+  const missing = await fixture(rows, { decisions }).run();
+  expect(missing.plan).toBeNull();
+  expect(issueCodes(missing)).toContain('HOMES_PARTNERS.DISTINCT_DECISION_STALE');
+});
+
 test('rejects uncorroborated transitive links and conflicting patronymics', async () => {
   const result = await fixture([row(1, { partnerEmail: 'a@example.test' }),
     row(2, { partnerEmail: 'a@example.test; b@example.test' }), row(3, { partnerEmail: 'b@example.test' })]).run();

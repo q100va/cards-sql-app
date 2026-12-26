@@ -33239,7 +33239,10 @@
           },
           "countryId": {
             "type": "number",
-            "const": 143
+            "enum": [
+              143,
+              19
+            ]
           },
           "region": {
             "type": "string"

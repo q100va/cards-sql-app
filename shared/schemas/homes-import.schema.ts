@@ -7,8 +7,7 @@ import { homeRestrictionDate, mongoHomeDateSchema, normalizeHomeUpdateDates } fr
 import { inspectHomesImportJson } from '../import/homes-import-json.js';
 import { type PartnerNameIssue, normalizePartnerName, parseHomePartner } from '../import/homes-import-partners.js';
 
-const excludedNames = new Set(['ВИШНЕВКА', 'НОВЫЙ_СВЕТ', 'ПЕЛАГЕЕВКА', 'СТРЕЛКОВОЕ']);
-const countryId = 143;
+const defaultCountryId = 143;
 const slots = [1, 2] as const;
 type Slot = typeof slots[number];
 type PartnerField = keyof typeof partnerContactFields;
@@ -75,7 +74,7 @@ const partnerContactShape = Object.fromEntries(partnerFields.flatMap(field => [
 ])) as Record<PartnerField | SecondPartnerField, typeof optionalContact>;
 
 const postalFields = {
-  countryId: z.literal(countryId, { error: code.country }).optional(),
+  countryId: z.literal([defaultCountryId, 19], { error: code.country }).optional(),
   region: requiredText(200),
   district: requiredText(200),
   locality: requiredText(200),
@@ -213,7 +212,7 @@ function mapPartner(source: LegacyHome, slot: Slot, earliest: Date | undefined, 
 
 function mapPostalDraft(source: z.output<typeof postalDraftSourceSchema>) {
   return {
-    isRestricted: false as const, isRecoverable: true as const, countryId,
+    isRestricted: false as const, isRecoverable: true as const, countryId: source.countryId ?? defaultCountryId,
     postalCode: source.postalCode, postalAddressPart: source.postalAddressPart, postalName: source.postalName,
     region: source.region, district: source.district, locality: source.locality,
   };
@@ -393,7 +392,6 @@ function parseHomesSource(input: string | Uint8Array, overrides: Partial<HomesIm
   const structureIssue = inspectHomesImportJson(text, maxDepth);
   if (structureIssue) return fileFailure(structureIssue, source.length);
 
-  const excluded: SourceRef[] = [];
   const eligible: SourceRef[] = [];
   const mappedHomes: MappedImportHome[] = [];
   const issues: Issue[] = [];
@@ -408,10 +406,6 @@ function parseHomesSource(input: string | Uint8Array, overrides: Partial<HomesIm
     const homeName = homeNameSchema.safeParse(raw?.homeName).data ?? null;
     const legacyOid = legacyObjectId.safeParse(raw?._id).data?.$oid ?? null;
     const ref = { row: index + 1, homeName, legacyOid };
-    if (homeName && excludedNames.has(homeName)) {
-      excluded.push(ref);
-      continue;
-    }
     eligible.push(ref);
     if (homeName && legacyOid) {
       const postalSource = postalDraftSourceSchema.safeParse(row);
@@ -469,7 +463,7 @@ function parseHomesSource(input: string | Uint8Array, overrides: Partial<HomesIm
       eligibleRecords: eligible.length,
       validRecords: eligible.length - invalidRecords,
       invalidRecords,
-      excluded,
+      excluded: [] as SourceRef[],
       epochAffectedHomes,
       epochOnlyHomes,
       blockingErrors,
