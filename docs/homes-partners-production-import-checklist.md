@@ -2,6 +2,23 @@
 
 Use this checklist in the approved import window for the intended target. The Phase 9C.8 rehearsal ran on disposable PostgreSQL. [Rehearsal evidence and receipt design](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal)
 
+## Updated production package
+
+- [x] **Verify the private package.** The five files are in `private-imports/homes-production-approved-output/`. Git ignores each file, and `git ls-files -- private-imports/` returned no paths. Both resolutions bind to the production source. The v2 approval binds to the production v1 bytes and the original owner-review bytes. The sole removed identity group linked the retired ЯСЕНЕВО slot to the retained МОСКВА_НОВОЯСЕНЕВСКИЙ slot. The remaining identity decisions match the historical approvals.
+- [x] **Verify the production counts offline.** The source and approved Partner plan produced 536 source records, 4 unchanged exclusions, 532 eligible Homes, and 358 Home–Partner coordination links. The approved merges preserve the combined update dates, and ТОРЧИНО has a valid address, coordinator, and contact in the plan. After applying the v2 resolutions, the offline review reported zero blockers and 132 source warnings. The target Preview still needs to verify live geography and Partner decisions.
+
+Verified SHA-256 digests for files in `private-imports/homes-production-approved-output/`
+
+| File | SHA-256 |
+| --- | --- |
+| `houses_contacts_iof.geography-corrected.production.json` | `379bf7c72e0fa58896e5d77163e011c3625ec920c529c05a4fbaca89fda9c737` |
+| `homes-partner-resolutions.v1.rebound.production.json` | `51acfe8d6190e64c8d4c229e482c980e36783b9329a64fc6bcce07ede0407eb5` |
+| `homes-partner-resolutions.v2.production.json` | `22a16dc1a513a5a6373c3c882ea021eec2948714b26897eddab927cf95cc34c8` |
+| `homes-geography-source-changes.production.json` | `b1ac121402a50bafe860bf96e8a967b5d389361041af0032c28a66bec4c41256` |
+| `homes-geography-source-validation.production.json` | `f21a7a4c9975de34e218f62888e6cd28d00493aadcae4f67a452a28a221282e4` |
+
+- [ ] **Pin the production Render settings.** Keep `HOMES_IMPORT_ENABLED=false` until the authorized Preview window. Use a stable `HOMES_IMPORT_DEPLOYMENT_ID` and a dedicated 32-byte base64url `HOMES_IMPORT_CONFIRMATION_KEY`. Upload the exact production v2 bytes as the Render Secret File `homes-partner-resolutions.v2.production.json`. Set `HOMES_IMPORT_RESOLUTION_FILE=/etc/secrets/homes-partner-resolutions.v2.production.json` and `HOMES_IMPORT_RESOLUTION_SHA256=22a16dc1a513a5a6373c3c882ea021eec2948714b26897eddab927cf95cc34c8`. Set `HOMES_IMPORT_MAINTENANCE=true` for the authorized import window. [Render secret files](https://render.com/docs/configure-environment-variables#secret-files)
+
 ## Temporary Render and Neon deployment
 
 - [ ] **Verify isolation before pushing.** Confirm the release branch and that any automatic deployment from it targets only the temporary Render service. Verify its dedicated Neon branch, endpoint, database and role. Use a direct TLS connection for `DATABASE_URL`, migrations and backups. Keep the endpoint and deployment ID stable through receipt recovery. [Neon connections](https://neon.com/docs/connect/connection-pooling#choose-a-connection)
@@ -18,9 +35,9 @@ Use this checklist in the approved import window for the intended target. The Ph
 
 ## Preview, Commit and reconcile
 
-- [ ] **Preview the pinned batch.** Confirm both approved SHA-256 digests and the deployed `HOMES_IMPORT_RESOLUTION_SHA256`. Set `HOMES_IMPORT_ENABLED=true`, open **Data Import → Homes and Partners**, and select the approved JSON file. Review the counts, exclusions, warnings, geographic results and Partner reuse decisions. Continue with zero blockers and a fresh confirmation for the approved proposal. [Approved digests](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal)
+- [ ] **Preview the pinned batch.** Confirm the file path and SHA-256 pins for the approved target and the deployed `HOMES_IMPORT_RESOLUTION_SHA256`. Set `HOMES_IMPORT_ENABLED=true`, open **Data Import → Homes and Partners**, and select the approved JSON file. Review the counts, exclusions, warnings, geographic results and Partner reuse decisions. Continue with zero blockers and a fresh confirmation for the approved proposal.
 - [ ] **Commit once.** Choose **Review and import** and confirm from the same authorized account. The UI sends the original bytes, confirmation and idempotency key. Keep the browser tab available until reconciliation is complete. [API behavior](phase9c6-homes-import-commit.md#receipt-recovery)
-- [ ] **Reconcile before reopening writes.** Record the receipt UUID and correlation ID. Compare its counts with the approved Preview and the stored graph. Verify the four exclusions stayed outside the catalogue, generated foreign keys and current and historical search rows are correct, and the receipt has one sanitized `import_completed` audit event. Spot-check preserved Partner scalars on reuse. The empty-catalogue rehearsal produced 533 Homes, 533 addresses, 305 new Partners, 401 Partner contacts and 359 links. Use the reviewed production Partner decisions and actual search rows refreshed when reconciling. [Full rehearsal counts](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal)
+- [ ] **Reconcile before reopening writes.** Record the receipt UUID and correlation ID. For the updated production batch, verify 532 imported Homes and 358 coordination links. Compare the other count fields with the approved production Preview and the stored graph. Verify the four exclusions stayed outside the catalogue, generated foreign keys and current and historical search rows are correct, and the receipt has one sanitized `import_completed` audit event. Spot-check preserved Partner scalars on reuse. [Historical rehearsal counts](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal)
 
 ## Recovery and closeout
 
