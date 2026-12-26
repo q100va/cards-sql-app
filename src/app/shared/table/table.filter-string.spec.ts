@@ -89,6 +89,90 @@ describe('TableComponent BaseList summary/query boundary', () => {
     requests.forEach(request => request.flush(response));
   }
 
+  function searchInput(): HTMLInputElement {
+    return fixture.nativeElement.querySelector('[data-cy="table-search-input"]');
+  }
+
+  function exactMatch(): HTMLInputElement {
+    return fixture.nativeElement.querySelector('[data-cy="table-search-exact-match"] input');
+  }
+
+  function typeSearch(value: string) {
+    searchInput().value = value;
+    searchInput().dispatchEvent(new Event('input', { bubbles: true }));
+    settle();
+  }
+
+  function enterSearch() {
+    searchInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    settle();
+  }
+
+  function expectSearch(search?: { value: string; exact?: true }) {
+    const request = http.expectOne(url);
+    expect(request.request.body.search).toEqual(search);
+    request.flush(response);
+    settle();
+    expectNoListRequests();
+  }
+
+  it('resets the draft checkbox on short input without sending a request or changing the applied search', () => {
+    start();
+    expect([exactMatch().disabled, exactMatch().checked]).toEqual([true, false]);
+    typeSearch('  Ёлка,Берёза  ');
+    expect([exactMatch().disabled, exactMatch().checked]).toEqual([true, false]);
+    expectNoListRequests();
+    typeSearch('  Ёлка\t Берёза  ');
+    expect([exactMatch().disabled, exactMatch().checked]).toEqual([false, false]);
+    expectNoListRequests();
+
+    enterSearch();
+    expectSearch({ value: 'елка\t береза' });
+    exactMatch().click();
+    settle();
+    expectSearch({ value: 'елка\t береза', exact: true });
+    nextPage();
+    const applied = component.filterParameters();
+
+    for (const value of [' Берёза ', '  \t  ', 'Клён\u00a0Ива']) {
+      typeSearch(value);
+      expect(exactMatch().disabled).toBe(value !== 'Клён\u00a0Ива');
+      expect(exactMatch().checked).toBeFalse();
+      expect(component.filterParameters()).toBe(applied);
+      expect(component.filterParameters().exactMatch).toBeTrue();
+      expect(component.pageIndex()).toBe(1);
+      expectNoListRequests();
+    }
+
+    enterSearch();
+    expectSearch({ value: 'клен\u00a0ива' });
+    expect(component.pageIndex()).toBe(0);
+  });
+
+  it('applies explicit checkbox changes and clears the search and checkbox together', async () => {
+    start();
+    typeSearch('Draft terms');
+    expectNoListRequests();
+    exactMatch().click();
+    settle();
+    expectSearch({ value: 'draft terms', exact: true });
+
+    exactMatch().click();
+    settle();
+    expectSearch({ value: 'draft terms' });
+    exactMatch().click();
+    settle();
+    expectSearch({ value: 'draft terms', exact: true });
+
+    fixture.nativeElement.querySelector('[data-cy="table-search-clear"]').click();
+    settle();
+    expectSearch();
+    await fixture.whenStable();
+    expect(searchInput().value).toBe('');
+    expect([exactMatch().disabled, exactMatch().checked]).toEqual([true, false]);
+    expect(component.filterParameters().exactMatch).toBeFalse();
+  });
+
   it('deduplicates the identical query at page zero after a display-label invalidation', () => {
     start();
     const query = structuredClone(component.filterParameters());

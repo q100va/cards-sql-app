@@ -127,7 +127,9 @@ export class BaseListComponent {
   includeOutdated = signal<boolean>(false);
   exactMatch = signal<boolean>(false);
   searchValue = signal<string>('');
-  inputValue = '';
+  protected readonly inputValue = signal('');
+  protected readonly draftExactMatch = signal(false);
+  protected readonly canExactMatch = computed(() => this.inputValue().trim().split(/\s+/).filter(Boolean).length > 1);
 
   filterValue = signal<GeneralFilter>(createEmptyGeneralFilter());
 
@@ -491,16 +493,30 @@ export class BaseListComponent {
   // View option
 
   // Search
-  onSearchEnter(event: Event): void {
-    const raw = (event.target as HTMLInputElement).value ?? '';
-    const normalized = raw.trim().toLowerCase().replaceAll('ё', 'е');
+  protected onSearchInput(value: string): void {
+    this.inputValue.set(value);
+    if (!this.canExactMatch()) this.draftExactMatch.set(false);
+  }
 
-    this.searchValue.set(normalized);
+  onSearchEnter(event: Event): void {
+    this.onSearchInput((event.target as HTMLInputElement).value);
+    this.applySearch();
+  }
+
+  protected onExactMatchChange(checked: boolean): void {
+    if (!this.canExactMatch()) return;
+    this.draftExactMatch.set(checked);
+    this.applySearch();
   }
 
   onClearSearchClick(): void {
-    this.searchValue.set('');
-    this.inputValue = '';
+    this.onSearchInput('');
+    this.applySearch();
+  }
+
+  private applySearch(): void {
+    this.searchValue.set(this.inputValue().trim().toLowerCase().replaceAll('ё', 'е'));
+    this.exactMatch.set(this.canExactMatch() && this.draftExactMatch());
   }
 
   // Filter reset

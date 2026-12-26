@@ -124,10 +124,11 @@
               <mat-form-field>
                 <mat-label>{{ 'BASE_LIST.SEARCH_LABEL' | translate}}</mat-label>
                 <mat-icon matPrefix>search</mat-icon>
-                <input matInput [(ngModel)]="inputValue" (keydown.enter)="onSearchEnter($event)"
+                <input matInput data-cy="table-search-input" [ngModel]="inputValue()" (ngModelChange)="onSearchInput($event)"
+                  (keydown.enter)="onSearchEnter($event)"
                   [placeholder]="params().tableParams.searchPlaceholder | translate">
-                @if (inputValue) {
-                <button matSuffix mat-icon-button (click)="onClearSearchClick()">
+                @if (inputValue()) {
+                <button matSuffix mat-icon-button data-cy="table-search-clear" (click)="onClearSearchClick()">
                   <mat-icon>close</mat-icon>
                 </button>
                 }
@@ -146,7 +147,8 @@
           <!-- Exact Match For Search Values -->
           <mat-grid-tile colspan="11" rowspan="1">
             <div class="bottom-right-left-align">
-              <mat-checkbox [disabled]="!searchValue()" [(ngModel)]="exactMatch">{{'BASE_LIST.EXACT_MATCH_HINT' |
+              <mat-checkbox data-cy="table-search-exact-match" [disabled]="!canExactMatch()" [checked]="draftExactMatch()"
+                (change)="onExactMatchChange($event.checked)">{{'BASE_LIST.EXACT_MATCH_HINT' |
                 translate }}</mat-checkbox>
             </div>
           </mat-grid-tile>
