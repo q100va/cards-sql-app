@@ -43,10 +43,10 @@ const contactLookup = `
 
 const nameLookup = `
   SELECT source.position, v.id, v."isRestricted"
-  FROM jsonb_to_recordset($source::jsonb) AS source(position integer, first_name text, middle_name text, last_name text)
-  JOIN volunteers v ON lower(v."firstName") = lower(source.first_name)
-    AND lower(v.patronymic) IS NOT DISTINCT FROM lower(source.middle_name)
-    AND lower(v."lastName") IS NOT DISTINCT FROM lower(source.last_name)
+  FROM jsonb_to_recordset($source::jsonb) AS source(position integer, "firstName" text, patronymic text, "lastName" text)
+  JOIN volunteers v ON lower(v."firstName") = lower(source."firstName")
+    AND lower(v.patronymic) IS NOT DISTINCT FROM lower(source.patronymic)
+    AND lower(v."lastName") = lower(source."lastName")
   ORDER BY source.position, v.id`;
 
 export async function reviewVolunteersImport(volunteers, binding, administratorRoleId, transaction, reviewTime) {
@@ -54,9 +54,11 @@ export async function reviewVolunteersImport(volunteers, binding, administratorR
   const users = groupBy(await matches(userLookup, usernames, transaction), user => usernameKey(user.userName));
   const contacts = volunteers.flatMap(volunteer => volunteer.contacts.map(({ type, content }) => ({ type, content })));
   const existingContacts = new Set((await matches(contactLookup, contacts, transaction)).map(contactKey));
-  const existingNames = groupBy(await matches(nameLookup, volunteers.map(({ firstName, patronymic, lastName }, position) =>
-    ({ position, first_name: firstName, middle_name: patronymic, last_name: lastName })), transaction), row => row.position);
-  const sourceNames = groupBy(volunteers, nameKey);
+  const namedVolunteers = volunteers.flatMap(({ firstName, patronymic, lastName }, position) =>
+    lastName ? [{ position, firstName, patronymic, lastName }] : []);
+  const existingNames = namedVolunteers.length ?
+    groupBy(await matches(nameLookup, namedVolunteers, transaction), row => row.position) : new Map();
+  const sourceNames = groupBy(namedVolunteers, nameKey);
   const geography = await resolveVolunteerImportGeography(volunteers, transaction);
   const counts = { addresses: 0, resolvedAddresses: 0, contacts: contacts.length, outdatedNames: 0, institutes: 0,
     coordinations: 0, resolvedCoordinations: 0, subscriptions: 0, resolvedSubscriptions: 0, manualGeographies: 0 };
@@ -85,7 +87,7 @@ export async function reviewVolunteersImport(volunteers, binding, administratorR
       if (existingContacts.has(contactKey(contact))) add('VOLUNTEERS_IMPORT.CONTACT_CONFLICT', 'contacts', 'error', position + 1);
     }
     const nameCandidates = existingNames.get(index) ?? [];
-    if (sourceNames.get(nameKey(volunteer)).length > 1 || nameCandidates.length) {
+    if (volunteer.lastName && (sourceNames.get(nameKey(volunteer)).length > 1 || nameCandidates.length)) {
       add('VOLUNTEERS_IMPORT.DUPLICATE_NAME', 'firstName', 'warning');
     }
 

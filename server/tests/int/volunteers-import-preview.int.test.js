@@ -166,6 +166,30 @@ test('blocks ambiguous or missing users, incorrect geography and contacts alread
   expect(restrictedLocation.issues[0]).toMatchObject({ code: 'VOLUNTEERS_IMPORT.GEOGRAPHY_RESTRICTED' });
 });
 
+test('skips source and database duplicate-name checks without a last name and still flags exact contacts', async () => {
+  const { token, role } = await actor();
+  await relationUser(role);
+  const surnameMissing = { firstName: 'Synthetic Shared', lastName: null };
+  const existing = await Volunteer.create(surnameMissing);
+  await Volunteer.create({ firstName: 'Synthetic Existing', lastName: 'Fixture' });
+  await VolunteerContact.create({ ...row(1).contacts[0], volunteerId: existing.id, isRestricted: true });
+
+  const data = await preview(token, JSON.stringify([
+    row(1, surnameMissing),
+    row(2, surnameMissing),
+    row(3, { firstName: 'Synthetic File' }),
+    row(4, { firstName: 'Synthetic File', lastName: 'fixture' }),
+    row(5, { firstName: 'Synthetic Existing' }),
+  ]));
+
+  expect(data.issues.map(({ sourceRow, code, severity }) => [sourceRow, code, severity])).toEqual([
+    [1, 'VOLUNTEERS_IMPORT.CONTACT_CONFLICT', 'error'],
+    [3, 'VOLUNTEERS_IMPORT.DUPLICATE_NAME', 'warning'],
+    [4, 'VOLUNTEERS_IMPORT.DUPLICATE_NAME', 'warning'],
+    [5, 'VOLUNTEERS_IMPORT.DUPLICATE_NAME', 'warning'],
+  ]);
+});
+
 test('resolves unique localities through omitted parents while blocking ambiguous and restricted ancestry', async () => {
   const { token, role } = await actor();
   await relationUser(role);

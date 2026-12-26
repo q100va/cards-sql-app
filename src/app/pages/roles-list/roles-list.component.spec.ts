@@ -16,6 +16,7 @@ import { ConfirmationService } from 'primeng/api';
 import { MatDialog } from '@angular/material/dialog';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { By } from '@angular/platform-browser';
+import { loadPublicTranslations } from '../../testing/public-translations.spec-fixtures';
 
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 
@@ -145,6 +146,25 @@ describe('RolesListComponent', () => {
     expect(locked('EDIT_USER', 2, false)).toBeTrue();
     expect(locked('EDIT_USER', 2, true)).toBeFalse();
     expect(locked('VIEW_USER', 2, false)).toBeFalse();
+  });
+
+  it('renders the Volunteers Import permission label from the public dictionaries in English and Russian', async () => {
+    const translate = await loadPublicTranslations();
+    const operationName = 'OPS.IMPORT_VOLUNTEERS.NAME';
+    const roles = [{ id: 1, name: 'Administrator', description: 'Canonical role' }];
+    const operations = [{ operation: 'IMPORT_VOLUNTEERS', description: 'Fixture', object: 'data-import',
+      objectName: 'OBJECT.DATA_IMPORT', operationName, accessToAllOps: false,
+      rolesAccesses: [{ id: 1, roleId: 1, access: false, disabled: false }] }];
+    roleServiceSpy.getRoles.and.returnValue(of({ data: { roles, operations } }));
+    fixture.destroy();
+    fixture = TestBed.createComponent(RolesListComponent);
+    fixture.detectChanges();
+
+    const operationCell = fixture.nativeElement.querySelector('tbody tr td:nth-child(2)') as HTMLTableCellElement;
+    expect(operationCell.textContent?.trim()).toBe('Import volunteers');
+    translate.use('ru');
+    fixture.detectChanges();
+    expect(operationCell.textContent?.trim()).toBe('Импорт волонтёров');
   });
 
   it('renders stale ordinary Roles and ALL_OPS_USERS grants unchecked and disabled', () => {
