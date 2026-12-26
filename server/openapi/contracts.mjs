@@ -2,6 +2,8 @@ import { array, boolean, count, data, dateTime, id, integer, nil, nullable, obje
 import { defaultUsersImportLimits } from '../../shared/dist/schemas/users-import.schema.js';
 import { defaultHomesImportLimits } from '../../shared/dist/schemas/homes-import.schema.js';
 import { defaultSeniorsImportLimits } from '../../shared/dist/schemas/seniors-import-preview.schema.js';
+import { defaultVolunteersImportLimits } from '../../shared/dist/schemas/volunteers-import.schema.js';
+import { volunteersImportMaxJsonDepth } from '../../shared/dist/schemas/volunteers-import-preview.schema.js';
 
 const schema = (group, name) => shared(`${group}.schema/${name}`);
 const input = (group, name) => shared(`${group}.schema/${name}`, 'input');
@@ -78,6 +80,14 @@ const seniorsUpload = { required: true, description: 'Original UTF-8 bytes of th
 const seniorsCommit = schema('seniors-import-commit', 'seniorsImportCommitResponseSchema');
 const seniorsRecoveryErrors = { 400: ['ERRORS.SENIORS_IMPORT.INVALID_IDEMPOTENCY_KEY', 'ERRORS.SENIORS_IMPORT.INVALID_UPLOAD'],
   429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.SENIORS_IMPORT.RECEIPT_NOT_VERIFIED', 'ERRORS.SENIORS_IMPORT.CONFIRMATION_UNAVAILABLE'] };
+const volunteersAuth = { ...importAuth, permissions: permission('IMPORT_VOLUNTEERS', 'ADD_NEW_VOLUNTEER') };
+const volunteersUpload = { required: true, description: 'Exact UTF-8 bytes of the prepared Volunteers JSON array.',
+  content: { 'application/json': { schema: { ...array(input('volunteers-import', 'preparedVolunteerSchema')), minItems: 1,
+    maxItems: defaultVolunteersImportLimits.maxRecords } } },
+  'x-max-upload-bytes': defaultVolunteersImportLimits.maxBytes, 'x-max-json-depth': volunteersImportMaxJsonDepth };
+const volunteersCommit = schema('volunteers-import-commit', 'volunteersImportCommitResponseSchema');
+const volunteersRecoveryErrors = { 400: ['ERRORS.VOLUNTEERS_IMPORT.INVALID_IDEMPOTENCY_KEY', 'ERRORS.VOLUNTEERS_IMPORT.INVALID_UPLOAD'],
+  429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.VOLUNTEERS_IMPORT.RECEIPT_NOT_VERIFIED', 'ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_UNAVAILABLE'] };
 const passwordErrors = {
   422: ['ERRORS.USER.CURRENT_PASSWORD_REQUIRED', 'ERRORS.USER.CURRENT_PASSWORD_INVALID', 'ERRORS.USER.PASSWORD_UNCHANGED'],
   409: ['ERRORS.USER.PASSWORD_NOT_CHANGED'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'],
@@ -90,7 +100,7 @@ export const tags = {
   session: 'Session', auth: 'Auth', users: 'Users', roles: 'Roles', homes: 'Homes', seniors: 'Seniors', partners: 'Partners',
   volunteers: 'Volunteers', occasions: 'Occasions', orders: 'Orders', recipients: 'Recipients', toponyms: 'Toponyms', reports: 'Reports',
   files: 'Files', audit: 'Audit', 'client-logs': 'Client Logs', import: 'Data Import', 'homes-import': 'Data Import',
-  'seniors-import': 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
+  'seniors-import': 'Data Import', 'volunteers-import': 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
 };
 
 export const contracts = {
@@ -264,6 +274,38 @@ export const contracts = {
     'POST receipt': { ...homesAuth, headers: [importKey], wire: schema('homes-import-commit', 'homesImportReceiptResponseSchema'),
       errors: { ...emptyHomesRecoveryErrors, 500: ['ERRORS.HOMES_IMPORT.RECEIPT_FAILED'] },
       description: 'Send an empty body. Retrieve receipt metadata and counts for this actor and key. If no receipt is visible, an in-flight request may still complete. Recovery remains available after the migration window closes.' },
+  },
+  'volunteers-import': {
+    'POST preview': {
+      ...volunteersAuth,
+      headers: [uploadEncoding, header('x-lang', { type: 'string', enum: ['en', 'ru'], default: 'en' }, 'Language for preview issue explanations.')],
+      query: 'volunteers-import-preview.schema/volunteersImportPreviewQuerySchema',
+      wire: schema('volunteers-import-preview', 'volunteersImportPreviewResponseSchema'),
+      body: volunteersUpload,
+      errors: { 400: ['ERRORS.VOLUNTEERS_IMPORT.INVALID_UPLOAD', 'ERRORS.VOLUNTEERS_IMPORT.INVALID_UTF8'],
+        403: ['ERRORS.VOLUNTEERS_IMPORT.DISABLED'], 413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.VOLUNTEERS_IMPORT.UNSUPPORTED_MEDIA'],
+        422: ['ERRORS.VALIDATION'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.VOLUNTEERS_IMPORT.PREVIEW_FAILED'],
+        503: ['ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_UNAVAILABLE', 'ERRORS.VOLUNTEERS_IMPORT.DATABASE_WORKLOAD_LIMIT'] },
+      description: 'Read-only Volunteers import preview. Requires VOLUNTEERS_IMPORT_ENABLED=true. Resolves users and address references and checks exact stored contact types and values. A batch without blockers receives a 15-minute confirmation bound to the exact upload, actor, deployment and reviewed state. A batch with manual geography requires explicit acknowledgement at Commit. Signing uses VOLUNTEERS_IMPORT_CONFIRMATION_KEY and VOLUNTEERS_IMPORT_DEPLOYMENT_ID.',
+    },
+    'POST commit': { ...volunteersAuth, body: volunteersUpload,
+      headers: [uploadEncoding, importKey, header('Import-Confirmation', string, 'Required for a new write.'),
+        header('Import-Acknowledge-Manual-Geography', { const: 'true' }, 'Send true when the batch includes manual geography warnings.')],
+      responses: { 200: json(volunteersCommit), 201: json(volunteersCommit) },
+      errors: { ...volunteersRecoveryErrors,
+        400: [...volunteersRecoveryErrors[400], 'ERRORS.VOLUNTEERS_IMPORT.INVALID_UTF8', 'ERRORS.VOLUNTEERS_IMPORT.INVALID_CONFIRMATION'],
+        403: ['ERRORS.VOLUNTEERS_IMPORT.DISABLED', 'ERRORS.VOLUNTEERS_IMPORT.MAINTENANCE_REQUIRED'],
+        409: ['ERRORS.VOLUNTEERS_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_EXPIRED',
+          'ERRORS.VOLUNTEERS_IMPORT.STALE_PREVIEW', 'ERRORS.VOLUNTEERS_IMPORT.BUSY', 'ERRORS.VOLUNTEERS_IMPORT.ALREADY_IMPORTED',
+          'ERRORS.VOLUNTEERS_IMPORT.MANUAL_GEOGRAPHY_ACKNOWLEDGEMENT_REQUIRED'],
+        413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.VOLUNTEERS_IMPORT.UNSUPPORTED_MEDIA'],
+        500: ['ERRORS.VOLUNTEERS_IMPORT.COMMIT_FAILED'],
+        503: [...volunteersRecoveryErrors[503], 'ERRORS.VOLUNTEERS_IMPORT.TIMED_OUT', 'ERRORS.VOLUNTEERS_IMPORT.OUTCOME_UNCERTAIN',
+          'ERRORS.VOLUNTEERS_IMPORT.DATABASE_WORKLOAD_LIMIT'] },
+      description: 'A new commit requires VOLUNTEERS_IMPORT_ENABLED=true and VOLUNTEERS_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes and a fresh idempotency key. Writes Volunteers, related records, search projections, audit, and a receipt with mappings atomically. An exact replay returns the existing receipt, counts and mappings without the confirmation header or import flags. Use receipt recovery if the outcome is uncertain.' },
+    'POST receipt': { ...volunteersAuth, headers: [importKey], wire: schema('volunteers-import-commit', 'volunteersImportReceiptResponseSchema'),
+      errors: { ...volunteersRecoveryErrors, 404: ['ERRORS.VOLUNTEERS_IMPORT.RECEIPT_NOT_FOUND'], 500: ['ERRORS.VOLUNTEERS_IMPORT.RECEIPT_FAILED'] },
+      description: 'Send an empty body. The submitting administrator can recover counts and source-row and institute mappings by key after the import flags are disabled. A request still in progress may commit after a receipt lookup returns no result.' },
   },
   'seniors-import': {
     'POST preview': {

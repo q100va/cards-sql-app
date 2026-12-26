@@ -23858,6 +23858,1054 @@
         }
       }
     },
+    "/api/volunteers/import/commit": {
+      "post": {
+        "operationId": "postVolunteersImportCommit",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Commit",
+        "description": "A new commit requires VOLUNTEERS_IMPORT_ENABLED=true and VOLUNTEERS_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes and a fresh idempotency key. Writes Volunteers, related records, search projections, audit, and a receipt with mappings atomically. An exact replay returns the existing receipt, counts and mappings without the confirmation header or import flags. Use receipt recovery if the outcome is uncertain. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_VOLUNTEERS",
+            "ADD_NEW_VOLUNTEER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          },
+          {
+            "in": "header",
+            "name": "Import-Confirmation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for a new write."
+          },
+          {
+            "in": "header",
+            "name": "Import-Acknowledge-Manual-Geography",
+            "required": false,
+            "schema": {
+              "const": "true"
+            },
+            "description": "Send true when the batch includes manual geography warnings."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Exact UTF-8 bytes of the prepared Volunteers JSON array.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/volunteers-import.preparedVolunteerSchema.input"
+                },
+                "minItems": 1,
+                "maxItems": 5000
+              }
+            }
+          },
+          "x-max-upload-bytes": 10485760,
+          "x-max-json-depth": 16
+        },
+        "responses": {
+          "200": {
+            "description": "Previously committed Volunteers receipt and counts and mappings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/volunteers-import-commit.volunteersImportCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "New Volunteers receipt and persisted counts and mappings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/volunteers-import-commit.volunteersImportCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_CONFIRMATION",
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_UPLOAD",
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED",
+              "ERRORS.VOLUNTEERS_IMPORT.DISABLED",
+              "ERRORS.VOLUNTEERS_IMPORT.MAINTENANCE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting state prevents this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.ALREADY_IMPORTED",
+              "ERRORS.VOLUNTEERS_IMPORT.BUSY",
+              "ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_EXPIRED",
+              "ERRORS.VOLUNTEERS_IMPORT.IDEMPOTENCY_CONFLICT",
+              "ERRORS.VOLUNTEERS_IMPORT.MANUAL_GEOGRAPHY_ACKNOWLEDGEMENT_REQUIRED",
+              "ERRORS.VOLUNTEERS_IMPORT.STALE_PREVIEW"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.COMMIT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.VOLUNTEERS_IMPORT.DATABASE_WORKLOAD_LIMIT",
+              "ERRORS.VOLUNTEERS_IMPORT.OUTCOME_UNCERTAIN",
+              "ERRORS.VOLUNTEERS_IMPORT.RECEIPT_NOT_VERIFIED",
+              "ERRORS.VOLUNTEERS_IMPORT.TIMED_OUT"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/import/preview": {
+      "post": {
+        "operationId": "postVolunteersImportPreview",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Preview",
+        "description": "Read-only Volunteers import preview. Requires VOLUNTEERS_IMPORT_ENABLED=true. Resolves users and address references and checks exact stored contact types and values. A batch without blockers receives a 15-minute confirmation bound to the exact upload, actor, deployment and reviewed state. A batch with manual geography requires explicit acknowledgement at Commit. Signing uses VOLUNTEERS_IMPORT_CONFIRMATION_KEY and VOLUNTEERS_IMPORT_DEPLOYMENT_ID. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_VOLUNTEERS",
+            "ADD_NEW_VOLUNTEER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "in": "header",
+            "name": "x-lang",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ru"
+              ],
+              "default": "en"
+            },
+            "description": "Language for preview issue explanations."
+          },
+          {
+            "name": "issueOffset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9]\\d{0,8})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Exact UTF-8 bytes of the prepared Volunteers JSON array.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/volunteers-import.preparedVolunteerSchema.input"
+                },
+                "minItems": 1,
+                "maxItems": 5000
+              }
+            }
+          },
+          "x-max-upload-bytes": 10485760,
+          "x-max-json-depth": 16
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/volunteers-import-preview.volunteersImportPreviewResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_UPLOAD",
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED",
+              "ERRORS.VOLUNTEERS_IMPORT.DISABLED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation or a business rule rejected the input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VALIDATION"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.PREVIEW_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.VOLUNTEERS_IMPORT.DATABASE_WORKLOAD_LIMIT"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/volunteers/import/receipt": {
+      "post": {
+        "operationId": "postVolunteersImportReceipt",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Receipt",
+        "description": "Send an empty body. The submitting administrator can recover counts and source-row and institute mappings by key after the import flags are disabled. A request still in progress may commit after a receipt lookup returns no result. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "IMPORT_VOLUNTEERS",
+            "ADD_NEW_VOLUNTEER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/volunteers-import-commit.volunteersImportReceiptResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.VOLUNTEERS_IMPORT.INVALID_UPLOAD"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested record or resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.RECEIPT_NOT_FOUND"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.RECEIPT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.VOLUNTEERS_IMPORT.RECEIPT_NOT_VERIFIED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/volunteers/search-contacts/{q}": {
       "get": {
         "operationId": "getVolunteersSearchContactsQ",
@@ -58713,6 +59761,1103 @@
         "required": [
           "list",
           "length"
+        ],
+        "additionalProperties": false
+      },
+      "volunteers-import-commit.volunteersImportCommitResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "volunteers"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "volunteers": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "addresses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "contacts": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outdatedNames": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "institutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "coordinations": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "subscriptions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "activeSearches": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "restrictedSearches": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "manualGeographies": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "volunteerMappings": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "instituteMappings": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "volunteers",
+                  "addresses",
+                  "contacts",
+                  "outdatedNames",
+                  "institutes",
+                  "coordinations",
+                  "subscriptions",
+                  "activeSearches",
+                  "restrictedSearches",
+                  "manualGeographies",
+                  "volunteerMappings",
+                  "instituteMappings"
+                ],
+                "additionalProperties": false
+              },
+              "mappings": {
+                "type": "object",
+                "properties": {
+                  "volunteers": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "sourceRow": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "volunteerId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sourceRow",
+                        "volunteerId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "institutes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "sourceRow": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "instituteIndex": {
+                          "description": "Zero-based institute position in the retained source row.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "instituteId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sourceRow",
+                        "instituteIndex",
+                        "instituteId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "volunteers",
+                  "institutes"
+                ],
+                "additionalProperties": false
+              },
+              "replayed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "receipt",
+              "counts",
+              "mappings",
+              "replayed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "volunteers-import-commit.volunteersImportReceiptResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "volunteers"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "volunteers": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "addresses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "contacts": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outdatedNames": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "institutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "coordinations": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "subscriptions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "activeSearches": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "restrictedSearches": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "manualGeographies": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "volunteerMappings": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "instituteMappings": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "volunteers",
+                  "addresses",
+                  "contacts",
+                  "outdatedNames",
+                  "institutes",
+                  "coordinations",
+                  "subscriptions",
+                  "activeSearches",
+                  "restrictedSearches",
+                  "manualGeographies",
+                  "volunteerMappings",
+                  "instituteMappings"
+                ],
+                "additionalProperties": false
+              },
+              "mappings": {
+                "type": "object",
+                "properties": {
+                  "volunteers": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "sourceRow": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "volunteerId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sourceRow",
+                        "volunteerId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "institutes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "sourceRow": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "instituteIndex": {
+                          "description": "Zero-based institute position in the retained source row.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "instituteId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "sourceRow",
+                        "instituteIndex",
+                        "instituteId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "volunteers",
+                  "institutes"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "receipt",
+              "counts",
+              "mappings"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "volunteers-import-preview.volunteersImportPreviewQuerySchema.input": {
+        "type": "object",
+        "properties": {
+          "issueOffset": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,8})$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "volunteers-import-preview.volunteersImportPreviewResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "sourceValid": {
+                "type": "boolean"
+              },
+              "databaseValidation": {
+                "type": "string",
+                "enum": [
+                  "not_checked",
+                  "passed",
+                  "failed"
+                ]
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "totalRecords": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "addresses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "resolvedAddresses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "contacts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outdatedNames": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "institutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "coordinations": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "resolvedCoordinations": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "subscriptions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "resolvedSubscriptions": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "manualGeographies": {
+                    "description": "Batch rows requiring manual geography acknowledgement.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "eligibleRecords": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "blockingIssues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "warnings": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "totalRecords",
+                  "addresses",
+                  "resolvedAddresses",
+                  "contacts",
+                  "outdatedNames",
+                  "institutes",
+                  "coordinations",
+                  "resolvedCoordinations",
+                  "subscriptions",
+                  "resolvedSubscriptions",
+                  "manualGeographies",
+                  "eligibleRecords",
+                  "blockingIssues",
+                  "warnings"
+                ],
+                "additionalProperties": false
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "row": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "field": {
+                      "type": "string",
+                      "maxLength": 80,
+                      "pattern": "^\\$?[A-Za-z_][A-Za-z0-9_]*(?:\\.\\$?[A-Za-z_][A-Za-z0-9_]*)*$"
+                    },
+                    "code": {
+                      "type": "string",
+                      "maxLength": 80,
+                      "pattern": "^[A-Z][A-Z0-9_]*(?:\\.[A-Z][A-Z0-9_]*)*$"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "error",
+                        "warning"
+                      ]
+                    },
+                    "sourceRow": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "item": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 220
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "severity",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "issues": {
+                    "type": "object",
+                    "properties": {
+                      "offset": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "limit": {
+                        "type": "number",
+                        "const": 25
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "offset",
+                      "limit",
+                      "total"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "issues"
+                ],
+                "additionalProperties": false
+              },
+              "eligibleForConfirmation": {
+                "type": "boolean"
+              },
+              "confirmation": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^cards-import-v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$",
+                    "readOnly": true
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "token",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "sourceValid",
+              "databaseValidation",
+              "counts",
+              "issues",
+              "pagination",
+              "eligibleForConfirmation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "volunteers-import.preparedVolunteerSchema.input": {
+        "type": "object",
+        "properties": {
+          "sourceRow": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "mergedSourceRows": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "patronymic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateOfStart": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isRestricted": {
+            "type": "boolean"
+          },
+          "causeOfRestriction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateOfRestriction": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateOfRestrictionOnImport": {
+            "type": "boolean",
+            "const": true
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "country": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "region": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "district": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "locality": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "countryId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "country",
+                  "region",
+                  "district",
+                  "locality",
+                  "countryId"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "manualGeography": {
+            "type": "object",
+            "properties": {
+              "country": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "region": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "district": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "locality": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "country",
+              "region",
+              "district",
+              "locality"
+            ],
+            "additionalProperties": false
+          },
+          "contacts": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "email",
+                    "phoneNumber",
+                    "whatsApp",
+                    "telegramNickname",
+                    "telegramId",
+                    "telegramPhoneNumber",
+                    "vKontakte",
+                    "instagram",
+                    "facebook",
+                    "website",
+                    "otherContact"
+                  ]
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "isRestricted": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "content",
+                "isRestricted"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "outdatedNames": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "firstName": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "patronymic": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 255
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastName": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 255
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "firstName",
+                "patronymic",
+                "lastName"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "institutes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "instituteName": {
+                  "type": "string"
+                },
+                "category": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 1
+                    },
+                    {
+                      "type": "number",
+                      "const": 2
+                    },
+                    {
+                      "type": "number",
+                      "const": 3
+                    },
+                    {
+                      "type": "number",
+                      "const": 4
+                    },
+                    {
+                      "type": "number",
+                      "const": 5
+                    },
+                    {
+                      "type": "number",
+                      "const": 6
+                    },
+                    {
+                      "type": "number",
+                      "const": 7
+                    },
+                    {
+                      "type": "number",
+                      "const": 8
+                    },
+                    {
+                      "type": "number",
+                      "const": 9
+                    },
+                    {
+                      "type": "number",
+                      "const": 10
+                    },
+                    {
+                      "type": "number",
+                      "const": 11
+                    },
+                    {
+                      "type": "number",
+                      "const": 12
+                    }
+                  ]
+                },
+                "isRestricted": {
+                  "type": "boolean"
+                },
+                "isDeletable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "instituteName",
+                "category",
+                "isRestricted",
+                "isDeletable"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "coordinators": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "publishers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sourceRow",
+          "firstName",
+          "patronymic",
+          "lastName",
+          "dateOfStart",
+          "comment",
+          "isRestricted",
+          "causeOfRestriction",
+          "dateOfRestriction",
+          "address",
+          "contacts",
+          "outdatedNames",
+          "institutes",
+          "coordinators",
+          "publishers"
         ],
         "additionalProperties": false
       }

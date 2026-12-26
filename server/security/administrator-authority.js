@@ -63,8 +63,11 @@ export function lockAdministrationGrants(transaction, write = false) {
   return sequelize.query(`LOCK TABLE roles, "role-permissions" IN ${mode} MODE`, { transaction });
 }
 
-export async function lockAdministration(session, operations, transaction, { targetId = session.id, roleWrite = false } = {}) {
+export async function lockAdministration(session, operations, transaction,
+  { targetId = session.id, roleWrite = false, freezeUsers = false } = {}) {
   await sequelize.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', { transaction });
+  // Volunteer import must also freeze username lookups, including new users.
+  if (freezeUsers) await sequelize.query('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE', { transaction });
   const users = new Map();
   for (const id of [...new Set([session.id, targetId])].sort((a, b) => a - b)) {
     users.set(id, await lockCredentialUser(id, transaction, { include: [credentialRole()] }));

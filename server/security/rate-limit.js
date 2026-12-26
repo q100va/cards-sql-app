@@ -193,6 +193,8 @@ export const homesImportActorLimiter = buildLimiter({ keyPrefix: 'homes-import-p
 export const homesImportIpLimiter = buildLimiter({ keyPrefix: 'homes-import-preview:ip', points: 60, duration: 60 });
 export const seniorsImportActorLimiter = buildLimiter({ keyPrefix: 'seniors-import-preview:actor', points: 12, duration: 60 });
 export const seniorsImportIpLimiter = buildLimiter({ keyPrefix: 'seniors-import-preview:ip', points: 60, duration: 60 });
+export const volunteersImportActorLimiter = buildLimiter({ keyPrefix: 'volunteers-import-preview:actor', points: 12, duration: 60 });
+export const volunteersImportIpLimiter = buildLimiter({ keyPrefix: 'volunteers-import-preview:ip', points: 60, duration: 60 });
 
 export function loginKey(userName) {
   return String(userName ?? '')

@@ -27,6 +27,32 @@
       "ACCESS": "This action requires an Administrator session with both Seniors import permissions. Sign in again or check your access.",
       "FILE_TOO_LARGE": "Choose a file no larger than 10 MiB."
     },
+    "VOLUNTEERS": "Volunteers",
+    "VOLUNTEERS_FILE_LIMIT": "Maximum file size: 10 MiB.",
+    "VOLUNTEERS_CONFIRM_TITLE": "Confirm Volunteers Import",
+    "VOLUNTEERS_CONFIRM_ATOMIC": "Import {{count}} new volunteer records and their related data in one transaction.",
+    "VOLUNTEERS_ACKNOWLEDGE_GEOGRAPHY": "I reviewed the manual geography warnings ({{count}} records). I understand that only resolved geographic references will be saved.",
+    "VOLUNTEERS_COMMIT": "Import volunteers",
+    "VOLUNTEERS_COMMIT_PENDING": "Importing volunteers…",
+    "VOLUNTEERS_SUCCESS": "Volunteers import complete",
+    "VOLUNTEERS_DOWNLOAD_RECEIPT": "Download receipt and mappings (JSON)",
+    "VOLUNTEERS_SOURCE_ROW": "Source row",
+    "VOLUNTEERS_SEVERITY": "Severity",
+    "VOLUNTEERS_COUNTS": {
+      "totalRecords": "Source records", "addresses": "Addresses", "resolvedAddresses": "Resolved addresses", "contacts": "Contacts",
+      "outdatedNames": "Historical names", "institutes": "Organizations", "coordinations": "Coordinator links",
+      "resolvedCoordinations": "Resolved coordinator links", "subscriptions": "Publisher links", "resolvedSubscriptions": "Resolved publisher links",
+      "manualGeographies": "Records with manual geography", "eligibleRecords": "Ready to import", "blockingIssues": "Blocking issues",
+      "warnings": "Warnings", "volunteers": "Imported volunteers", "activeSearches": "Active search records",
+      "restrictedSearches": "Restricted search records", "volunteerMappings": "Volunteer row mappings", "instituteMappings": "Organization mappings"
+    },
+    "VOLUNTEERS_FEEDBACK": {
+      "DISABLED": "Volunteers Import is disabled. Ask the infrastructure operator about the import window.",
+      "ACCESS": "This action requires an Administrator session with both Volunteers import permissions. Sign in again or check your access.",
+      "FILE_TOO_LARGE": "Choose a file no larger than 10 MiB.",
+      "MANUAL_GEOGRAPHY_ACKNOWLEDGEMENT_REQUIRED": "Preview the file again and acknowledge the manual geography warnings before importing.",
+      "DATABASE_WORKLOAD_LIMIT": "The database check exceeded its workload limit. Try a smaller batch or contact the infrastructure operator."
+    },
     "HOMES_FILE_LIMIT": "Maximum file size: 2 MiB.",
     "HOMES_PROPOSED_COUNTS": "Proposed changes",
     "HOMES_CONFIRM_TITLE": "Confirm Homes and Partners Import",
@@ -1722,6 +1748,9 @@
     },
     "IMPORT_SENIORS": {
       "NAME": "Import residents"
+    },
+    "IMPORT_VOLUNTEERS": {
+      "NAME": "Import volunteers"
     },
     "BULK_CREATE": {
       "NAME": "Create a list"

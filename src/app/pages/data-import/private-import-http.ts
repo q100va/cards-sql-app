@@ -7,7 +7,7 @@ import type { ImportEntity } from './pending-import';
 type ImportAction = 'preview' | 'commit' | 'receipt';
 export type ImportErrors = Record<string, { status: number; message: string; refresh?: boolean; uncertain?: boolean }>;
 
-export function catalogueImportErrors(namespace: 'HOMES_IMPORT' | 'SENIORS_IMPORT'): ImportErrors {
+export function catalogueImportErrors(namespace: 'HOMES_IMPORT' | 'SENIORS_IMPORT' | 'VOLUNTEERS_IMPORT'): ImportErrors {
   const prefix = `ERRORS.${namespace}.`;
   return {
     [prefix + 'DISABLED']: { status: 403, message: 'DISABLED', refresh: true },

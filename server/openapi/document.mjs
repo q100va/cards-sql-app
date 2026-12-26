@@ -16,7 +16,7 @@ const errorEnvelope = object({ code: string, data: { description: 'Application-s
 const privateErrorEnvelope = object({ ...errorEnvelope.properties, data: nil }, ['code', 'data']);
 const register = name => ({ $ref: `#/components/schemas/${name}` });
 const media = (schema, description) => ({ description, content: { 'application/json': { schema } } });
-const importGroups = new Set(['import', 'homes-import', 'seniors-import']);
+const importGroups = new Set(['import', 'homes-import', 'seniors-import', 'volunteers-import']);
 const correlationParameters = Object.fromEntries(['X-Request-Id', 'X-Correlation-Id'].map(name => [name, {
   name, in: 'header', description: 'Optional upstream correlation identifier. The server assigns one if none is valid.',
   schema: { type: 'string', minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._-]+$' },
@@ -105,10 +105,11 @@ export async function generateDocument() {
     };
     if (importGroups.has(group) && key === 'POST commit') {
       for (const [status, replayed] of [[200, true], [201, false]]) {
-        const entity = group === 'homes-import' ? 'Homes' : 'Seniors';
+        const entity = { 'homes-import': 'Homes', 'seniors-import': 'Seniors', 'volunteers-import': 'Volunteers' }[group];
+        const details = group === 'volunteers-import' ? 'counts and mappings' : 'counts';
         const description = group === 'import' ?
           (replayed ? 'Previously committed receipt. No temporary credentials.' : 'Newly committed batch with one-time temporary credentials and receipt.') :
-          (replayed ? `Previously committed ${entity} receipt and counts.` : `New ${entity} receipt and persisted counts.`);
+          (replayed ? `Previously committed ${entity} receipt and ${details}.` : `New ${entity} receipt and persisted ${details}.`);
         const shape = responses[status].content['application/json'].schema;
         responses[status] = media({ allOf: [shape, {
           type: 'object', properties: { data: { type: 'object', properties: { replayed: { const: replayed } } } },

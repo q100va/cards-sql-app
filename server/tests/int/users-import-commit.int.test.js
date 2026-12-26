@@ -439,6 +439,7 @@ test('the username index resolves a create-user race after the import conflict c
 test('the receipt migration creates the model structure and is rerunnable', async () => {
   const migrations = await Promise.all([
     '009b4-import-receipts.sql', '009c6-homes-import-receipts.sql', '009d3-seniors-import-receipts.sql',
+    '009e3-volunteers-import-receipts.sql',
   ].map(name => readFile(new URL(`../../migrations/${name}`, import.meta.url), 'utf8')));
   const transaction = await sequelize.transaction();
   try {
@@ -447,10 +448,11 @@ test('the receipt migration creates the model structure and is rerunnable', asyn
     expect(await ImportReceipt.findAll({ transaction })).toEqual([]);
     const [indexes] = await sequelize.query(`SELECT indexrelid::regclass::text AS name, indisunique AS unique_key FROM pg_index
       WHERE indexrelid IN ('uq_import_receipts_entity_actor_key'::regclass, 'uq_import_receipts_homes_source'::regclass,
-        'uq_import_receipts_seniors_source'::regclass)
+        'uq_import_receipts_seniors_source'::regclass, 'uq_import_receipts_volunteers_source'::regclass)
       ORDER BY name`, { transaction });
     expect(indexes).toEqual([
       'uq_import_receipts_entity_actor_key', 'uq_import_receipts_homes_source', 'uq_import_receipts_seniors_source',
+      'uq_import_receipts_volunteers_source',
     ].map(name => ({ name, unique_key: true })));
   } finally {
     await transaction.rollback();

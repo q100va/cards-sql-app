@@ -145,6 +145,32 @@ test('documents the private Seniors preview, commit and receipt contracts', () =
   }
 });
 
+test('documents the private Volunteers preview, commit and receipt contracts', () => {
+  const operation = document.paths['/api/volunteers/import/preview'].post;
+  assert.equal(operation['x-administrator-only'], true);
+  assert.deepEqual(operation['x-permissions'].codes, ['IMPORT_VOLUNTEERS', 'ADD_NEW_VOLUNTEER']);
+  assert.equal(operation.requestBody['x-max-upload-bytes'], 10 * 1024 * 1024);
+  assert.equal(operation.requestBody.content['application/json'].schema.maxItems, 5000);
+  assert.ok(operation.parameters.some(parameter => parameter.name === 'issueOffset' && parameter.in === 'query'));
+  assert.equal(operation.responses[422].content['application/json'].schema.$ref, '#/components/schemas/PrivateError');
+  for (const response of Object.values(operation.responses)) assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+  const commit = document.paths['/api/volunteers/import/commit'].post;
+  const receipt = document.paths['/api/volunteers/import/receipt'].post;
+  assert.deepEqual(commit.requestBody, operation.requestBody);
+  for (const [status, replayed] of [[200, true], [201, false]]) {
+    assert.equal(commit.responses[status].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, replayed);
+  }
+  assert.ok(commit.parameters.some(parameter => parameter.name === 'Import-Confirmation'));
+  assert.ok(commit.parameters.some(parameter => parameter.name === 'Import-Acknowledge-Manual-Geography' && parameter.schema.const === 'true'));
+  assert.equal(receipt.requestBody, undefined);
+  for (const endpoint of [commit, receipt]) {
+    assert.deepEqual(endpoint['x-permissions'], operation['x-permissions']);
+    assert.equal(endpoint['x-administrator-only'], true);
+    assert.ok(endpoint.parameters.some(parameter => parameter.name === 'Idempotency-Key' && parameter.required));
+    for (const response of Object.values(endpoint.responses)) assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+  }
+});
+
 test('serves local docs only when explicitly enabled in development', async () => {
   const previous = [process.env.NODE_ENV, process.env.OPENAPI_UI_ENABLED];
   const app = express();

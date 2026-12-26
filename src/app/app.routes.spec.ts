@@ -152,6 +152,27 @@ describe('production routing denial destination', () => {
     expectTerminalDenial(router);
   });
 
+  it('guards Volunteers Import with the canonical role and both grants, and selects the tab when it is the only one available', async () => {
+    auth.grant('IMPORT_VOLUNTEERS', 'ADD_NEW_VOLUNTEER');
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'administrator' });
+    await router.navigateByUrl('/data-import/volunteers');
+    expectTerminalDenial(router);
+
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    await router.navigateByUrl('/data-import');
+    expect(router.url).toBe('/data-import/volunteers');
+    auth.grant('IMPORT_SENIORS', 'ADD_NEW_SENIOR');
+    await router.navigateByUrl('/data-import');
+    expect(router.url).toBe('/data-import/seniors');
+  });
+
+  it('denies Volunteers Import without the create grant even with Users Import access', async () => {
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    auth.grant('IMPORT_USERS', 'ADD_NEW_USER', 'IMPORT_VOLUNTEERS');
+    await router.navigateByUrl('/data-import/volunteers');
+    expectTerminalDenial(router);
+  });
+
   it('redirects a flagged administrator away from business routes without a forbidden loop', async () => {
     auth.grant('VIEW_FULL_USERS_LIST', 'VIEW_AUDIT_LOG');
     auth.currentUser$.next({ ...auth.currentUser$.value!, mustChangePassword: true });

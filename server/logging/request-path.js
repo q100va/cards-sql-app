@@ -3,6 +3,7 @@ export const CONTACT_SEARCH_ROUTE = '/search-contacts/:q';
 const usersImportNamespace = '/api/users/import';
 const homesImportNamespace = '/api/homes/import';
 const seniorsImportNamespace = '/api/seniors/import';
+const volunteersImportNamespace = `${VOLUNTEERS_API_PATH}/import`;
 export const USERS_IMPORT_PREVIEW_PATH = `${usersImportNamespace}/preview`;
 export const USERS_IMPORT_COMMIT_PATH = `${usersImportNamespace}/commit`;
 export const USERS_IMPORT_RECEIPT_PATH = `${usersImportNamespace}/receipt`;
@@ -12,9 +13,13 @@ export const HOMES_IMPORT_RECEIPT_PATH = `${homesImportNamespace}/receipt`;
 export const SENIORS_IMPORT_PREVIEW_PATH = `${seniorsImportNamespace}/preview`;
 export const SENIORS_IMPORT_COMMIT_PATH = `${seniorsImportNamespace}/commit`;
 export const SENIORS_IMPORT_RECEIPT_PATH = `${seniorsImportNamespace}/receipt`;
+export const VOLUNTEERS_IMPORT_PREVIEW_PATH = `${volunteersImportNamespace}/preview`;
+export const VOLUNTEERS_IMPORT_COMMIT_PATH = `${volunteersImportNamespace}/commit`;
+export const VOLUNTEERS_IMPORT_RECEIPT_PATH = `${volunteersImportNamespace}/receipt`;
 const importPaths = new Set([USERS_IMPORT_PREVIEW_PATH, USERS_IMPORT_COMMIT_PATH, USERS_IMPORT_RECEIPT_PATH,
   HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH,
-  SENIORS_IMPORT_PREVIEW_PATH, SENIORS_IMPORT_COMMIT_PATH, SENIORS_IMPORT_RECEIPT_PATH]);
+  SENIORS_IMPORT_PREVIEW_PATH, SENIORS_IMPORT_COMMIT_PATH, SENIORS_IMPORT_RECEIPT_PATH,
+  VOLUNTEERS_IMPORT_PREVIEW_PATH, VOLUNTEERS_IMPORT_COMMIT_PATH, VOLUNTEERS_IMPORT_RECEIPT_PATH]);
 const contactNamespace = VOLUNTEERS_API_PATH + '/search-contacts';
 const contactPath = /\/api\/volunteers\/search-contacts(?=\/|\?|$)/i;
 
@@ -38,7 +43,7 @@ export function isPrivateImportRequest(req) {
 
 function privateImportEntity(req) {
   const path = originalPath(req).replace(/^https?:\/\/[^/]+/i, '').toLowerCase();
-  return /^\/api\/(users|homes|seniors)\/import(?:\/|$)/.exec(path)?.[1];
+  return /^\/api\/(users|homes|seniors|volunteers)\/import(?:\/|$)/.exec(path)?.[1];
 }
 
 export function importFailureMessage(req) {

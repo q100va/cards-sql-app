@@ -190,6 +190,19 @@ afterEach(() => {
     expect(queryMenuItem('nav-data-import')).toBeNull();
   }));
 
+  it('shows Data Import for a Volunteers-only Administrator while both grants are effective', fakeAsync(() => {
+    const grants = ['IMPORT_VOLUNTEERS', 'ADD_NEW_VOLUNTEER'].map(operation => ({ operation, access: true, disabled: false }));
+    auth.setPerms(grants);
+    fixture.detectChanges();
+    openProfileMenu();
+    expect(queryMenuItem('nav-data-import')).not.toBeNull();
+
+    auth.setPerms(grants.slice(1));
+    fixture.detectChanges();
+    tick();
+    expect(queryMenuItem('nav-data-import')).toBeNull();
+  }));
+
   it('shows items after permissions arrive (ALL_OPS_ROLES & VIEW_*_USERS_LIST)', fakeAsync(() => {
     // simulate permissions load
     auth.setPerms([

@@ -12,9 +12,9 @@
       </dl>
       <app-import-counts [counts]="completed.counts" [labelPrefix]="labels + '_COUNTS'" />
       <div class="actions">
-        @if (isSeniors) {
-          <button mat-stroked-button type="button" (click)="downloadReceipt()" data-cy="download-seniors-receipt">
-            {{ 'DATA_IMPORT.SENIORS_DOWNLOAD_RECEIPT' | translate }}
+        @if (entity !== 'homes') {
+          <button mat-stroked-button type="button" (click)="downloadReceipt()" [attr.data-cy]="'download-' + entity + '-receipt'">
+            {{ labels + '_DOWNLOAD_RECEIPT' | translate }}
           </button>
         }
         <button mat-stroked-button type="button" (click)="finish()" [attr.data-cy]="'finish-' + entity + '-import'">
@@ -96,26 +96,39 @@
         @if (isHomesPreview(summary)) {
           <app-homes-import-preview [summary]="summary" [busy]="!!activity()" (pageChange)="changePage($event)" />
         } @else {
-          <app-import-counts [counts]="summary.counts" labelPrefix="DATA_IMPORT.SENIORS_COUNTS" />
+          <app-import-counts [counts]="summary.counts" [labelPrefix]="labels + '_COUNTS'" />
           @if (summary.pagination.issues.total) {
-            <section aria-labelledby="seniors-preview-issues" [attr.aria-busy]="!!activity()">
-              <h3 id="seniors-preview-issues">{{ 'DATA_IMPORT.ISSUES' | translate }} ({{ summary.pagination.issues.total }})</h3>
-              <div class="table-scroll" tabindex="0" role="region" aria-labelledby="seniors-preview-issues">
+            @let issuesId = entity + '-preview-issues';
+            <section [attr.aria-labelledby]="issuesId" [attr.aria-busy]="!!activity()">
+              <h3 [id]="issuesId">{{ 'DATA_IMPORT.ISSUES' | translate }} ({{ summary.pagination.issues.total }})</h3>
+              <div class="table-scroll" tabindex="0" role="region" [attr.aria-labelledby]="issuesId">
                 <table>
                   <thead><tr>
                     <th scope="col">{{ 'DATA_IMPORT.ROW' | translate }}</th>
+                    @if (entity === 'volunteers') {
+                      <th scope="col">{{ 'DATA_IMPORT.VOLUNTEERS_SOURCE_ROW' | translate }}</th>
+                      <th scope="col">{{ 'DATA_IMPORT.VOLUNTEERS_SEVERITY' | translate }}</th>
+                    }
                     <th scope="col">{{ 'DATA_IMPORT.FIELD' | translate }}</th>
                     <th scope="col">{{ 'DATA_IMPORT.DESCRIPTION' | translate }}</th>
                   </tr></thead>
                   <tbody>
                     @for (issue of summary.issues; track $index) {
-                      <tr><td>{{ issue.row ?? '—' }}</td><td><code>{{ issue.field ?? '—' }}</code></td><td>{{ issue.message }}</td></tr>
+                      <tr>
+                        <td>{{ issue.row ?? '—' }}</td>
+                        @if (entity === 'volunteers') {
+                          <td>{{ issueSourceRow(issue) ?? '—' }}</td>
+                          <td>{{ 'DATA_IMPORT.' + issue.severity | translate }}</td>
+                        }
+                        <td><code>{{ issue.field ?? '—' }}</code></td>
+                        <td>{{ issue.message }}</td>
+                      </tr>
                     }
                   </tbody>
                 </table>
               </div>
-              <app-import-pages [page]="summary.pagination.issues" [busy]="!!activity()" section="seniors-issues"
-                labelledBy="seniors-preview-issues" (offsetChange)="changePage($event)" />
+              <app-import-pages [page]="summary.pagination.issues" [busy]="!!activity()" [section]="entity + '-issues'"
+                [labelledBy]="issuesId" (offsetChange)="changePage($event)" />
             </section>
           }
         }
@@ -131,10 +144,21 @@
 
 <ng-template #confirm let-count>
   <h2 mat-dialog-title>{{ labels + '_CONFIRM_TITLE' | translate }}</h2>
-  <mat-dialog-content>{{ labels + '_CONFIRM_ATOMIC' | translate : { count } }}</mat-dialog-content>
+  <mat-dialog-content>
+    {{ labels + '_CONFIRM_ATOMIC' | translate : { count } }}
+    @if (manualGeographies(); as records) {
+      <p>
+        <mat-checkbox [checked]="manualGeographyAcknowledged()" (change)="manualGeographyAcknowledged.set($event.checked)"
+            data-cy="acknowledge-volunteers-manual-geography">
+          {{ 'DATA_IMPORT.VOLUNTEERS_ACKNOWLEDGE_GEOGRAPHY' | translate : { count: records } }}
+        </mat-checkbox>
+      </p>
+    }
+  </mat-dialog-content>
   <mat-dialog-actions align="end">
     <button mat-button type="button" [mat-dialog-close]="false" cdkFocusInitial>{{ 'PASSWORD_UI.CANCEL' | translate }}</button>
-    <button mat-flat-button type="button" [disabled]="!hasConfirmation() || !hasAccess()" [mat-dialog-close]="true" [attr.data-cy]="'commit-' + entity + '-import'">
+    <button mat-flat-button type="button" [disabled]="!hasConfirmation() || !hasAccess() || !geographyAcknowledgementReady()"
+        [mat-dialog-close]="geographyAcknowledgementReady()" [attr.data-cy]="'commit-' + entity + '-import'">
       {{ labels + '_COMMIT' | translate }}
     </button>
   </mat-dialog-actions>

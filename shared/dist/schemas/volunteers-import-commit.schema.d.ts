@@ -1,0 +1,109 @@
+import { z } from 'zod';
+export declare const volunteersImportCommitCountsSchema: z.ZodObject<{
+    volunteers: z.ZodNumber;
+    addresses: z.ZodNumber;
+    contacts: z.ZodNumber;
+    outdatedNames: z.ZodNumber;
+    institutes: z.ZodNumber;
+    coordinations: z.ZodNumber;
+    subscriptions: z.ZodNumber;
+    activeSearches: z.ZodNumber;
+    restrictedSearches: z.ZodNumber;
+    manualGeographies: z.ZodNumber;
+    volunteerMappings: z.ZodNumber;
+    instituteMappings: z.ZodNumber;
+}, z.core.$strict>;
+export declare const volunteersImportMappingsSchema: z.ZodObject<{
+    volunteers: z.ZodArray<z.ZodObject<{
+        sourceRow: z.ZodNumber;
+        volunteerId: z.ZodNumber;
+    }, z.core.$strict>>;
+    institutes: z.ZodArray<z.ZodObject<{
+        sourceRow: z.ZodNumber;
+        instituteIndex: z.ZodNumber;
+        instituteId: z.ZodNumber;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export declare const volunteersImportCommitResponseSchema: z.ZodObject<{
+    data: z.ZodObject<{
+        receipt: z.ZodObject<{
+            id: z.ZodUUID;
+            actorUserId: z.ZodNumber;
+            completedAt: z.ZodISODateTime;
+            policyVersion: z.ZodNumber;
+            recordCount: z.ZodNumber;
+            outcome: z.ZodLiteral<"committed">;
+            correlationId: z.ZodUUID;
+            entityType: z.ZodLiteral<"volunteers">;
+        }, z.core.$strict>;
+        counts: z.ZodObject<{
+            volunteers: z.ZodNumber;
+            addresses: z.ZodNumber;
+            contacts: z.ZodNumber;
+            outdatedNames: z.ZodNumber;
+            institutes: z.ZodNumber;
+            coordinations: z.ZodNumber;
+            subscriptions: z.ZodNumber;
+            activeSearches: z.ZodNumber;
+            restrictedSearches: z.ZodNumber;
+            manualGeographies: z.ZodNumber;
+            volunteerMappings: z.ZodNumber;
+            instituteMappings: z.ZodNumber;
+        }, z.core.$strict>;
+        mappings: z.ZodObject<{
+            volunteers: z.ZodArray<z.ZodObject<{
+                sourceRow: z.ZodNumber;
+                volunteerId: z.ZodNumber;
+            }, z.core.$strict>>;
+            institutes: z.ZodArray<z.ZodObject<{
+                sourceRow: z.ZodNumber;
+                instituteIndex: z.ZodNumber;
+                instituteId: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+        replayed: z.ZodBoolean;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export declare const volunteersImportReceiptResponseSchema: z.ZodObject<{
+    data: z.ZodObject<{
+        receipt: z.ZodObject<{
+            id: z.ZodUUID;
+            actorUserId: z.ZodNumber;
+            completedAt: z.ZodISODateTime;
+            policyVersion: z.ZodNumber;
+            recordCount: z.ZodNumber;
+            outcome: z.ZodLiteral<"committed">;
+            correlationId: z.ZodUUID;
+            entityType: z.ZodLiteral<"volunteers">;
+        }, z.core.$strict>;
+        counts: z.ZodObject<{
+            volunteers: z.ZodNumber;
+            addresses: z.ZodNumber;
+            contacts: z.ZodNumber;
+            outdatedNames: z.ZodNumber;
+            institutes: z.ZodNumber;
+            coordinations: z.ZodNumber;
+            subscriptions: z.ZodNumber;
+            activeSearches: z.ZodNumber;
+            restrictedSearches: z.ZodNumber;
+            manualGeographies: z.ZodNumber;
+            volunteerMappings: z.ZodNumber;
+            instituteMappings: z.ZodNumber;
+        }, z.core.$strict>;
+        mappings: z.ZodObject<{
+            volunteers: z.ZodArray<z.ZodObject<{
+                sourceRow: z.ZodNumber;
+                volunteerId: z.ZodNumber;
+            }, z.core.$strict>>;
+            institutes: z.ZodArray<z.ZodObject<{
+                sourceRow: z.ZodNumber;
+                instituteIndex: z.ZodNumber;
+                instituteId: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>;
+    }, z.core.$strict>;
+}, z.core.$strict>;
+export type VolunteersImportCommitCounts = z.infer<typeof volunteersImportCommitCountsSchema>;
+export type VolunteersImportMappings = z.infer<typeof volunteersImportMappingsSchema>;
+export type VolunteersImportCommitResponse = z.infer<typeof volunteersImportCommitResponseSchema>;
+export type VolunteersImportReceiptResponse = z.infer<typeof volunteersImportReceiptResponseSchema>;
