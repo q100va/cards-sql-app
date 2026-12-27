@@ -140,6 +140,10 @@ export const contracts = {
   },
   homes: {
     ...owner('home', 'homes', catalogueWrite),
+    'GET check-home-before-delete/{id}': { wire: data(count),
+      description: 'Counts residents, coordination links, recipient snapshots and order-recipient records that prevent deleting the Home. A nonzero count carries ERRORS.HOME.HAS_DEPENDENCIES with HTTP 200.' },
+    'DELETE delete-home/{id}': { wire: deleted, errors: { ...catalogueWrite.errors, 409: ['ERRORS.HOME.HAS_DEPENDENCIES'] },
+      description: 'Rechecks Home dependencies under lock and deletes eligible Homes and their update dates atomically. Residents, coordination links, recipient snapshots and order history prevent deletion.' },
     'GET check-home-name': { wire: data(boolean) },
     'GET get-list-of-active-homes': { wire: data(array(object({ ...homeShort, noAddress: boolean, specialHome: boolean, acceptableForSchool: boolean })), false), description: 'Returns open, unrestricted homes with a current address for selection.' },
     'GET get-list-of-potential-homes': { wire: data(array(object({ ...homeShort, ...homeState, homeStatus: integer })), false), description: 'Returns open candidate homes with status and a current address.' },

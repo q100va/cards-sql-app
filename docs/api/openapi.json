@@ -1313,7 +1313,7 @@
           "Homes"
         ],
         "summary": "Check home before delete",
-        "description": "Returns a dependency count. A nonzero count can carry an application code with HTTP 200. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement.",
+        "description": "Counts residents, coordination links, recipient snapshots and order-recipient records that prevent deleting the Home. A nonzero count carries ERRORS.HOME.HAS_DEPENDENCIES with HTTP 200. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement.",
         "security": [
           {
             "bearerAuth": []
@@ -1866,7 +1866,7 @@
           "Homes"
         ],
         "summary": "Delete home",
-        "description": "Deletes the record subject to dependency and protection checks. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement.",
+        "description": "Rechecks Home dependencies under lock and deletes eligible Homes and their update dates atomically. Residents, coordination links, recipient snapshots and order history prevent deletion. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement.",
         "security": [
           {
             "bearerAuth": []

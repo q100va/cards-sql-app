@@ -1,10 +1,16 @@
 import { makeAccessToken } from './factories/access-token.js';
 
-import { Home, HomeAddress, HomeSearch, Senior } from '../../models/index.js';
+import { OCCASION_TYPE } from '../../../shared/dist/constants/occasions.js';
+import { ORDER_SOURCE, ORDER_STATUS } from '../../../shared/dist/constants/orders.js';
+import { Home, HomeAddress, HomeCoordination, HomeSearch, Order, OrderRecipient, Partner, Recipient, Senior, User } from '../../models/index.js';
 
 import { createRole, createRoleWithOperations } from './factories/role.js';
 
+import { createOccasion } from './factories/occasion.js';
+import { createRecipient } from './factories/recipient.js';
+import { createSenior } from './factories/senior.js';
 import { createLocation } from './factories/toponym.js';
+import { createVolunteerWithContact } from './factories/volunteer.js';
 
 async function createAuthorizedRole(operationNames = []) {
   const role = await createRoleWithOperations(new Set(operationNames), { name: 'Homes Test Role' });
@@ -447,6 +453,48 @@ describe('homes API', () => {
     expect(deletion.status).toBe(409);
     expect(deletion.body).toMatchObject({ code: 'ERRORS.HOME.HAS_DEPENDENCIES' });
     expect(await Home.findByPk(home.id)).not.toBeNull();
+  });
+
+  test('does not delete a home linked to a coordinator after a clear preflight', async () => {
+    const { token } = await createAuthorizedRole(['DELETE_HOME']);
+    const home = await Home.create({ homeName: 'Coordinated Home', officialName: 'Coordinated Home' });
+    const partner = await Partner.create({ firstName: 'Fixture Coordinator', affiliation: 1 });
+    await auth(global.api.get(`/api/homes/check-home-before-delete/${home.id}`), token).expect(200, { data: 0 });
+    const link = await HomeCoordination.create({ homeId: home.id, partnerId: partner.id, isRestricted: true });
+    await auth(global.api.delete(`/api/homes/delete-home/${home.id}`), token).expect(409)
+      .expect(({ body }) => expect(body.code).toBe('ERRORS.HOME.HAS_DEPENDENCIES'));
+    expect(await Home.findByPk(home.id)).not.toBeNull();
+    expect(await HomeCoordination.findByPk(link.id)).not.toBeNull();
+  });
+
+  test('guards a home referenced by recipient or order history after the senior moves', async () => {
+    const { token, role } = await createAuthorizedRole(['DELETE_HOME']);
+    const location = await createLocation(LOCATION);
+    const former = await Home.create({ homeName: 'Former Home', officialName: 'Former Home' });
+    const current = await Home.create({ homeName: 'Current Home', officialName: 'Current Home' });
+    const senior = await createSenior({ homeId: current.id });
+    const occasion = await createOccasion({ type: OCCASION_TYPE.BIRTHDAY, month: 1, year: 2026 });
+    const recipient = await createRecipient({
+      fullNameSnapshot: 'Fixture Senior', regionIdSnapshot: location.region.id, homeIdSnapshot: former.id,
+      addressSnapshot: 'Fixture address', category: 'gen_old_female', specialComment: '', seniorId: senior.id, occasionId: occasion.id,
+    });
+    const expectProtected = async () => {
+      await auth(global.api.get(`/api/homes/check-home-before-delete/${former.id}`), token)
+        .expect(200, { data: 1, code: 'ERRORS.HOME.HAS_DEPENDENCIES' });
+      await auth(global.api.delete(`/api/homes/delete-home/${former.id}`), token).expect(409)
+        .expect(({ body }) => expect(body.code).toBe('ERRORS.HOME.HAS_DEPENDENCIES'));
+      expect(await Home.findByPk(former.id)).not.toBeNull();
+    };
+    await expectProtected();
+    const { volunteer, contact } = await createVolunteerWithContact({}, { content: 'history-fixture@example.test' });
+    const { id: userId } = await User.findOne({ where: { roleId: role.id } });
+    const order = await Order.create({ occasionId: occasion.id, volunteerId: volunteer.id, contactId: contact.id,
+      userId, amount: 1, status: ORDER_STATUS.PENDING, source: ORDER_SOURCE.WEBSITE });
+    const link = await OrderRecipient.create({ orderId: order.id, recipientId: recipient.id, seniorId: senior.id, homeId: former.id });
+    await recipient.update({ homeIdSnapshot: current.id });
+    await expectProtected();
+    expect(await OrderRecipient.findByPk(link.id)).not.toBeNull();
+    expect(await Recipient.findByPk(recipient.id)).not.toBeNull();
   });
 
   test('groups active homes by region and sorts homes by name', async () => {

@@ -783,12 +783,33 @@ test('rejects earlier source bytes and reserialized Home names and fails closed 
   expect((await preview(fixture.token, independent)).eligibleForConfirmation).toBe(true);
 });
 
-test('retains receipt and exact-byte duplicate protection after Home deletion', async () => {
-  const fixture = await prepareCommit(source());
+async function importHomeForDeletion() {
+  const fixture = await prepareCommit(source([row(1, {
+    updateDates: ['2024-03-13T00:00:00.000Z', '2025-03-13T00:00:00.000Z'],
+    contacts: [{ type: 'email', content: 'deletion-fixture@example.test' }],
+    outdatedNames: ['Former fixture name'],
+  })]), [...homesImportOperations, 'DELETE_HOME']);
   const { body: { data: original } } = await commit(fixture.token, fixture.bytes, await fixture.confirmation()).expect(201);
   const { id: homeId } = await Home.findOne({ where: { homeName: 'HOME_1' } });
-  await HomeUpdateDate.destroy({ where: { homeId } });
-  expect(await Home.destroy({ where: { id: homeId } })).toBe(1);
+  const deleteHome = () => global.api.delete(`/api/homes/delete-home/${homeId}`).set('Authorization', 'Bearer ' + fixture.token);
+  return { ...fixture, original, homeId, deleteHome };
+}
+
+test('deletes an imported Home through the UI API and retains receipt and exact-byte duplicate protection', async () => {
+  const fixture = await importHomeForDeletion();
+  const { original, homeId } = fixture;
+  const children = [HomeUpdateDate, HomeContact, HomeAddress, HomeOutdatedName, HomeSearch];
+  const counts = () => Promise.all(children.map(model => model.count({ where: { homeId } })));
+  expect(await counts()).toEqual([2, 1, 1, 1, 2]);
+  await global.api.get(`/api/homes/check-home-before-delete/${homeId}`).set('Authorization', 'Bearer ' + fixture.token)
+    .expect(200).expect({ data: 0 });
+  const deletion = await fixture.deleteHome().expect(200).expect({ code: 'SUCCESS.DELETED', data: null });
+  expect(await Home.findByPk(homeId)).toBeNull();
+  expect(await counts()).toEqual([0, 0, 0, 0, 0]);
+  const audit = await AuditLog.findAll({ where: { action: 'delete', correlationId: deletion.headers['x-request-id'] }, raw: true });
+  expect(audit).toEqual(expect.arrayContaining([
+    expect.objectContaining({ model: Home.name, entityId: String(homeId), actorUserId: actorId }),
+  ]));
   expect((await preview(fixture.token, fixture.bytes)).blockingIssues).toContainEqual(
     expect.objectContaining({ code: 'HOMES_PREVIEW.SOURCE_ALREADY_IMPORTED' }));
   const renamed = source([row(1, { homeName: 'Renamed import input' })]);
@@ -797,4 +818,26 @@ test('retains receipt and exact-byte duplicate protection after Home deletion', 
   await expectCode(recovery('receipt', fixture.token).send({ unavailable: true }), 400, 'ERRORS.HOMES_IMPORT.INVALID_UPLOAD');
   await recovery('receipt', fixture.token).expect(200).expect({ data: { receipt: original.receipt, counts: original.counts } });
   await commit(fixture.token, fixture.bytes).expect(200).expect({ data: { ...original, replayed: true } });
+});
+
+test('rolls back imported Home deletion, dependent records and audit after a late failure', async () => {
+  const fixture = await importHomeForDeletion();
+  const before = await rowCounts();
+  const destroy = Home.destroy.bind(Home);
+  let remainingDates;
+  let destroyed;
+  const write = jest.spyOn(Home, 'destroy').mockImplementationOnce(async options => {
+    remainingDates = await HomeUpdateDate.count({ where: { homeId: fixture.homeId }, transaction: options.transaction });
+    destroyed = await destroy(options);
+    throw new Error('Synthetic Home deletion failure');
+  });
+  await fixture.deleteHome().expect(500).expect(({ body }) => expect(body).toMatchObject({ code: 'ERRORS.DATA_DELETE_FAILED' }));
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(remainingDates).toBe(0);
+  expect(destroyed).toBe(1);
+  expect(await Home.findByPk(fixture.homeId)).not.toBeNull();
+  expect(await rowCounts()).toEqual(before);
+  await recovery('receipt', fixture.token).expect(200).expect({ data: { receipt: fixture.original.receipt, counts: fixture.original.counts } });
+  write.mockRestore();
+  await fixture.deleteHome().expect(200);
 });

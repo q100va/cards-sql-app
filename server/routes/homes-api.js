@@ -13,8 +13,10 @@ import {
   HomeOutdatedName,
   HomeSearch,
   HomeUpdateDate,
+  OrderRecipient,
   Partner,
   PartnerContact,
+  Recipient,
   Senior,
 } from '../models/index.js';
 import requireAuth from '../middlewares/check-auth.js';
@@ -824,18 +826,14 @@ router.get(
 );
 
 async function countHomeDependencies(homeId, transaction) {
-  const [seniorCount, coordinationCount] = await Promise.all([
-    Senior.count({
-      where: { homeId },
-      transaction,
-    }),
-    HomeCoordination.count({
-      where: { homeId },
-      transaction,
-    }),
+  const counts = await Promise.all([
+    Senior.count({ where: { homeId }, transaction }),
+    HomeCoordination.count({ where: { homeId }, transaction }),
+    OrderRecipient.count({ where: { homeId }, transaction }),
+    Recipient.count({ where: { homeIdSnapshot: homeId }, transaction }),
   ]);
 
-  return seniorCount + coordinationCount;
+  return counts.reduce((total, count) => total + count, 0);
 }
 
 router.get(
@@ -872,7 +870,8 @@ router.delete(
       const id = req.params.id;
 
       await withCatalogueWrite(async (transaction) => {
-        const home = await Home.findByPk(id, { transaction });
+        // Block new foreign-key references until the dependency check and deletion finish.
+        const home = await Home.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
         if (!home) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
         const dependenciesCount = await countHomeDependencies(
@@ -883,6 +882,11 @@ router.delete(
           throw new CustomError('ERRORS.HOME.HAS_DEPENDENCIES', 409);
         }
 
+        await HomeUpdateDate.destroy({
+          where: { homeId: id },
+          transaction,
+          individualHooks: true,
+        });
         const destroyed = await Home.destroy({
           where: { id },
           transaction,
