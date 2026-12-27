@@ -3,12 +3,11 @@ import sequelize from '../database.js';
 import { confirmationContext, digest, homesImportEnvironment, rejectExpired, verifyConfirmation } from '../import/confirmation.js';
 import { findImportReceipt, recordImportSuccess, safeImportReceipt } from '../import/receipts.js';
 import { homesImportAccess, homesImportBinding, homesImportOperations } from '../import/homes-access.js';
-import { lockHomesImportWindow } from '../import/homes-write-fence.js';
+import { lockCatalogueImportAuthority } from '../import/catalogue-write-fence.js';
 import { persistHomesImport } from '../import/persist-homes-import.js';
 import { reviewHomesImport } from '../import/review-homes-import.js';
 import { executeBoundedImportTransaction } from '../import/transaction.js';
 import { readImportText } from '../import/transport.js';
-import { lockAdministration } from '../security/administrator-authority.js';
 import CustomError from '../shared/customError.js';
 
 const errors = 'ERRORS.HOMES_IMPORT';
@@ -60,8 +59,7 @@ export async function commitHomesImport({ actor, bytes, idempotencyKeyDigest, to
   const context = confirmationContext(sequelize.config, 'homes');
   verifyConfirmation(context, token, binding);
   return executeBoundedImportTransaction(errors, async (transaction, checkDeadline) => {
-    const { administratorRoleId, target } = await lockAdministration(actor, homesImportOperations, transaction, { targetId: 1 });
-    await lockHomesImportWindow(transaction);
+    const { administratorRoleId, target } = await lockCatalogueImportAuthority(actor, homesImportOperations, transaction, { targetId: 1 });
     await fenceHomesImport(transaction);
     await sequelize.query('SET CONSTRAINTS ALL IMMEDIATE', { transaction });
     const committed = await findImportReceipt(request, transaction);

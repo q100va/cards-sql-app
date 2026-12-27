@@ -7,7 +7,7 @@ import sequelize from '../../database.js';
 import { normalizeToponymName } from '../../controllers/correct-toponym-name.js';
 import { confirmationContext, digest, issueConfirmation, verifyConfirmation } from '../../import/confirmation.js';
 import { homesImportBinding, homesImportOperations } from '../../import/homes-access.js';
-import { withHomesCatalogueWrite } from '../../import/homes-write-fence.js';
+import { withCatalogueWrite } from '../../import/catalogue-write-fence.js';
 import logger from '../../logging/logger.js';
 import { HOMES_IMPORT_PREVIEW_PATH as path } from '../../logging/request-path.js';
 import {
@@ -559,7 +559,7 @@ test('returns busy while an ordinary writer holds the shared fence and retries s
   const writing = new Promise(resolve => { enterWrite = resolve; });
   let leaveWrite;
   const release = new Promise(resolve => { leaveWrite = resolve; });
-  const writer = withHomesCatalogueWrite(async () => {
+  const writer = withCatalogueWrite(async () => {
     enterWrite();
     await release;
   });
@@ -651,7 +651,7 @@ test('holds the reference, domain and historical-author locks until the receipt 
       .set('Authorization', 'Bearer ' + fixture.token);
     await global.api.get('/api/partners/check-partner-before-delete/' + reused.id)
       .set('Authorization', 'Bearer ' + fixture.token).expect(200).expect({ data: 0 });
-    await expectCode(deletePartner(), 503, 'ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE');
+    await expectCode(deletePartner(), 503, 'ERRORS.CATALOGUE_IMPORT.BUSY');
     const probes = [
       'UPDATE districts SET name = name',
       'UPDATE "partner-contacts" SET content = content',

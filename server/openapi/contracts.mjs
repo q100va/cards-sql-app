@@ -23,7 +23,8 @@ const named = { id, name: string };
 const namedList = array(object(named));
 const restrictedNames = array(object({ ...named, isRestricted: boolean }));
 const faults = (status, ...codes) => ({ [status]: codes });
-const catalogueWrite = { errors: faults(503, 'ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE') };
+const catalogueWrite = { errors: faults(503, 'ERRORS.CATALOGUE_IMPORT.BUSY') };
+const catalogueCommitLocks = 'The bounded PostgreSQL transaction coordinates catalogue imports and conflicting writes automatically. Lock contention returns a retryable HTTP 409.';
 
 const owner = (singular, plural, write = {}) => ({
   [`POST create-${singular}`]: { ...write, wire: data(string, 'SUCCESS.CREATED'), description: 'Creates the record and associated data atomically.' },
@@ -163,7 +164,7 @@ export const contracts = {
     'GET check-partner-before-block/{id}': { wire: data(count), description: 'Returns the count of linked coordinations that affect blocking.' },
   },
   volunteers: {
-    ...owner('volunteer', 'volunteers'),
+    ...owner('volunteer', 'volunteers', catalogueWrite),
     'POST check-volunteer-data': { wire: data(schema('common', 'duplicatesSchema')) },
     'GET search-contacts/{q}': { wire: data(array(schema('volunteer', 'contactOptionSchema')), false), description: 'Searches contact options for order management. The path value can contain contact data and is excluded from server diagnostics.' },
   },
@@ -294,7 +295,7 @@ export const contracts = {
       responses: { 200: json(volunteersCommit), 201: json(volunteersCommit) },
       errors: { ...volunteersRecoveryErrors,
         400: [...volunteersRecoveryErrors[400], 'ERRORS.VOLUNTEERS_IMPORT.INVALID_UTF8', 'ERRORS.VOLUNTEERS_IMPORT.INVALID_CONFIRMATION'],
-        403: ['ERRORS.VOLUNTEERS_IMPORT.DISABLED', 'ERRORS.VOLUNTEERS_IMPORT.MAINTENANCE_REQUIRED'],
+        403: ['ERRORS.VOLUNTEERS_IMPORT.DISABLED'],
         409: ['ERRORS.VOLUNTEERS_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.VOLUNTEERS_IMPORT.CONFIRMATION_EXPIRED',
           'ERRORS.VOLUNTEERS_IMPORT.STALE_PREVIEW', 'ERRORS.VOLUNTEERS_IMPORT.BUSY', 'ERRORS.VOLUNTEERS_IMPORT.ALREADY_IMPORTED',
           'ERRORS.VOLUNTEERS_IMPORT.MANUAL_GEOGRAPHY_ACKNOWLEDGEMENT_REQUIRED'],
@@ -302,7 +303,7 @@ export const contracts = {
         500: ['ERRORS.VOLUNTEERS_IMPORT.COMMIT_FAILED'],
         503: [...volunteersRecoveryErrors[503], 'ERRORS.VOLUNTEERS_IMPORT.TIMED_OUT', 'ERRORS.VOLUNTEERS_IMPORT.OUTCOME_UNCERTAIN',
           'ERRORS.VOLUNTEERS_IMPORT.DATABASE_WORKLOAD_LIMIT'] },
-      description: 'A new commit requires VOLUNTEERS_IMPORT_ENABLED=true and VOLUNTEERS_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes and a fresh idempotency key. Writes Volunteers, related records, search projections, audit, and a receipt with mappings atomically. An exact replay returns the existing receipt, counts and mappings without the confirmation header or import flags. Use receipt recovery if the outcome is uncertain.' },
+      description: `A new commit requires VOLUNTEERS_IMPORT_ENABLED=true. ${catalogueCommitLocks} Submit the exact previewed bytes and a fresh idempotency key. Writes Volunteers, related records, search projections, audit, and a receipt with mappings atomically. An exact replay returns the existing receipt, counts and mappings without the confirmation header or import flags. Use receipt recovery if the outcome is uncertain.` },
     'POST receipt': { ...volunteersAuth, headers: [importKey], wire: schema('volunteers-import-commit', 'volunteersImportReceiptResponseSchema'),
       errors: { ...volunteersRecoveryErrors, 404: ['ERRORS.VOLUNTEERS_IMPORT.RECEIPT_NOT_FOUND'], 500: ['ERRORS.VOLUNTEERS_IMPORT.RECEIPT_FAILED'] },
       description: 'Send an empty body. The submitting administrator can recover counts and source-row and institute mappings by key after the import flags are disabled. A request still in progress may commit after a receipt lookup returns no result.' },
@@ -325,13 +326,13 @@ export const contracts = {
       responses: { 200: json(seniorsCommit), 201: json(seniorsCommit) },
       errors: { ...seniorsRecoveryErrors,
         400: [...seniorsRecoveryErrors[400], 'ERRORS.SENIORS_IMPORT.INVALID_UTF8', 'ERRORS.SENIORS_IMPORT.INVALID_CONFIRMATION'],
-        403: ['ERRORS.SENIORS_IMPORT.DISABLED', 'ERRORS.SENIORS_IMPORT.MAINTENANCE_REQUIRED'],
+        403: ['ERRORS.SENIORS_IMPORT.DISABLED'],
         409: ['ERRORS.SENIORS_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.SENIORS_IMPORT.CONFIRMATION_EXPIRED',
           'ERRORS.SENIORS_IMPORT.STALE_PREVIEW', 'ERRORS.SENIORS_IMPORT.BUSY', 'ERRORS.SENIORS_IMPORT.ALREADY_IMPORTED'],
         413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.SENIORS_IMPORT.UNSUPPORTED_MEDIA'],
         500: ['ERRORS.SENIORS_IMPORT.COMMIT_FAILED'],
         503: [...seniorsRecoveryErrors[503], 'ERRORS.SENIORS_IMPORT.TIMED_OUT', 'ERRORS.SENIORS_IMPORT.OUTCOME_UNCERTAIN'] },
-      description: 'A new commit requires SENIORS_IMPORT_ENABLED=true and SENIORS_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes, confirmation and an opaque idempotency key. Writes new Seniors, legacy ID associations, search projections, audit and receipt atomically. Existing Seniors are preserved. An exact retry returns the existing receipt and counts. Use receipt recovery if the outcome is uncertain.' },
+      description: `A new commit requires SENIORS_IMPORT_ENABLED=true. ${catalogueCommitLocks} Submit the exact previewed bytes, confirmation and an opaque idempotency key. Writes new Seniors, legacy ID associations, search projections, audit and receipt atomically. Existing Seniors are preserved. An exact retry returns the existing receipt and counts. Use receipt recovery if the outcome is uncertain.` },
     'POST receipt': { ...seniorsAuth, headers: [importKey], wire: schema('seniors-import-commit', 'seniorsImportReceiptResponseSchema'),
       errors: { ...seniorsRecoveryErrors, 404: ['ERRORS.SENIORS_IMPORT.RECEIPT_NOT_FOUND'], 500: ['ERRORS.SENIORS_IMPORT.RECEIPT_FAILED'] },
       description: 'Send an empty body. Retrieve receipt metadata and counts for the original actor and key with current Administrator grants. Recovery works with both import flags disabled and requires the same deployment binding. A missing receipt may indicate that the commit is still in flight.' },

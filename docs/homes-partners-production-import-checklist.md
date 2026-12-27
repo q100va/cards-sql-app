@@ -26,6 +26,12 @@ Offline Preview with local reference fixtures resolved 536 addresses and found 3
 - [ ] After an uncertain response, use **Check receipt** in the same browser and authorized account. A missing receipt is inconclusive until the request settles. After confirmed rollback, reselect the original file and Preview again. An authorized recovery operator can verify receipt metadata by UUID or exact upload digest if the original actor is unavailable. Resolve discrepancies before approving any restore.
 - [ ] Record sign-off and the backup and receipt references, then resume paused jobs. The application write fence releases automatically when the Commit transaction ends. Receipt recovery remains available to the authorized actor even if the deployment flag is later disabled.
 
+## Catalogue write coordination
+
+Homes, Seniors and Volunteers Commits share one PostgreSQL transaction lock across all API instances using the same database. Only one of these imports can commit at a time. The lock order is the catalogue gate, authorization (including the users table for Volunteers), geographic references, entity tables and receipts. Ordinary writes through Homes, Partners, Seniors, Volunteers and Toponyms share the gate until their transactions end. They return HTTP 503 with `ERRORS.CATALOGUE_IMPORT.BUSY` while Commit holds it. Commit returns HTTP 409 Busy when a conflicting transaction outlasts its lock timeout. Reads and receipt checks continue, and PostgreSQL releases the gate at Commit or rollback.
+
+Native table locks still fence overlapping writes from clients outside the application gate. Keep direct SQL and out-of-band jobs that do multi-step catalogue updates coordinated with large migrations. Roll out the same version to every API instance before using the shared gate.
+
 ## Preserved legacy verification
 
 The following historical digests identify earlier inputs. Keep the originals in the authorized private storage location.

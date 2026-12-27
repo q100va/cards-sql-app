@@ -18,10 +18,10 @@ const actorId = 42;
 const key = 'synthetic-volunteer-import-key';
 const otherKey = 'another-volunteer-import-key';
 const enabled = 'VOLUNTEERS_IMPORT_ENABLED';
-const maintenance = 'VOLUNTEERS_IMPORT_MAINTENANCE';
+const retiredFlag = 'VOLUNTEERS_IMPORT_MAINTENANCE';
 const signingKey = 'VOLUNTEERS_IMPORT_CONFIRMATION_KEY';
 const deployment = 'VOLUNTEERS_IMPORT_DEPLOYMENT_ID';
-const savedEnv = Object.fromEntries([enabled, maintenance, signingKey, deployment].map(name => [name, process.env[name]]));
+const savedEnv = Object.fromEntries([enabled, retiredFlag, signingKey, deployment].map(name => [name, process.env[name]]));
 const counterModels = [Volunteer, VolunteerAddress, VolunteerContact, VolunteerOutdatedName, VolunteerInstitute,
   VolunteerCooperation, VolunteerSubscription, VolunteerSearch, ImportReceipt, AuditLog];
 const state = () => Promise.all(counterModels.map(model => model.count()));
@@ -36,7 +36,7 @@ const upload = (...rows) => '\uFEFF' + JSON.stringify(rows, null, 2);
 
 beforeEach(() => {
   process.env[enabled] = 'true';
-  process.env[maintenance] = 'true';
+  delete process.env[retiredFlag];
   process.env[signingKey] = randomBytes(32).toString('base64url');
   process.env[deployment] = 'volunteers-commit-fixture';
 });
@@ -143,7 +143,6 @@ test('commits the graph and search projections, and recovers durable mappings wi
   expect(JSON.stringify([data, audit])).not.toMatch(/example\.test|Synthetic private|Unmapped Fixture|requestDigest|idempotencyKeyDigest/);
 
   process.env[enabled] = 'false';
-  process.env[maintenance] = 'false';
   delete process.env[signingKey];
   const { replayed, ...receiptData } = data;
   const recovered = await post('receipt', actor, key).expect(200);
@@ -173,14 +172,14 @@ test.each([
   await commit(actor, bytes, token).expect(201);
 });
 
-test('checks maintenance, exact bytes, expiration, deployment, live authority and the reviewed user state', async () => {
+test('checks deployment admission, exact bytes, expiration, live authority and the reviewed user state', async () => {
   const { actor, coordinator, role } = await fixture();
   const bytes = upload(row(1));
   const token = await preview(actor, bytes);
   const before = await state();
-  process.env[maintenance] = 'false';
-  await commit(actor, bytes, token).expect(403).expect(error('MAINTENANCE_REQUIRED'));
-  process.env[maintenance] = 'true';
+  process.env[enabled] = 'false';
+  await commit(actor, bytes, token).expect(403).expect(error('DISABLED'));
+  process.env[enabled] = 'true';
   await commit(actor, bytes.trimStart(), token).expect(400).expect(error('INVALID_CONFIRMATION'));
   await commit(actor, bytes, token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A'))
     .expect(400).expect(error('INVALID_CONFIRMATION'));

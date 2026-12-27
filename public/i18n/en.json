@@ -176,7 +176,7 @@
       "FILE_MISMATCH": "This file differs from the original upload. Select the original JSON file. The pending request is still saved.",
       "FINGERPRINT_FAILED": "The browser could not verify the file bytes. Try selecting the file again in a secure browser session.",
       "CONFIGURATION": "Import confirmation is unavailable. Contact the infrastructure operator.",
-      "MAINTENANCE_REQUIRED": "The infrastructure operator must enable import maintenance mode before a new commit.",
+      "CATALOGUE_BUSY": "Another import or catalogue update is in progress. Wait briefly, then try again.",
       "BUSY": "The service is busy or the request limit was reached. Wait before trying the action again.",
       "RECEIPT_NOT_FOUND": "No receipt is visible yet. The import may still be running. Check again later.",
       "ACCESS": "This action requires an eligible Administrator session with both import grants. Sign in again or check your access.",

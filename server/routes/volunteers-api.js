@@ -12,7 +12,7 @@ import { requireOperation, requireAny } from '../middlewares/require-permission.
 import { validateRequest } from "../middlewares/validate-request.js";
 import CustomError from "../shared/customError.js";
 import * as volunteerSchemas from "../../shared/dist/schemas/volunteer.schema.js";
-import { withTransaction } from "../controllers/with-transaction.js";
+import { withCatalogueWrite } from "../import/catalogue-write-fence.js";
 import {
   collectFlatContacts,
   findDuplicateContacts,
@@ -87,7 +87,7 @@ router.post(
     try {
       const creatingVolunteer = req.body;
 
-      const result = await withTransaction(async (transaction) => {
+      const result = await withCatalogueWrite(async (transaction) => {
 
         const volunteer = await Volunteer.create(
           {
@@ -239,7 +239,7 @@ router.post(
     const { id, changingData, restoringData, outdatingData, deletingData } = req.body;
 
     try {
-      const result = await withTransaction(async (transaction) => {
+      const result = await withCatalogueWrite(async (transaction) => {
         const volunteer = await Volunteer.findByPk(id, { transaction });
         if (!volunteer) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
@@ -883,7 +883,7 @@ router.delete(
     try {
       const id = req.params.id;
 
-      await withTransaction(async (transaction) => {
+      await withCatalogueWrite(async (transaction) => {
         // Ensure the volunteer exists
         const volunteer = await Volunteer.findByPk(id, { transaction });
         if (!volunteer) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
@@ -918,7 +918,7 @@ router.patch(
       const id = req.body.id;
       const cause = req.body.causeOfRestriction;
 
-      await withTransaction(async (transaction) => {
+      await withCatalogueWrite(async (transaction) => {
 
         const [affected] = await Volunteer.update(
           {
@@ -959,7 +959,7 @@ router.patch(
     try {
       const id = req.body.id;
 
-      await withTransaction(async (transaction) => {
+      await withCatalogueWrite(async (transaction) => {
 
         const [affected] = await Volunteer.update(
           {

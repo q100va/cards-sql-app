@@ -118,8 +118,9 @@ test('documents the private Homes preview and commit uploads and protected recei
   assert.ok(commit.responses[403]['x-error-codes'].includes('ERRORS.HOMES_IMPORT.DISABLED'));
   assert.ok(!commit.responses[403]['x-error-codes'].includes('ERRORS.HOMES_IMPORT.MAINTENANCE_REQUIRED'));
   assert.ok(commit.responses[409]['x-error-codes'].includes('ERRORS.HOMES_IMPORT.BUSY'));
-  for (const path of ['/api/homes/create-home', '/api/partners/create-partner', '/api/seniors/create-senior', '/api/toponyms/create-toponym']) {
-    assert.deepEqual(document.paths[path].post.responses[503]['x-error-codes'], ['ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE']);
+  for (const path of ['/api/homes/create-home', '/api/partners/create-partner', '/api/seniors/create-senior',
+    '/api/volunteers/create-volunteer', '/api/toponyms/create-toponym']) {
+    assert.deepEqual(document.paths[path].post.responses[503]['x-error-codes'], ['ERRORS.CATALOGUE_IMPORT.BUSY']);
   }
   assert.equal(commit.responses[200].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, true);
   assert.equal(commit.responses[201].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, false);
@@ -146,6 +147,9 @@ test('documents the private Seniors preview, commit and receipt contracts', () =
   const commit = document.paths['/api/seniors/import/commit'].post;
   const receipt = document.paths['/api/seniors/import/receipt'].post;
   assert.deepEqual(commit.requestBody, preview.requestBody);
+  assert.ok(commit.responses[403]['x-error-codes'].includes('ERRORS.SENIORS_IMPORT.DISABLED'));
+  assert.ok(!commit.responses[403]['x-error-codes'].includes('ERRORS.SENIORS_IMPORT.MAINTENANCE_REQUIRED'));
+  assert.ok(commit.responses[409]['x-error-codes'].includes('ERRORS.SENIORS_IMPORT.BUSY'));
   for (const [status, replayed] of [[200, true], [201, false]]) {
     assert.equal(commit.responses[status].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, replayed);
   }
@@ -171,6 +175,9 @@ test('documents the private Volunteers preview, commit and receipt contracts', (
   const commit = document.paths['/api/volunteers/import/commit'].post;
   const receipt = document.paths['/api/volunteers/import/receipt'].post;
   assert.deepEqual(commit.requestBody, operation.requestBody);
+  assert.ok(commit.responses[403]['x-error-codes'].includes('ERRORS.VOLUNTEERS_IMPORT.DISABLED'));
+  assert.ok(!commit.responses[403]['x-error-codes'].includes('ERRORS.VOLUNTEERS_IMPORT.MAINTENANCE_REQUIRED'));
+  assert.ok(commit.responses[409]['x-error-codes'].includes('ERRORS.VOLUNTEERS_IMPORT.BUSY'));
   for (const [status, replayed] of [[200, true], [201, false]]) {
     assert.equal(commit.responses[status].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, replayed);
   }

@@ -162,6 +162,36 @@ describe('Volunteers Import', () => {
     expect(readPendingImport(actor.id, 'volunteers')).toBeNull();
   }));
 
+  it('offers an explicit retry after a busy Commit and asks for geography acknowledgement again', fakeAsync(() => {
+    const file = source();
+    select(file);
+    runPreview(eligible(1));
+    const acknowledge = () => {
+      overlay.querySelector<HTMLInputElement>('[data-cy="acknowledge-volunteers-manual-geography"] input')!.click();
+      fixture.detectChanges();
+    };
+    openConfirmation();
+    acknowledge();
+    button('commit-volunteers-import', overlay)!.click();
+    tick();
+    request('commit').flush({ code: 'ERRORS.VOLUNTEERS_IMPORT.BUSY' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('FEEDBACK.CATALOGUE_BUSY');
+    expect(readPendingImport(actor.id, 'volunteers')).toBeNull();
+    http.expectNone(`${base}/commit`);
+    openConfirmation();
+    expect(button('commit-volunteers-import', overlay)?.disabled).toBeTrue();
+    acknowledge();
+    button('commit-volunteers-import', overlay)!.click();
+    tick();
+    const retry = request('commit');
+    expect(retry.request.serializeBody()).toBe(file);
+    expect(retry.request.headers.get('Import-Acknowledge-Manual-Geography')).toBe('true');
+    retry.flush({ data: { ...result, replayed: false } }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(result.receipt.id);
+  }));
+
   it('pages errors and warnings, and disables Commit when the batch has blockers', () => {
     const file = source();
     select(file);

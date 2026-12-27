@@ -149,6 +149,24 @@ describe('Seniors Import', () => {
     expect(readPendingImport(actor.id, 'seniors')).toBeNull();
   }));
 
+  it('offers an explicit retry with the original file after a busy Commit', fakeAsync(() => {
+    const file = source();
+    select(file);
+    runPreview();
+    const first = approve();
+    first.flush({ code: 'ERRORS.SENIORS_IMPORT.BUSY' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('FEEDBACK.CATALOGUE_BUSY');
+    expect(readPendingImport(actor.id, 'seniors')).toBeNull();
+    http.expectNone(`${base}/commit`);
+    const retry = approve();
+    expect(retry.request.serializeBody()).toBe(file);
+    expect(retry.request.headers.get('Import-Confirmation')).toBe(first.request.headers.get('Import-Confirmation'));
+    retry.flush({ data: { ...result, replayed: false } }, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(result.receipt.id);
+  }));
+
   it('pages blocking issues with the original file and does not offer Commit', () => {
     const file = source();
     select(file);

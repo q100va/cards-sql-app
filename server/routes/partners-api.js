@@ -20,7 +20,7 @@ import { requireOperation, requireAny } from '../middlewares/require-permission.
 import { validateRequest } from '../middlewares/validate-request.js';
 import CustomError from '../shared/customError.js';
 import * as partnerSchemas from '../../shared/dist/schemas/partner.schema.js';
-import { withHomesCatalogueWrite } from '../import/homes-write-fence.js';
+import { withCatalogueWrite } from '../import/catalogue-write-fence.js';
 import {
   collectFlatContacts,
   findDuplicateContacts,
@@ -123,7 +123,7 @@ router.post(
     try {
       const creatingPartner = req.body;
 
-      const result = await withHomesCatalogueWrite(async (transaction) => {
+      const result = await withCatalogueWrite(async (transaction) => {
         const partner = await Partner.create(
           {
             firstName: creatingPartner.firstName,
@@ -206,7 +206,7 @@ router.post(
     } = req.body;
 
     try {
-      const result = await withHomesCatalogueWrite(async (transaction) => {
+      const result = await withCatalogueWrite(async (transaction) => {
         const partner = await Partner.findByPk(id, { transaction });
         if (!partner) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
@@ -699,7 +699,7 @@ router.delete(
     try {
       const id = req.params.id;
 
-      await withHomesCatalogueWrite(async (transaction) => {
+      await withCatalogueWrite(async (transaction) => {
         const partner = await Partner.findByPk(id, { transaction });
         if (!partner) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
@@ -763,7 +763,7 @@ router.patch(
       const id = req.body.id;
       const cause = req.body.causeOfRestriction;
 
-      await withHomesCatalogueWrite(async (transaction) => {
+      await withCatalogueWrite(async (transaction) => {
         const [affected] = await Partner.update(
           {
             isRestricted: true,
@@ -799,7 +799,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const id = req.body.id;
-      await withHomesCatalogueWrite(async (transaction) => {
+      await withCatalogueWrite(async (transaction) => {
         const [affected] = await Partner.update(
           {
             isRestricted: false,

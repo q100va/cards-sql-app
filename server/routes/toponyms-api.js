@@ -5,7 +5,7 @@ import requireAuth from "../middlewares/check-auth.js";
 import { validateRequest } from "../middlewares/validate-request.js";
 import { requireOperation, requireAny } from '../middlewares/require-permission.js';
 
-import { withHomesCatalogueWrite } from "../import/homes-write-fence.js";
+import { withCatalogueWrite } from "../import/catalogue-write-fence.js";
 import CustomError from "../shared/customError.js";
 
 import * as toponymSchemas from "../../shared/dist/schemas/toponym.schema.js";
@@ -75,7 +75,7 @@ router.post(
       const data = req.body;
       const config = MAP[data.type];
 
-      const created = await withHomesCatalogueWrite(async transaction => {
+      const created = await withCatalogueWrite(async transaction => {
         if (await findDuplicate(data, transaction)) {
           throw new CustomError('ERRORS.TOPONYM.ALREADY_EXISTS', 409);
         }
@@ -102,7 +102,7 @@ router.post(
       const data = req.body;
       const config = MAP[data.type];
 
-      const [updatedCount] = await withHomesCatalogueWrite(async transaction => {
+      const [updatedCount] = await withCatalogueWrite(async transaction => {
         if (await findDuplicate(data, transaction)) {
           throw new CustomError('ERRORS.TOPONYM.ALREADY_EXISTS', 409);
         }
@@ -315,7 +315,7 @@ router.delete(
       const query = req.query;
       const config = MAP[query.type];
 
-      await withHomesCatalogueWrite(async (transaction) => {
+      await withCatalogueWrite(async (transaction) => {
         const dependenciesCount = await countToponymDependencies(query, config, transaction);
 
         if (dependenciesCount > 0) {
@@ -444,7 +444,7 @@ router.post(
 
       const payload = list.map((row) => config.buildPayload(row, parents));
 
-      const created = await withHomesCatalogueWrite((transaction) =>
+      const created = await withCatalogueWrite((transaction) =>
         config.Model.bulkCreate(payload, {
           validate: true,
           individualHooks: true,

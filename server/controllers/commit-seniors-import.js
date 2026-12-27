@@ -3,11 +3,11 @@ import sequelize from '../database.js';
 import { confirmationContext, digest, importReceiptEnvironment, rejectExpired, verifyConfirmation } from '../import/confirmation.js';
 import { persistSeniorsImport } from '../import/persist-seniors-import.js';
 import { findImportReceipt, recordImportSuccess, safeImportReceipt } from '../import/receipts.js';
-import { assertSeniorsImportCommitEnabled, seniorsImportAccess, seniorsImportBinding, seniorsImportOperations } from '../import/seniors-access.js';
+import { seniorsImportAccess, seniorsImportBinding, seniorsImportOperations } from '../import/seniors-access.js';
+import { lockCatalogueImportAuthority } from '../import/catalogue-write-fence.js';
 import { executeBoundedImportTransaction } from '../import/transaction.js';
 import { readImportText } from '../import/transport.js';
 import { ImportReceipt } from '../models/index.js';
-import { lockAdministration } from '../security/administrator-authority.js';
 import CustomError from '../shared/customError.js';
 import { reviewSeniorsImport } from './preview-seniors-import.js';
 
@@ -54,17 +54,17 @@ export async function commitSeniorsImport({ actor, bytes, idempotencyKeyDigest, 
   });
   if (prior) return prior;
 
-  assertSeniorsImportCommitEnabled();
+  seniorsImportAccess.assertEnabled();
   const source = readImportText(bytes, errors);
   verifyConfirmation(confirmationContext(sequelize.config, 'seniors'), token, binding);
   return executeBoundedImportTransaction(errors, async (transaction, checkDeadline) => {
-    const { administratorRoleId } = await lockAdministration(actor, seniorsImportOperations, transaction);
+    const { administratorRoleId } = await lockCatalogueImportAuthority(actor, seniorsImportOperations, transaction);
     await fenceSeniorsImport(transaction);
     await sequelize.query('SET CONSTRAINTS ALL IMMEDIATE', { transaction });
     const existing = await findImportReceipt(request, transaction);
     if (existing) return replay(existing, requestDigest);
 
-    assertSeniorsImportCommitEnabled();
+    seniorsImportAccess.assertEnabled();
     const context = confirmationContext(sequelize.config, 'seniors');
     const claims = verifyConfirmation(context, token, binding);
     if (await ImportReceipt.findOne({ where: { entityType, requestDigest }, attributes: ['id'], transaction })) {
@@ -74,7 +74,7 @@ export async function commitSeniorsImport({ actor, bytes, idempotencyKeyDigest, 
     checkDeadline();
     if (!reviewedState || reviewedState !== claims.reviewedState) throw failure('STALE_PREVIEW', 409);
 
-    assertSeniorsImportCommitEnabled();
+    seniorsImportAccess.assertEnabled();
     rejectExpired(claims.expiresAt, errors);
     const counts = seniorsImportCommitCountsSchema.parse(await persistSeniorsImport(parsed.seniors, review.plan, transaction, checkDeadline));
     if (counts.seniors !== parsed.totalRecords || counts.mappings !== review.counts.legacyIds) {
@@ -83,7 +83,7 @@ export async function commitSeniorsImport({ actor, bytes, idempotencyKeyDigest, 
     const receipt = await recordImportSuccess({ ...request, seniorsEnvironment: context.environment, seniorsCounts: counts },
       counts.seniors, correlationId, transaction, counts);
     checkDeadline();
-    assertSeniorsImportCommitEnabled();
+    seniorsImportAccess.assertEnabled();
     return { receipt, counts, replayed: false };
   });
 }

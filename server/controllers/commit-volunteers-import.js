@@ -4,12 +4,12 @@ import sequelize from '../database.js';
 import { confirmationContext, digest, importReceiptEnvironment, rejectExpired, verifyConfirmation } from '../import/confirmation.js';
 import { persistVolunteersImport } from '../import/persist-volunteers-import.js';
 import { findImportReceipt, recordImportSuccess, safeImportReceipt } from '../import/receipts.js';
+import { lockCatalogueImportAuthority } from '../import/catalogue-write-fence.js';
 import { executeBoundedImportTransaction } from '../import/transaction.js';
 import { readImportText } from '../import/transport.js';
-import { assertVolunteersImportCommitEnabled, volunteersImportAccess, volunteersImportBinding, volunteersImportOperations }
+import { volunteersImportAccess, volunteersImportBinding, volunteersImportOperations }
   from '../import/volunteers-access.js';
 import { ImportReceipt } from '../models/index.js';
-import { lockAdministration } from '../security/administrator-authority.js';
 import CustomError from '../shared/customError.js';
 import { planVolunteersImport } from './preview-volunteers-import.js';
 
@@ -77,17 +77,17 @@ export async function commitVolunteersImport({ actor, bytes, idempotencyKeyDiges
   });
   if (prior) return prior;
 
-  assertVolunteersImportCommitEnabled();
+  volunteersImportAccess.assertEnabled();
   const source = readImportText(bytes, errors);
   verifyConfirmation(confirmationContext(sequelize.config, 'volunteers'), token, binding);
   return executeBoundedImportTransaction(errors, async (transaction, checkDeadline) => {
-    const { administratorRoleId } = await lockAdministration(actor, volunteersImportOperations, transaction, { freezeUsers: true });
+    const { administratorRoleId } = await lockCatalogueImportAuthority(actor, volunteersImportOperations, transaction, { freezeUsers: true });
     await fenceVolunteersImport(transaction);
     await sequelize.query('SET CONSTRAINTS ALL IMMEDIATE', { transaction });
     const existing = await findImportReceipt(request, transaction);
     if (existing) return replay(existing, requestDigest);
 
-    assertVolunteersImportCommitEnabled();
+    volunteersImportAccess.assertEnabled();
     const context = confirmationContext(sequelize.config, 'volunteers');
     const claims = verifyConfirmation(context, token, binding);
     if (await ImportReceipt.findOne({ where: { entityType, requestDigest }, attributes: ['id'], transaction })) {
@@ -101,7 +101,7 @@ export async function commitVolunteersImport({ actor, bytes, idempotencyKeyDiges
       throw failure('MANUAL_GEOGRAPHY_ACKNOWLEDGEMENT_REQUIRED', 409);
     }
 
-    assertVolunteersImportCommitEnabled();
+    volunteersImportAccess.assertEnabled();
     rejectExpired(claims.expiresAt, errors);
     const persisted = await persistVolunteersImport(parsed.volunteers, review.plan, importTime, transaction, checkDeadline);
     const counts = volunteersImportCommitCountsSchema.parse(persisted.counts);
@@ -116,7 +116,7 @@ export async function commitVolunteersImport({ actor, bytes, idempotencyKeyDiges
     const receipt = await recordImportSuccess({ ...request, volunteersEnvironment: context.environment,
       volunteersCounts: counts, volunteersMappings: mappings }, counts.volunteers, correlationId, transaction, counts);
     checkDeadline();
-    assertVolunteersImportCommitEnabled();
+    volunteersImportAccess.assertEnabled();
     return { receipt, counts, mappings, replayed: false };
   });
 }

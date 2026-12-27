@@ -19,10 +19,11 @@ const actorId = 42;
 const otherActorId = 43;
 const key = 'fixture-seniors-commit-key';
 const otherKey = 'fixture-seniors-another-key';
-const flags = ['SENIORS_IMPORT_ENABLED', 'SENIORS_IMPORT_MAINTENANCE'];
+const enabled = 'SENIORS_IMPORT_ENABLED';
+const retiredFlag = 'SENIORS_IMPORT_MAINTENANCE';
 const keyEnv = 'SENIORS_IMPORT_CONFIRMATION_KEY';
 const deploymentEnv = 'SENIORS_IMPORT_DEPLOYMENT_ID';
-const savedEnv = Object.fromEntries([...flags, keyEnv, deploymentEnv].map(name => [name, process.env[name]]));
+const savedEnv = Object.fromEntries([enabled, retiredFlag, keyEnv, deploymentEnv].map(name => [name, process.env[name]]));
 const oid = number => number.toString(16).padStart(24, '0');
 const row = (number, fields = {}) => ({
   legacyIds: [oid(number)], homeName: 'Fixture Home', region: 'Fixture Region',
@@ -33,7 +34,8 @@ const source = (...rows) => JSON.stringify(rows, null, 2);
 const counts = () => Promise.all([Senior, SeniorImportMapping, SeniorSearch, ImportReceipt, AuditLog].map(model => model.count()));
 
 beforeEach(() => {
-  for (const flag of flags) process.env[flag] = 'true';
+  process.env[enabled] = 'true';
+  delete process.env[retiredFlag];
   process.env[keyEnv] = randomBytes(32).toString('base64url');
   process.env[deploymentEnv] = 'synthetic-seniors-commit';
 });
@@ -140,7 +142,7 @@ test.each([
   await commit(actor, bytes, token).expect(201);
 });
 
-test('rejects modified bytes, stale references, tampered and expired confirmation, and missing maintenance', async () => {
+test('rejects modified bytes, stale references, tampered and expired confirmation, and a disabled import', async () => {
   const { actor, region } = await fixture();
   const bytes = source(row(1));
   const token = await preview(actor, bytes);
@@ -155,9 +157,9 @@ test('rejects modified bytes, stale references, tampered and expired confirmatio
   const expired = issueConfirmation(context, binding, reviewedState).token;
   now.mockRestore();
   await commit(actor, bytes, expired).expect(409).expect(error('CONFIRMATION_EXPIRED'));
-  process.env.SENIORS_IMPORT_MAINTENANCE = 'false';
-  await commit(actor, bytes, token).expect(403).expect(error('MAINTENANCE_REQUIRED'));
-  process.env.SENIORS_IMPORT_MAINTENANCE = 'true';
+  process.env[enabled] = 'false';
+  await commit(actor, bytes, token).expect(403).expect(error('DISABLED'));
+  process.env[enabled] = 'true';
   await Region.update({ name: 'Renamed Fixture Region' }, { where: { id: region.id } });
   await commit(actor, bytes, token).expect(409).expect(error('STALE_PREVIEW'));
   expect((await counts()).slice(0, 4)).toEqual(baseline.slice(0, 4));
@@ -201,7 +203,7 @@ test('deduplicates concurrent commits, recovers with flags and signing key close
   expect(replayed).toBe(false);
   expect(seniorsImportCommitResponseSchema.parse(outcomes.find(result => result.status === 200).body).data)
     .toEqual({ ...saved, replayed: true });
-  for (const flag of flags) process.env[flag] = 'false';
+  process.env[enabled] = 'false';
   delete process.env[keyEnv];
   await commit(owner, bytes, undefined, receiptKey).expect(200).expect(({ body }) =>
     expect(seniorsImportCommitResponseSchema.parse(body).data).toEqual({ ...saved, replayed: true }));

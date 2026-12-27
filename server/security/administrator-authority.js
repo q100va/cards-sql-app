@@ -64,10 +64,12 @@ export function lockAdministrationGrants(transaction, write = false) {
 }
 
 export async function lockAdministration(session, operations, transaction,
-  { targetId = session.id, roleWrite = false, freezeUsers = false } = {}) {
+  { targetId = session.id, roleWrite = false, freezeUsers = false, beforeLocks } = {}) {
   await sequelize.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED', { transaction });
-  // Volunteer import must also freeze username lookups, including new users.
-  if (freezeUsers) await sequelize.query('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE', { transaction });
+  await beforeLocks?.();
+  // Volunteer import must fence user mutations before their dependency checks.
+  // EXCLUSIVE conflicts with SELECT FOR UPDATE and still permits ordinary reads.
+  if (freezeUsers) await sequelize.query('LOCK TABLE users IN EXCLUSIVE MODE', { transaction });
   const users = new Map();
   for (const id of [...new Set([session.id, targetId])].sort((a, b) => a - b)) {
     users.set(id, await lockCredentialUser(id, transaction, { include: [credentialRole()] }));
