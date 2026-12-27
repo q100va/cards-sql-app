@@ -53,7 +53,7 @@
       "MANUAL_GEOGRAPHY_ACKNOWLEDGEMENT_REQUIRED": "Preview the file again and acknowledge the manual geography warnings before importing.",
       "DATABASE_WORKLOAD_LIMIT": "The database check exceeded its workload limit. Try a smaller batch or contact the infrastructure operator."
     },
-    "HOMES_FILE_LIMIT": "Maximum file size: 2 MiB.",
+    "HOMES_FILE_LIMIT": "Choose one prepared Homes and Partners JSON file (version 1, up to 2 MiB).",
     "HOMES_PROPOSED_COUNTS": "Proposed changes",
     "HOMES_CONFIRM_TITLE": "Confirm Homes and Partners Import",
     "HOMES_CONFIRM_ATOMIC": "All {{count}} homes, related records and approved partner changes will be imported in one transaction.",
@@ -72,18 +72,16 @@
     "HOMES_SECTION": { "homes": "Homes", "partners": "Partner decisions", "blockingIssues": "Blocking issues", "warnings": "Warnings" },
     "HOMES_LABEL": {
       "home": "Home", "partner": "Partner", "geography": "Geographic references", "details": "Details", "decision": "Decision",
-      "resolved": "Resolved", "unresolved": "Unresolved", "skipped": "Not checked", "reviewed": "Approved decision",
-      "automatic": "Reuse existing partner", "new": "Create partner", "needsReview": "Needs review", "affectedRows": "Affected rows",
+      "resolved": "Resolved", "unresolved": "Unresolved", "skipped": "Not checked", "reuse": "Reuse existing partner",
+      "new": "Create partner", "needsReview": "Needs review", "affectedRows": "Affected rows",
       "maskedContacts": "Contacts (values hidden): {{count}}", "previous": "Previous", "next": "Next", "range": "{{start}}–{{end}} of {{total}}"
     },
     "HOMES_FEEDBACK": {
-      "DISABLED": "Homes and Partners Import is disabled. Ask the infrastructure operator about the import window.",
+      "DISABLED": "Homes and Partners Import is disabled for this deployment. Contact the infrastructure operator.",
       "ACCESS": "This action requires an Administrator session with all four Homes and Partners import permissions. Sign in again or check your access.",
       "FILE_TOO_LARGE": "Choose a file no larger than 2 MiB.",
-      "MAINTENANCE_REQUIRED": "The infrastructure operator must enable import maintenance mode before a new commit.",
       "ALREADY_IMPORTED": "This exact file has already been imported.",
       "IDEMPOTENCY_CONFLICT": "The saved request belongs to a different file. Check the pending receipt or contact the infrastructure operator.",
-      "RESOLUTIONS_UNAVAILABLE": "The approved partner resolutions are unavailable. Contact the infrastructure operator.",
       "TIMED_OUT": "The import timed out. Run a fresh preview before trying again.",
       "RECEIPT_NOT_VERIFIED": "The receipt could not be verified for this environment. Contact the infrastructure operator before trying again."
     },
@@ -178,6 +176,7 @@
       "FILE_MISMATCH": "This file differs from the original upload. Select the original JSON file. The pending request is still saved.",
       "FINGERPRINT_FAILED": "The browser could not verify the file bytes. Try selecting the file again in a secure browser session.",
       "CONFIGURATION": "Import confirmation is unavailable. Contact the infrastructure operator.",
+      "MAINTENANCE_REQUIRED": "The infrastructure operator must enable import maintenance mode before a new commit.",
       "BUSY": "The service is busy or the request limit was reached. Wait before trying the action again.",
       "RECEIPT_NOT_FOUND": "No receipt is visible yet. The import may still be running. Check again later.",
       "ACCESS": "This action requires an eligible Administrator session with both import grants. Sign in again or check your access.",

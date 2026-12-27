@@ -1281,6 +1281,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -1813,6 +1834,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -2002,6 +2044,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -3144,7 +3207,7 @@
           "Data Import"
         ],
         "summary": "Commit",
-        "description": "A new commit requires both HOMES_IMPORT_ENABLED=true and HOMES_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes under the same administrator session and a new opaque idempotency key. Atomically writes the graph, search projections, audit event and receipt. HTTP 201 means a new commit. HTTP 200 returns the existing receipt and counts for an identical retry. Use receipt recovery if the outcome is uncertain. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "description": "A new commit requires HOMES_IMPORT_ENABLED=true. The bounded PostgreSQL transaction fences affected writes automatically and revalidates the proposal before atomically writing the graph, search projections, audit event and receipt. Submit the exact previewed bytes under the same administrator session and a new opaque idempotency key. HTTP 201 means a new commit. HTTP 200 returns the existing receipt and counts for an identical retry. Use receipt recovery if the outcome is uncertain. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
         "security": [
           {
             "bearerAuth": []
@@ -3194,16 +3257,11 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "The original UTF-8 JSON bytes of the approved source. The server verifies the matching v2 partner resolutions against its configured SHA-256.",
+          "description": "The original UTF-8 bytes of one prepared version 1 JSON package. It contains homes, partner identities, relationships and separations. The server hashes the upload and checks all existing partner IDs against the target catalogue.",
           "content": {
             "application/json": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/homes-import.legacyHomeSourceSchema.input"
-                },
-                "minItems": 1,
-                "maxItems": 1000
+                "$ref": "#/components/schemas/homes-import.homesImportPackageSchema.input"
               }
             }
           },
@@ -3362,7 +3420,6 @@
             "x-error-codes": [
               "ERRORS.FORBIDDEN",
               "ERRORS.HOMES_IMPORT.DISABLED",
-              "ERRORS.HOMES_IMPORT.MAINTENANCE_REQUIRED",
               "ERRORS.PASSWORD_CHANGE_REQUIRED"
             ],
             "headers": {
@@ -3539,7 +3596,6 @@
               "ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE",
               "ERRORS.HOMES_IMPORT.OUTCOME_UNCERTAIN",
               "ERRORS.HOMES_IMPORT.RECEIPT_NOT_VERIFIED",
-              "ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE",
               "ERRORS.HOMES_IMPORT.TIMED_OUT"
             ],
             "headers": {
@@ -3637,16 +3693,11 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "The original UTF-8 JSON bytes of the approved source. The server verifies the matching v2 partner resolutions against its configured SHA-256.",
+          "description": "The original UTF-8 bytes of one prepared version 1 JSON package. It contains homes, partner identities, relationships and separations. The server hashes the upload and checks all existing partner IDs against the target catalogue.",
           "content": {
             "application/json": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/homes-import.legacyHomeSourceSchema.input"
-                },
-                "minItems": 1,
-                "maxItems": 1000
+                "$ref": "#/components/schemas/homes-import.homesImportPackageSchema.input"
               }
             }
           },
@@ -3914,8 +3965,7 @@
               }
             },
             "x-error-codes": [
-              "ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE",
-              "ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE"
+              "ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE"
             ],
             "headers": {
               "X-Request-Id": {
@@ -4406,6 +4456,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -4609,6 +4680,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -7591,6 +7683,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -8323,6 +8436,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -8512,6 +8646,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -9375,6 +9530,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -9578,6 +9754,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -12831,6 +13028,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -13626,6 +13844,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -13815,6 +14054,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -15779,6 +16039,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -15990,6 +16271,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -16192,6 +16494,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -17566,6 +17889,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -17789,6 +18133,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -18382,6 +18747,27 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -18906,6 +19292,27 @@
                 }
               }
             },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE"
+            ],
             "headers": {
               "X-Request-Id": {
                 "description": "Correlation identifier assigned by the server.",
@@ -33183,835 +33590,333 @@
         ],
         "additionalProperties": false
       },
-      "homes-import.legacyHomeSourceSchema.input": {
+      "homes-import.homesImportPackageSchema.input": {
         "type": "object",
         "properties": {
-          "_id": {
-            "type": "object",
-            "properties": {
-              "$oid": {
-                "type": "string",
-                "pattern": "^[a-f0-9]{24}$"
-              }
-            },
-            "required": [
-              "$oid"
-            ],
-            "additionalProperties": false
-          },
-          "homeName": {
-            "type": "string"
-          },
-          "officialName": {
-            "type": "string"
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "noAddress": {
-            "type": "boolean"
-          },
-          "specialHome": {
-            "type": "boolean"
-          },
-          "acceptableForSchool": {
-            "type": "boolean"
-          },
-          "comment": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "infoNote": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "countryId": {
+          "version": {
             "type": "number",
-            "enum": [
-              143,
-              19
-            ]
+            "const": 1
           },
-          "region": {
-            "type": "string"
-          },
-          "district": {
-            "type": "string"
-          },
-          "locality": {
-            "type": "string"
-          },
-          "postalCode": {
-            "type": "string"
-          },
-          "postalName": {
-            "type": "string"
-          },
-          "postalAddressPart": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "oldName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "nameContact": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "nameContact2": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "website": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "email": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "vKontakte": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "instagram": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "phoneNumber": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "otherContact": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerEmail": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerEmail2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerPhoneNumber": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerPhoneNumber2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerWhatsApp": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerWhatsApp2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerVKontakte": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerVKontakte2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerTelegramNickname": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerTelegramNickname2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerTelegramId": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerTelegramId2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerTelegramPhoneNumber": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerTelegramPhoneNumber2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerInstagram": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerInstagram2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerFacebook": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerFacebook2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerWebsite": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerWebsite2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerOtherContact": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "partnerOtherContact2": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "note": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "officialWebsite": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "officialAddress": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "address": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "adminComment": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "dateLastUpdateClone": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "isDisabled": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "__v": {
-            "description": "The source contract permits any JSON value here."
-          },
-          "contact": {
-            "anyOf": [
-              {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4096
-                  },
-                  {
-                    "maxItems": 128,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 4096
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "datesOfUpdates": {
-            "maxItems": 1024,
+          "homes": {
+            "minItems": 1,
+            "maxItems": 1000,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "$date": {
+                "homeName": {
+                  "type": "string"
+                },
+                "officialName": {
+                  "type": "string"
+                },
+                "isActive": {
+                  "type": "boolean"
+                },
+                "noAddress": {
+                  "type": "boolean"
+                },
+                "specialHome": {
+                  "type": "boolean"
+                },
+                "acceptableForSchool": {
+                  "type": "boolean"
+                },
+                "comment": {
                   "anyOf": [
                     {
                       "type": "string"
                     },
                     {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "infoNote": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "address": {
+                  "type": "object",
+                  "properties": {
+                    "countryId": {
+                      "type": "number",
+                      "enum": [
+                        143,
+                        19
+                      ]
+                    },
+                    "region": {
+                      "type": "string"
+                    },
+                    "district": {
+                      "type": "string"
+                    },
+                    "locality": {
+                      "type": "string"
+                    },
+                    "postalCode": {
+                      "type": "string"
+                    },
+                    "postalName": {
+                      "type": "string"
+                    },
+                    "postalAddressPart": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "region",
+                    "district",
+                    "locality",
+                    "postalCode",
+                    "postalName"
+                  ],
+                  "additionalProperties": false
+                },
+                "contacts": {
+                  "default": [],
+                  "maxItems": 768,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "website",
+                          "email",
+                          "vKontakte",
+                          "instagram",
+                          "phoneNumber",
+                          "otherContact"
+                        ]
+                      },
+                      "content": {
+                        "type": "string",
+                        "maxLength": 4096
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "content"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "outdatedNames": {
+                  "maxItems": 1024,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "updateDates": {
+                  "minItems": 1,
+                  "maxItems": 1025,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                  }
+                }
+              },
+              "required": [
+                "homeName",
+                "officialName",
+                "isActive",
+                "noAddress",
+                "specialHome",
+                "acceptableForSchool",
+                "id",
+                "address",
+                "updateDates"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "partners": {
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "existingPartnerId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "firstName": {
+                  "type": "string",
+                  "maxLength": 50,
+                  "pattern": "^(?:\\p{L}\\.|[\\p{L}\\p{M}]+(?:[-\\u2010\\u2011'\\u2019][\\p{L}\\p{M}]+)*)$"
+                },
+                "lastName": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 50,
+                      "pattern": "^(?:\\p{L}\\.|[\\p{L}\\p{M}]+(?:[-\\u2010\\u2011'\\u2019][\\p{L}\\p{M}]+)*)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "patronymic": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 50,
+                      "pattern": "^(?:\\p{L}\\.|[\\p{L}\\p{M}]+(?:[-\\u2010\\u2011'\\u2019][\\p{L}\\p{M}]+)*)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "position": {
+                  "type": "string"
+                },
+                "affiliation": {
+                  "type": "number",
+                  "enum": [
+                    1,
+                    2
+                  ]
+                },
+                "dateOfStart": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}(?:Z))$"
+                },
+                "contacts": {
+                  "default": [],
+                  "maxItems": 1408,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "email",
+                          "phoneNumber",
+                          "whatsApp",
+                          "vKontakte",
+                          "telegramNickname",
+                          "telegramId",
+                          "telegramPhoneNumber",
+                          "instagram",
+                          "facebook",
+                          "website",
+                          "otherContact"
+                        ]
+                      },
+                      "content": {
+                        "type": "string",
+                        "maxLength": 4096
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "content"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "firstName",
+                "position",
+                "affiliation",
+                "dateOfStart"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "relationships": {
+            "maxItems": 2000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "homeId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "partnerId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                }
+              },
+              "required": [
+                "homeId",
+                "partnerId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "separations": {
+            "default": [],
+            "maxItems": 10000,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "partnerId": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                },
+                "from": {
+                  "anyOf": [
+                    {
                       "type": "object",
                       "properties": {
-                        "$numberLong": {
+                        "partnerId": {
                           "type": "string",
-                          "maxLength": 20,
-                          "pattern": "^-?(?:0|[1-9]\\d*)$"
+                          "pattern": "^[A-Za-z0-9_-]{1,40}$"
                         }
                       },
                       "required": [
-                        "$numberLong"
+                        "partnerId"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "existingPartnerId": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 2147483647
+                        }
+                      },
+                      "required": [
+                        "existingPartnerId"
                       ],
                       "additionalProperties": false
                     }
@@ -34019,62 +33924,18 @@
                 }
               },
               "required": [
-                "$date"
+                "partnerId",
+                "from"
               ],
               "additionalProperties": false
             }
-          },
-          "dateLastUpdate": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "$date": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "$numberLong": {
-                            "type": "string",
-                            "maxLength": 20,
-                            "pattern": "^-?(?:0|[1-9]\\d*)$"
-                          }
-                        },
-                        "required": [
-                          "$numberLong"
-                        ],
-                        "additionalProperties": false
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "$date"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
-          "_id",
-          "homeName",
-          "officialName",
-          "isActive",
-          "noAddress",
-          "specialHome",
-          "acceptableForSchool",
-          "region",
-          "district",
-          "locality",
-          "postalCode",
-          "postalName"
+          "version",
+          "homes",
+          "partners",
+          "relationships"
         ],
         "additionalProperties": false
       },

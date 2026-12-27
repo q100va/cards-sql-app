@@ -1,5 +1,7 @@
 # Phase 9C.3a final geographic remediation
 
+> Historical record of the legacy workflow. Paths and settings below identify the earlier evidence. Use the [current production checklist](homes-partners-production-import-checklist.md) for the single-file importer.
+
 The owner approved the v2 source proposal, committed the guarded changes to 12 production district rows, and ran the final read-only check. **Phase 9C.3a is complete.** The owner explicitly waived the separate CSV backup. The original district values remain in the checksummed district reference plan and guarded reverse SQL. The original export and original version 1 partner resolution file are preserved.
 
 ## Production acceptance

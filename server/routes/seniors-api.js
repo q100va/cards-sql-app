@@ -29,7 +29,7 @@ import CustomError from "../shared/customError.js";
 import * as seniorSchemas from "../../shared/dist/schemas/senior.schema.js";
 import * as homeSchemas from "../../shared/dist/schemas/home.schema.js";
 
-import { withTransaction } from "../controllers/with-transaction.js";
+import { withHomesCatalogueWrite } from "../import/homes-write-fence.js";
 import { fullName } from "../controllers/ctrl-create-owner-contacts-address.js";
 import {
   createSearchStringFor,
@@ -264,7 +264,7 @@ router.post(
     try {
       const creatingSenior = req.body;
 
-      const result = await withTransaction(async (transaction) => {
+      const result = await withHomesCatalogueWrite(async (transaction) => {
         const senior = await Senior.create(
           {
             firstName: creatingSenior.firstName,
@@ -355,7 +355,7 @@ router.post(
       req.body;
 
     try {
-      const result = await withTransaction(async (transaction) => {
+      const result = await withHomesCatalogueWrite(async (transaction) => {
         const senior = await Senior.findByPk(id, { transaction });
         if (!senior) throw new CustomError("ERRORS.DATA_NOT_FOUND", 404);
 
@@ -823,7 +823,7 @@ router.delete(
     try {
       const id = req.params.id;
 
-      await withTransaction(async (transaction) => {
+      await withHomesCatalogueWrite(async (transaction) => {
         // Ensure the senior exists
         const senior = await Senior.findByPk(id, { transaction });
         if (!senior) throw new CustomError("ERRORS.DATA_NOT_FOUND", 404);
@@ -868,7 +868,7 @@ router.patch(
       const id = req.body.id;
       const cause = req.body.causeOfRestriction;
 
-      await withTransaction(async (transaction) => {
+      await withHomesCatalogueWrite(async (transaction) => {
         const [affected] = await Senior.update(
           {
             isRestricted: true,
@@ -904,7 +904,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const id = req.body.id;
-      await withTransaction(async (transaction) => {
+      await withHomesCatalogueWrite(async (transaction) => {
         const [affected] = await Senior.update(
           {
             isRestricted: false,
@@ -1021,7 +1021,7 @@ router.post(
     try {
       const { admitted, removed, updated, homeId, dateOfUpdate } = req.body;
 
-      const result = await withTransaction(async (transaction) => {
+      const result = await withHomesCatalogueWrite(async (transaction) => {
         const changedSeniorIds = await validateBulkSeniors(homeId, admitted, removed, updated, transaction);
         const createdCount = await addNewSeniors(admitted, dateOfUpdate, transaction);
         const removedCount = await removeSeniors(removed, dateOfUpdate, homeId, transaction);

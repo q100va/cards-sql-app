@@ -1,4 +1,4 @@
-import { prepareHomesPartnerResolutionSource } from '../../shared/dist/schemas/homes-import.schema.js';
+import { parseHomesImportPackage, prepareHomesPartnerResolutionSource } from '../../shared/dist/schemas/homes-import.schema.js';
 import { importContactKey, normalizeImportContact, partnerContactFields } from '../../shared/dist/import/homes-import-contacts.js';
 import { normalizePartnerName } from '../../shared/dist/import/homes-import-partners.js';
 import { existingPartnerKey, partnerPairKey, readHomePartnerResolutions, sourceSlotKey } from './home-partner-resolutions.js';
@@ -125,7 +125,8 @@ function positionKey(partner) {
 }
 
 function issue(code, nodes = [], severity = 'error', details = {}) {
-  const members = nodes.filter(entry => entry.source).sort((a, b) => order(a.key, b.key)).map(entry => entry.source);
+  const members = nodes.filter(entry => entry.source).sort((a, b) => order(a.key, b.key))
+    .flatMap(entry => entry.sourceRefs ?? [entry.source]);
   const existingPartnerIds = [...new Set(nodes.filter(entry => !entry.source).map(entry => entry.partner.id))].sort((a, b) => a - b);
   return { code: `HOMES_PARTNERS.${code}`, severity, members, existingPartnerIds, ...details };
 }
@@ -136,8 +137,10 @@ function buildPartnerProposal(members, existing, reviewed, issues) {
   const homes = new Map();
   const incoming = new Map();
   for (const member of byStart) {
-    const { legacyOid, slot } = member.source;
-    indexValue(homes, legacyOid, slot);
+    for (const { legacyOid, slot } of member.sourceRefs ?? [member.source]) {
+      if (!homes.has(legacyOid)) homes.set(legacyOid, []);
+      if (slot) homes.get(legacyOid).push(slot);
+    }
     for (const contact of member.contacts) if (!incoming.has(contact.typedKey)) incoming.set(contact.typedKey, contact.value);
   }
   for (const [legacyOid, slots] of homes) {
@@ -172,6 +175,163 @@ function buildPartnerProposal(members, existing, reviewed, issues) {
   const proposal = { key, existingPartnerId: existing?.partner.id ?? null, decision, homeLinks, selectedPositionSource,
     members: members.map(member => member.source), contactsToAddCount: contactsToAdd.length };
   return { proposal, plan: { key, existingPartnerId: proposal.existingPartnerId, newPartner, homeLinks, contactsToAdd } };
+}
+
+async function readCatalogue(institutional, transaction, referenceModels) {
+  const { Partner, PartnerContact } = referenceModels ?? await import('../models/index.js');
+  // Include restricted owners and contacts in the same snapshot as the rest of Preview.
+  const partners = await Partner.findAll({ attributes: ['id', ...nameFields, 'position', 'affiliation', 'dateOfStart', 'isRestricted'],
+    order: [['id', 'ASC']], limit: maxCataloguePartners + 1, raw: true, transaction });
+  if (partners.length > maxCataloguePartners) return null;
+  const contacts = await PartnerContact.findAll({ attributes: ['id', 'partnerId', 'type', 'content', 'isRestricted'],
+    order: [['id', 'ASC']], limit: maxCatalogueContacts + 1, raw: true, transaction });
+  if (contacts.length > maxCatalogueContacts) return null;
+  const byPartner = new Map();
+  for (const contact of contacts) indexValue(byPartner, contact.partnerId, contact);
+  return partners.map(partner => node(existingPartnerKey(partner.id), partner, byPartner.get(partner.id) ?? [], institutional));
+}
+
+function catalogueEvidence(existing, reviewedKeys) {
+  return existing.filter(entry => reviewedKeys.has(entry.key)).map(({ partner, contacts }) => ({
+    ...partner, contacts: contacts.map(({ typedKey, restricted }) => ({ typedKey, restricted }))
+      .sort((a, b) => order(a.typedKey, b.typedKey) || Number(a.restricted) - Number(b.restricted)),
+  }));
+}
+
+export async function resolvePreparedHomePartners(bytes, { transaction, referenceModels } = {}) {
+  if (!transaction) throw new TypeError('Home partner resolution requires a transaction.');
+  const parsed = parseHomesImportPackage(bytes);
+  const { homes, partners, relationships, separations } = parsed;
+  const { sourceRows: rows, institutionalContactKeys, homeContactOccurrences } = parsed.partnerResolution;
+  const issues = [];
+  const institutional = new Set(institutionalContactKeys);
+  const rowsById = new Map(rows.filter(row => row.legacyOid).map(row => [row.legacyOid, row]));
+  const partnersById = new Map();
+  const links = new Map();
+  for (const partner of partners) {
+    if (partnersById.has(partner.id)) issues.push(issue('DUPLICATE_PARTNER_ID', [], 'error', { field: 'partners' }));
+    partnersById.set(partner.id, partner);
+  }
+  for (const { homeId, partnerId } of relationships) {
+    const source = rowsById.get(homeId);
+    if (!source || !partnersById.has(partnerId)) {
+      issues.push(issue('INVALID_RELATIONSHIP', source ? [{ source }] : [], 'error', { field: 'relationships' }));
+      continue;
+    }
+    if (!links.has(partnerId)) links.set(partnerId, new Map());
+    const byHome = links.get(partnerId);
+    if (byHome.has(homeId)) issues.push(issue('INVALID_RELATIONSHIP', [{ source }], 'error', { field: 'relationships' }));
+    byHome.set(homeId, source);
+  }
+
+  const sources = [];
+  const reuse = new Map();
+  const reused = new Set();
+  for (const { id, partner, contacts, existingPartnerId } of partnersById.values()) {
+    const refs = [...(links.get(id)?.values() ?? [])].sort((a, b) => a.row - b.row);
+    if (!refs.length) {
+      issues.push(issue('PARTNER_WITHOUT_HOMES', [], 'error', { field: 'relationships' }));
+      continue;
+    }
+    const entry = node(id, partner, contacts, institutional, refs[0]);
+    entry.sourceRefs = refs;
+    sources.push(entry);
+    if (existingPartnerId === undefined) continue;
+    const target = existingPartnerKey(existingPartnerId);
+    if (reused.has(target)) issues.push(issue('DUPLICATE_REUSE', [entry], 'error', { requestedPartnerId: existingPartnerId }));
+    reused.add(target);
+    reuse.set(id, target);
+  }
+
+  const existing = sources.length ? await readCatalogue(institutional, transaction, referenceModels) : [];
+  const reviewedKeys = new Set(reused);
+  let results = [];
+  if (existing === null) {
+    issues.push(issue('WORKLOAD_LIMIT'));
+  } else {
+    const all = new Map([...sources, ...existing].map(entry => [entry.key, entry]));
+    const distinct = new Set();
+    const identity = key => reuse.get(key) ?? key;
+    for (const { partnerId, from } of separations) {
+      const other = 'partnerId' in from ? from.partnerId : existingPartnerKey(from.existingPartnerId);
+      const left = all.get(partnerId);
+      const right = all.get(other);
+      const key = partnerPairKey(identity(partnerId), identity(other));
+      if (!left?.source || !right || identity(partnerId) === identity(other) || distinct.has(key) ||
+          (!right.source && (right.partner.isRestricted !== false ||
+            (!hasSameContact(left, right) && !compareNames(left.names, right.names).relevant)))) {
+        issues.push(issue('DISTINCT_DECISION_STALE', [left, right].filter(Boolean), 'error', { field: 'separations' }));
+        continue;
+      }
+      distinct.add(key);
+      if (!right.source) reviewedKeys.add(other);
+      issues.push(issue('REVIEWED_IDENTITIES_KEPT_SEPARATE', [left, right], 'warning', { field: 'separations' }));
+    }
+    let remaining = maxIdentityComparisons;
+    const candidates = pairCandidates(sources, all, () => remaining-- > 0);
+    if (!candidates) {
+      issues.push(issue('WORKLOAD_LIMIT'));
+    } else {
+      for (const [left, right] of candidates.pairs.values()) {
+        const names = compareNames(left.names, right.names);
+        const sharedContact = hasSameContact(left, right);
+        if ((!names.relevant && !sharedContact) || identity(left.key) === identity(right.key)) continue;
+        const target = !right.source ? right : !left.source ? left : null;
+        if (target) {
+          reviewedKeys.add(target.key);
+          const source = target === right ? left : right;
+          const restricted = [...source.keys].some(key => target.keys.has(key) && !target.activeKeys.has(key));
+          if (target.partner.isRestricted !== false || restricted) {
+            issues.push(issue(restricted ? 'RESTRICTED_CONTACT' : 'RESTRICTED_PARTNER', [left, right]));
+            continue;
+          }
+        }
+        if (distinct.has(partnerPairKey(identity(left.key), identity(right.key)))) continue;
+        if (!target && sharedContact && !names.compatible && !names.relevant) {
+          issues.push(issue('SHARED_CONTACT_SEPARATE_NAMES', [left, right], 'warning'));
+        } else {
+          issues.push(issue(sharedContact ? 'IDENTITY_REVIEW_REQUIRED' : 'NAME_WITHOUT_CONTACT', [left, right]));
+        }
+      }
+      results = sources.flatMap(source => {
+        const targetKey = reuse.get(source.key);
+        const target = all.get(targetKey);
+        if (targetKey && !target) {
+          issues.push(issue('RESOLUTION_TARGET_MISSING', [source], 'error', {
+            requestedPartnerId: partnersById.get(source.key).existingPartnerId,
+          }));
+          return [];
+        }
+        if (target) {
+          const names = compareNames(source.names, target.names);
+          if (target.partner.isRestricted !== false) {
+            issues.push(issue('RESTRICTED_PARTNER', [source, target]));
+            return [];
+          }
+          if (!names.compatible || (!names.relevant && !hasSameContact(source, target))) {
+            issues.push(issue('REVIEWED_NAME_CONFLICT', [source, target]));
+            return [];
+          }
+        }
+        return [buildPartnerProposal([source], target, Boolean(target), issues)];
+      });
+    }
+  }
+  const blocked = !parsed.summary.sourceValid || issues.some(entry => entry.severity === 'error');
+  const blockedRows = new Set([
+    ...issues.filter(entry => entry.severity === 'error').flatMap(entry => entry.members.map(member => member.row)),
+    ...parsed.summary.blockingErrors.flatMap(entry => entry.row ?? []),
+  ]);
+  const proposals = results.map(({ proposal }) => ({ ...proposal,
+    needsReview: proposal.members.some(member => blockedRows.has(member.row)) }));
+  const plans = results.map(({ plan }) => plan);
+  return {
+    summary: { source: parsed.summary, blocked, issues, proposals, sourceSlots: partners.length },
+    plan: blocked ? null : { homes, partners: plans },
+    review: { rows, homes, partners: plans, geographicDrafts: parsed.diagnostics.geographicDrafts, homeContactOccurrences,
+      partnerChecked: Boolean(sources.length && existing && !issues.some(entry => entry.code === 'HOMES_PARTNERS.WORKLOAD_LIMIT')),
+      existingPartners: catalogueEvidence(existing ?? [], reviewedKeys) },
+  };
 }
 
 function resolveCandidates(input, sources, existing, issues) {
@@ -305,20 +465,11 @@ export async function resolveHomePartners(sourceBytes, { transaction, resolution
   let existing = [];
   let partnerChecked = !issues.length && Boolean(sources.length || input.groups.size || input.distinct.size);
   if (partnerChecked) {
-    const { Partner, PartnerContact } = referenceModels ?? await import('../models/index.js');
-    // Normalize stored spellings in JS, including restricted owners and contacts, in one snapshot.
-    const partners = await Partner.findAll({ attributes: ['id', ...nameFields, 'position', 'affiliation', 'dateOfStart', 'isRestricted'],
-      order: [['id', 'ASC']], limit: maxCataloguePartners + 1, raw: true, transaction });
-    const contacts = partners.length <= maxCataloguePartners
-      ? await PartnerContact.findAll({ attributes: ['id', 'partnerId', 'type', 'content', 'isRestricted'],
-        order: [['id', 'ASC']], limit: maxCatalogueContacts + 1, raw: true, transaction })
-      : [];
-    if (partners.length > maxCataloguePartners || contacts.length > maxCatalogueContacts) {
+    const catalogue = await readCatalogue(institutional, transaction, referenceModels);
+    if (!catalogue) {
       issues.push(issue('WORKLOAD_LIMIT'));
     } else {
-      const byPartner = new Map();
-      for (const contact of contacts) indexValue(byPartner, contact.partnerId, contact);
-      existing = partners.map(partner => node(existingPartnerKey(partner.id), partner, byPartner.get(partner.id) ?? [], institutional));
+      existing = catalogue;
       results = resolveCandidates(input, sources, existing, issues);
     }
     if (issues.some(entry => entry.code === 'HOMES_PARTNERS.WORKLOAD_LIMIT')) partnerChecked = false;
@@ -347,10 +498,7 @@ export async function resolveHomePartners(sourceBytes, { transaction, resolution
     ...(includeReview && { review: {
       rows: source.partnerResolution.sourceRows, geographicDrafts: source.diagnostics.geographicDrafts, homes, partners: partnerPlans,
       homeContactOccurrences: source.partnerResolution.homeContactOccurrences, partnerChecked,
-      existingPartners: existing.filter(entry => reviewedKeys.has(entry.key)).map(({ partner, contacts }) => ({
-        ...partner, contacts: contacts.map(({ typedKey, restricted }) => ({ typedKey, restricted }))
-          .sort((a, b) => order(a.typedKey, b.typedKey) || Number(a.restricted) - Number(b.restricted)),
-      })),
+      existingPartners: catalogueEvidence(existing, reviewedKeys),
     } }),
   };
 }

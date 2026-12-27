@@ -81,9 +81,7 @@ export function buildHomesPreview({ summary, review }, geography, databaseIssues
   const warning = issues.filter(entry => entry.severity === 'warning');
   const affectedRows = new Set(blocking.flatMap(entry => entry.members?.map(member => member.row) ?? (entry.row ? [entry.row] : [])));
   const fileBlocked = blocking.some(entry => entry.members ? !entry.members.length : !entry.row);
-  const databaseFailed = databaseIssues.some(entry => entry.severity === 'error' &&
-    !['HOMES_PARTNERS.INVALID_RESOLUTION_INPUT', 'HOMES_PARTNERS.RESOLUTION_SOURCE_MISMATCH',
-      'HOMES_PARTNERS.NAME_CLASSIFICATION_STALE', 'HOMES_PARTNERS.OVERLAPPING_RESOLUTIONS'].includes(entry.code));
+  const databaseFailed = databaseIssues.some(entry => entry.severity === 'error');
   const resolved = new Map(geography.resolved.map(entry => [entry.row, entry]));
   const unresolved = new Map(geography.unresolved.map(entry => [entry.row, entry]));
   const references = new Map(geography.renderingReferences.map(entry => [entry.legacyOid, entry]));

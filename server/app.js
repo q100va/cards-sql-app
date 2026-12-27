@@ -34,7 +34,6 @@ import { commitUsersImportRoute, previewUsersImportRoute, receiptUsersImportRout
 import { commitHomesImportRoute, previewHomesImportRoute, receiptHomesImportRoute } from './routes/homes-import-api.js';
 import { commitSeniorsImportRoute, previewSeniorsImportRoute, receiptSeniorsImportRoute } from './routes/seniors-import-api.js';
 import { commitVolunteersImportRoute, previewVolunteersImportRoute, receiptVolunteersImportRoute } from './routes/volunteers-import-api.js';
-import { guardHomesMaintenance } from './import/homes-access.js';
 import HomesApi from './routes/homes-api.js';
 import SeniorsApi from './routes/seniors-api.js';
 import PartnersApi from './routes/partners-api.js';
@@ -130,7 +129,6 @@ app.post(VOLUNTEERS_IMPORT_PREVIEW_PATH, previewVolunteersImportRoute);
 app.post(VOLUNTEERS_IMPORT_COMMIT_PATH, commitVolunteersImportRoute);
 app.post(VOLUNTEERS_IMPORT_RECEIPT_PATH, receiptVolunteersImportRoute);
 app.use((req, res, next) => isPrivateImportRequest(req) ? notFound(req, res, next) : next());
-app.use(['/api/homes', '/api/partners', '/api/seniors', '/api/toponyms'], guardHomesMaintenance);
 
 // Client logs use a smaller payload limit than regular API requests.
 app.use(

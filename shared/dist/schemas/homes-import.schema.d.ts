@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PARTNER_AFFILIATION } from '../constants/partners.js';
 import { type HomesImportContactType } from '../import/homes-import-contacts.js';
 import { type PartnerNameIssue } from '../import/homes-import-partners.js';
 declare const slots: readonly [1, 2];
@@ -180,7 +181,7 @@ declare function mapPartner(source: LegacyHome, slot: Slot, earliest: Date | und
         patronymic: string | null;
         lastName: string | null;
         position: string;
-        affiliation: 1 | 2;
+        affiliation: typeof PARTNER_AFFILIATION.VOLUNTEER_COORDINATOR | typeof PARTNER_AFFILIATION.HOME_REPRESENTATIVE;
     };
     contacts: ImportContact[];
 } | null;
@@ -196,22 +197,6 @@ declare function mapPostalDraft(source: z.output<typeof postalDraftSourceSchema>
     locality: string;
 };
 declare function mapHomeSource(source: LegacyHome, dates: Date[], issue: RowIssue, surnameClassifications: ReadonlySet<string>, contactOccurrences: string[]): {
-    legacyOid: string;
-    home: {
-        homeName: string;
-        officialName: string;
-        noAddress: boolean;
-        specialHome: boolean;
-        acceptableForSchool: boolean;
-        comment: string | null;
-        infoNote: string | null;
-        dateOfStart: Date;
-        isRestricted: boolean;
-        causeOfRestriction: string | null;
-        dateOfRestriction: Date | null;
-        isClose: false;
-        dateOfClose: null;
-    } | null;
     address: {
         isRestricted: false;
         isRecoverable: true;
@@ -226,11 +211,6 @@ declare function mapHomeSource(source: LegacyHome, dates: Date[], issue: RowIssu
     homeContacts: ImportContact[];
     outdatedNames: {
         officialName: string;
-    }[];
-    updateDates: {
-        date: Date;
-        userId: number;
-        isLatest: boolean;
     }[];
     partners: {
         legacyOid: string;
@@ -251,7 +231,7 @@ declare function mapHomeSource(source: LegacyHome, dates: Date[], issue: RowIssu
             patronymic: string | null;
             lastName: string | null;
             position: string;
-            affiliation: 1 | 2;
+            affiliation: typeof PARTNER_AFFILIATION.VOLUNTEER_COORDINATOR | typeof PARTNER_AFFILIATION.HOME_REPRESENTATIVE;
         };
         contacts: ImportContact[];
     }[];
@@ -261,6 +241,27 @@ declare function mapHomeSource(source: LegacyHome, dates: Date[], issue: RowIssu
         isRestricted: false;
         isRecoverable: true;
     }[];
+    home: {
+        homeName: string;
+        officialName: string;
+        noAddress: boolean;
+        specialHome: boolean;
+        acceptableForSchool: boolean;
+        comment: string | null;
+        infoNote: string | null;
+        dateOfStart: Date;
+        isRestricted: boolean;
+        causeOfRestriction: string | null;
+        dateOfRestriction: Date | null;
+        isClose: false;
+        dateOfClose: null;
+    } | null;
+    updateDates: {
+        date: Date;
+        userId: number;
+        isLatest: boolean;
+    }[];
+    legacyOid: string;
 };
 type HomeDraft = ReturnType<typeof mapHomeSource>;
 type MappedImportHome = HomeDraft & {
@@ -288,6 +289,202 @@ interface HomesImportLimits {
     maxDepth: number;
 }
 export declare const defaultHomesImportLimits: Readonly<HomesImportLimits>;
+export declare const homesImportPackageSchema: z.ZodObject<{
+    version: z.ZodLiteral<1>;
+    relationships: z.ZodArray<z.ZodObject<{
+        homeId: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+        partnerId: z.ZodString;
+    }, z.core.$strict>>;
+    separations: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        partnerId: z.ZodString;
+        from: z.ZodUnion<readonly [z.ZodObject<{
+            partnerId: z.ZodString;
+        }, z.core.$strict>, z.ZodObject<{
+            existingPartnerId: z.ZodNumber;
+        }, z.core.$strict>]>;
+    }, z.core.$strict>>>;
+    homes: z.ZodArray<z.ZodObject<{
+        homeName: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+        officialName: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+        noAddress: z.ZodBoolean;
+        specialHome: z.ZodBoolean;
+        acceptableForSchool: z.ZodBoolean;
+        comment: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
+        infoNote: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
+        isActive: z.ZodBoolean;
+        id: z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>;
+        address: z.ZodObject<{
+            countryId: z.ZodOptional<z.ZodLiteral<19 | 143>>;
+            region: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+            district: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+            locality: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+            postalCode: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+            postalName: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+            postalAddressPart: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>, z.ZodTransform<string | null, string | null | undefined>>;
+        }, z.core.$strict>;
+        contacts: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            type: z.ZodEnum<{
+                email: "email";
+                phoneNumber: "phoneNumber";
+                vKontakte: "vKontakte";
+                instagram: "instagram";
+                website: "website";
+                otherContact: "otherContact";
+            }>;
+            content: z.ZodString;
+        }, z.core.$strict>>>;
+        outdatedNames: z.ZodDefault<z.ZodArray<z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>>>;
+        updateDates: z.ZodArray<z.ZodISODateTime>;
+    }, z.core.$strict>>;
+    partners: z.ZodArray<z.ZodObject<{
+        id: z.ZodString;
+        existingPartnerId: z.ZodOptional<z.ZodNumber>;
+        firstName: z.ZodString;
+        lastName: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | null, string | null | undefined>>;
+        patronymic: z.ZodPipe<z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodTransform<string | null, string | null | undefined>>;
+        position: z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<string, string>>, z.ZodString>;
+        affiliation: z.ZodLiteral<1 | 2>;
+        dateOfStart: z.ZodISODateTime;
+        contacts: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            type: z.ZodEnum<{
+                email: "email";
+                phoneNumber: "phoneNumber";
+                whatsApp: "whatsApp";
+                telegramNickname: "telegramNickname";
+                telegramId: "telegramId";
+                telegramPhoneNumber: "telegramPhoneNumber";
+                vKontakte: "vKontakte";
+                instagram: "instagram";
+                facebook: "facebook";
+                website: "website";
+                otherContact: "otherContact";
+            }>;
+            content: z.ZodString;
+        }, z.core.$strict>>>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type HomesImportPackage = z.input<typeof homesImportPackageSchema>;
+export declare function parseHomesImportPackage(input: string | Uint8Array): {
+    homes: never[];
+    partners: never[];
+    relationships: never[];
+    separations: never[];
+    summary: {
+        sourceValid: boolean;
+        totalRecords: number | null;
+        eligibleRecords: number;
+        validRecords: number;
+        invalidRecords: number;
+        excluded: SourceRef[];
+        epochAffectedHomes: SourceRef[];
+        epochOnlyHomes: SourceRef[];
+        blockingErrors: Issue[];
+        warnings: Issue[];
+    };
+    diagnostics: {
+        geographicDrafts: GeographicDraft[];
+        partnerIdentityConflicts: IdentityConflict[];
+    };
+    partnerResolution: {
+        partnerDrafts: CandidateSource[];
+        institutionalContactKeys: string[];
+        homeDrafts: MappedImportHome[];
+        sourceRows: SourceRef[];
+        homeContactOccurrences: Map<string, string[]>;
+    };
+    mappedHomes: null;
+} | {
+    summary: {
+        sourceValid: boolean;
+        eligibleRecords: number;
+        validRecords: number;
+        invalidRecords: number;
+        blockingErrors: Issue[];
+        warnings: Issue[];
+        totalRecords: number | null;
+        excluded: SourceRef[];
+        epochAffectedHomes: SourceRef[];
+        epochOnlyHomes: SourceRef[];
+    };
+    diagnostics: {
+        geographicDrafts: GeographicDraft[];
+        partnerIdentityConflicts: IdentityConflict[];
+    };
+    partnerResolution: {
+        institutionalContactKeys: string[];
+        partnerDrafts: CandidateSource[];
+        homeDrafts: MappedImportHome[];
+        sourceRows: SourceRef[];
+        homeContactOccurrences: Map<string, string[]>;
+    };
+    homes: {
+        home: {
+            homeName: string;
+            officialName: string;
+            noAddress: boolean;
+            specialHome: boolean;
+            acceptableForSchool: boolean;
+            comment: string | null;
+            infoNote: string | null;
+            dateOfStart: Date;
+            isRestricted: boolean;
+            causeOfRestriction: string | null;
+            dateOfRestriction: Date | null;
+            isClose: false;
+            dateOfClose: null;
+        };
+        legacyOid: string;
+        address: {
+            isRestricted: false;
+            isRecoverable: true;
+            countryId: 19 | 143;
+            postalCode: string;
+            postalAddressPart: string | null;
+            postalName: string;
+            region: string;
+            district: string;
+            locality: string;
+        };
+        homeContacts: ImportContact[];
+        outdatedNames: {
+            officialName: string;
+        }[];
+        updateDates: {
+            date: Date;
+            userId: number;
+            isLatest: boolean;
+        }[];
+    }[];
+    partners: {
+        id: string;
+        existingPartnerId: number | undefined;
+        contacts: ImportContact[];
+        partner: {
+            dateOfStart: Date;
+            comment: null;
+            isRestricted: boolean;
+            causeOfRestriction: null;
+            dateOfRestriction: null;
+            firstName: string;
+            lastName: string | null;
+            patronymic: string | null;
+            position: string;
+            affiliation: 1 | 2;
+        };
+    }[];
+    relationships: {
+        homeId: string;
+        partnerId: string;
+    }[];
+    separations: {
+        partnerId: string;
+        from: {
+            partnerId: string;
+        } | {
+            existingPartnerId: number;
+        };
+    }[];
+};
 /** Report only summary. Mapped records contain contact values. */
 export declare function parseHomesImportSource(input: string | Uint8Array, overrides?: Partial<HomesImportLimits>): {
     summary: {

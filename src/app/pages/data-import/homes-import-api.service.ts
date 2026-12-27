@@ -3,16 +3,13 @@ import { inject, Injectable } from '@angular/core';
 import type { z } from 'zod';
 import { homesImportCommitResponseSchema, homesImportReceiptResponseSchema } from '../../../../shared/schemas/homes-import-commit.schema';
 import { homesImportPreviewResponseSchema, type HomesImportPreviewResponse } from '../../../../shared/schemas/homes-import-preview.schema';
-import { catalogueImportErrors, privateImportPost, type ImportErrors } from './private-import-http';
+import { catalogueImportErrors, privateImportPost } from './private-import-http';
 
 export type HomesImportPreview = HomesImportPreviewResponse['data'];
 export type HomesImportResult = z.infer<typeof homesImportReceiptResponseSchema>['data'];
 export type HomesPreviewOffsets = { homeOffset: number; partnerOffset: number; issueOffset: number };
 
-const errors: ImportErrors = {
-  ...catalogueImportErrors('HOMES_IMPORT'),
-  'ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE': { status: 503, message: 'RESOLUTIONS_UNAVAILABLE', refresh: true },
-};
+const errors = catalogueImportErrors('HOMES_IMPORT');
 
 @Injectable({ providedIn: 'root' })
 export class HomesImportApi {

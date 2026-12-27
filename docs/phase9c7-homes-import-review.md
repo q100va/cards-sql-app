@@ -1,5 +1,7 @@
 # Phase 9C.7 — Homes and Partners integration and security review
 
+> Historical record of the legacy workflow. Paths and settings below identify the earlier evidence. Use the [current production checklist](homes-partners-production-import-checklist.md) for the single-file importer.
+
 **Status** · Accepted, including the receipt-only architecture and its duplicate-detection limitation. This review covers Preview, Commit and receipt recovery. [Import specification](phase9c-homes-partners-import-plan.md) · [Rehearsal evidence](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal) · [OpenAPI contract](api/openapi.json)
 
 ## Findings and fixes

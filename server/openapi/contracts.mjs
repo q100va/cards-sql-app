@@ -23,16 +23,17 @@ const named = { id, name: string };
 const namedList = array(object(named));
 const restrictedNames = array(object({ ...named, isRestricted: boolean }));
 const faults = (status, ...codes) => ({ [status]: codes });
+const catalogueWrite = { errors: faults(503, 'ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE') };
 
-const owner = (singular, plural) => ({
-  [`POST create-${singular}`]: { wire: data(string, 'SUCCESS.CREATED'), description: 'Creates the record and associated data atomically.' },
-  [`POST update-${singular}`]: { wire: data(schema(singular, `${singular}Schema`), 'SUCCESS.UPDATED'), description: 'Applies the supplied edit, history, contact and address changes atomically. Server-side rules validate related records and restriction transitions.' },
+const owner = (singular, plural, write = {}) => ({
+  [`POST create-${singular}`]: { ...write, wire: data(string, 'SUCCESS.CREATED'), description: 'Creates the record and associated data atomically.' },
+  [`POST update-${singular}`]: { ...write, wire: data(schema(singular, `${singular}Schema`), 'SUCCESS.UPDATED'), description: 'Applies the supplied edit, history, contact and address changes atomically. Server-side rules validate related records and restriction transitions.' },
   [`POST get-${plural}`]: { wire: data(schema(singular, `${plural}Schema`), false), description: 'Returns a filtered, sorted and paginated list. Limited grants constrain the visible data according to the route’s policy.' },
   [`GET get-${singular}-by-id/{id}`]: { wire: data(schema(singular, `${singular}Schema`), false) },
   [`GET check-${singular}-before-delete/{id}`]: { wire: data(count), description: 'Returns a dependency count. A nonzero count can carry an application code with HTTP 200.' },
-  [`DELETE delete-${singular}/{id}`]: { wire: deleted, description: 'Deletes the record subject to dependency and protection checks.' },
-  [`PATCH block-${singular}`]: { wire: changed },
-  [`PATCH unblock-${singular}`]: { wire: changed },
+  [`DELETE delete-${singular}/{id}`]: { ...write, wire: deleted, description: 'Deletes the record subject to dependency and protection checks.' },
+  [`PATCH block-${singular}`]: { ...write, wire: changed },
+  [`PATCH unblock-${singular}`]: { ...write, wire: changed },
 });
 
 const homeShort = { ...named, fullPostalAddress: nullable(string), countryId: nullable(id), regionId: nullable(id), districtId: nullable(id), localityId: nullable(id) };
@@ -64,9 +65,8 @@ const upload = { required: true, description: 'Send the original UTF-8 JSON byte
   'x-max-upload-bytes': defaultUsersImportLimits.maxBytes, 'x-max-json-depth': defaultUsersImportLimits.maxDepth };
 const importAuth = { auth: 'requireAuth', permissions: importGrants, administrator: true, noStore: true };
 const homesAuth = { ...importAuth, permissions: permission('IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER') };
-const homesUpload = { required: true, description: 'The original UTF-8 JSON bytes of the approved source. The server verifies the matching v2 partner resolutions against its configured SHA-256.',
-  content: { 'application/json': { schema: { ...array(input('homes-import', 'legacyHomeSourceSchema')), minItems: 1,
-    maxItems: defaultHomesImportLimits.maxRecords } } },
+const homesUpload = { required: true, description: 'The original UTF-8 bytes of one prepared version 1 JSON package. It contains homes, partner identities, relationships and separations. The server hashes the upload and checks all existing partner IDs against the target catalogue.',
+  content: { 'application/json': { schema: input('homes-import', 'homesImportPackageSchema') } },
   'x-max-upload-bytes': defaultHomesImportLimits.maxBytes, 'x-max-json-depth': defaultHomesImportLimits.maxDepth };
 const homesCommit = schema('homes-import-commit', 'homesImportCommitResponseSchema');
 const homesRecoveryErrors = { 400: ['ERRORS.HOMES_IMPORT.INVALID_IDEMPOTENCY_KEY'], 404: ['ERRORS.HOMES_IMPORT.RECEIPT_NOT_FOUND'],
@@ -138,7 +138,7 @@ export const contracts = {
       description: 'Resets another eligible account, revokes its sessions and issues a temporary password once. Self-reset and targets with effective reset authority are prohibited. A fresh sign-in requires password replacement.' },
   },
   homes: {
-    ...owner('home', 'homes'),
+    ...owner('home', 'homes', catalogueWrite),
     'GET check-home-name': { wire: data(boolean) },
     'GET get-list-of-active-homes': { wire: data(array(object({ ...homeShort, noAddress: boolean, specialHome: boolean, acceptableForSchool: boolean })), false), description: 'Returns open, unrestricted homes with a current address for selection.' },
     'GET get-list-of-potential-homes': { wire: data(array(object({ ...homeShort, ...homeState, homeStatus: integer })), false), description: 'Returns open candidate homes with status and a current address.' },
@@ -146,17 +146,17 @@ export const contracts = {
     'GET get-home-groups': { wire: data(schema('home', 'regionWithHomesSchema'), false), description: 'Groups open, unrestricted homes with an active address by region.' },
   },
   seniors: {
-    ...owner('senior', 'seniors'),
+    ...owner('senior', 'seniors', catalogueWrite),
     'POST check-senior-data': { wire: data(schema('common', 'duplicatesSchema')) },
     'GET get-list-of-seniors/{id}': { wire: data(namedList, false), description: 'Returns seniors without an exit date for the specified home ID.' },
     'GET get-seniors-for-occasion/{occasionId}/{homeId}': { params: object({ occasionId: id, homeId: id }), wire: data(schema('recipient', 'recipientsShortSchema'), false), description: 'Returns potential recipients for the occasion and home.' },
     'POST compare-seniors-lists': { request: object({ newList: array(input('senior', 'seniorPreSchema')), homeName: { ...string, minLength: 1 }, commentsMode: boolean, chosenMonths: array({ type: 'number' }) }),
       wire: data(schema('senior', 'differencesResponseSchema'), 'SUCCESS.DATA_CHECKED'), description: `${ordinaryUpload} Compares the submitted residents with current records without applying changes.` },
-    'POST update-seniors-list': { wire: data(object({ createdCount: count, removedCount: count, updatedCount: count }), 'SUCCESS.UPDATED'),
+    'POST update-seniors-list': { ...catalogueWrite, wire: data(object({ createdCount: count, removedCount: count, updatedCount: count }), 'SUCCESS.UPDATED'),
       description: `${ordinaryUpload} Applies the reviewed comparison atomically. Existing exit timestamps are preserved by the existing bulk update rules.` },
   },
   partners: {
-    ...owner('partner', 'partners'),
+    ...owner('partner', 'partners', catalogueWrite),
     'POST check-partner-data': { wire: data(schema('common', 'duplicatesSchema')) },
     'GET get-list-of-active-partners': { wire: data(namedList, false), description: 'Returns unrestricted partner choices for home management.' },
     'GET get-list-of-partners': { wire: data(restrictedNames, false), description: 'Returns partner choices and restriction markers for home management.' },
@@ -207,14 +207,14 @@ export const contracts = {
   },
   toponyms: {
     'GET check-toponym-name': { wire: data(boolean) },
-    'POST create-toponym': { wire: data(schema('toponym', 'toponymSchema'), 'SUCCESS.CREATED') },
-    'POST update-toponym': { wire: data(schema('toponym', 'toponymSchema'), 'SUCCESS.UPDATED') },
+    'POST create-toponym': { ...catalogueWrite, wire: data(schema('toponym', 'toponymSchema'), 'SUCCESS.CREATED') },
+    'POST update-toponym': { ...catalogueWrite, wire: data(schema('toponym', 'toponymSchema'), 'SUCCESS.UPDATED') },
     'GET get-{type}-by-id/{id}': { wire: data(schema('toponym', 'toponymSchema'), false) },
     'GET get-toponyms-list': { wire: data(schema('toponym', 'toponymNamesListSchema'), false), description: 'Returns place names for the requested geographic type. Send ids as repeated query parameters.' },
     'GET toponyms': { wire: data(schema('toponym', 'toponymsSchema'), false), description: 'Returns paginated places. Allowed filter fields depend on typeOfToponym; the server checks the filter combinations.' },
     'GET check-toponym-before-delete': { wire: data(count), permissions: { mode: 'conditional', cases: [{ when: 'destroy=true', codes: ['DELETE_TOPONYM'] }, { when: 'destroy=false', codes: ['BLOCK_TOPONYM'] }] } },
-    'DELETE delete-toponym': { wire: deleted, permissions: { mode: 'conditional', cases: [{ when: 'destroy=true', codes: ['DELETE_TOPONYM'] }, { when: 'destroy=false', codes: ['BLOCK_TOPONYM'] }] }, description: 'Deletes or blocks the selected geographic record as indicated by destroy.' },
-    'POST populate-toponyms': { wire: data(count, 'SUCCESS.CREATED'), description: `${ordinaryUpload} Creates the submitted geographic records.` },
+    'DELETE delete-toponym': { ...catalogueWrite, wire: deleted, permissions: { mode: 'conditional', cases: [{ when: 'destroy=true', codes: ['DELETE_TOPONYM'] }, { when: 'destroy=false', codes: ['BLOCK_TOPONYM'] }] }, description: 'Deletes or blocks the selected geographic record as indicated by destroy.' },
+    'POST populate-toponyms': { ...catalogueWrite, wire: data(count, 'SUCCESS.CREATED'), description: `${ordinaryUpload} Creates the submitted geographic records.` },
   },
   reports: {
     'POST get-report': { wire: data(schema('report', 'reportSchema'), false), permissions: { mode: 'conditional', cases: [
@@ -257,20 +257,20 @@ export const contracts = {
       errors: { 400: ['ERRORS.HOMES_IMPORT.INVALID_UPLOAD', 'ERRORS.HOMES_IMPORT.INVALID_UTF8'], 403: ['ERRORS.HOMES_IMPORT.DISABLED'],
         413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.HOMES_IMPORT.UNSUPPORTED_MEDIA'], 422: ['ERRORS.VALIDATION'],
         429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.HOMES_IMPORT.PREVIEW_FAILED'],
-        503: ['ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE', 'ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE'] },
+        503: ['ERRORS.HOMES_IMPORT.CONFIRMATION_UNAVAILABLE'] },
       description: 'Read-only Homes and Partners proposal. Requires HOMES_IMPORT_ENABLED=true and a current canonical Administrator. Accepts at most 2 MiB, 1000 records and 16 JSON container levels. HTTP 200 includes applicable source, geography and identity findings with paginated details and whole-batch totals. X-Lang selects English or Russian explanations. Confirmation is available for 15 minutes for a nonempty, unblocked proposal. Paging and language do not change the reviewed-state digest.',
     },
     'POST commit': { ...homesAuth, body: homesUpload,
       headers: [uploadEncoding, importKey, header('Import-Confirmation', string, 'Required for a new write. A committed identical request can replay without a token.')],
       responses: { 200: json(homesCommit), 201: json(homesCommit) },
       errors: { 400: ['ERRORS.HOMES_IMPORT.INVALID_UPLOAD', 'ERRORS.HOMES_IMPORT.INVALID_UTF8', 'ERRORS.HOMES_IMPORT.INVALID_CONFIRMATION', ...homesRecoveryErrors[400]],
-        403: ['ERRORS.HOMES_IMPORT.DISABLED', 'ERRORS.HOMES_IMPORT.MAINTENANCE_REQUIRED'],
+        403: ['ERRORS.HOMES_IMPORT.DISABLED'],
         409: ['ERRORS.HOMES_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.HOMES_IMPORT.CONFIRMATION_EXPIRED', 'ERRORS.HOMES_IMPORT.STALE_PREVIEW',
           'ERRORS.HOMES_IMPORT.BUSY', 'ERRORS.HOMES_IMPORT.ALREADY_IMPORTED'],
         413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.HOMES_IMPORT.UNSUPPORTED_MEDIA'], 429: homesRecoveryErrors[429],
-        500: ['ERRORS.HOMES_IMPORT.COMMIT_FAILED'], 503: [...homesRecoveryErrors[503], 'ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE',
+        500: ['ERRORS.HOMES_IMPORT.COMMIT_FAILED'], 503: [...homesRecoveryErrors[503],
           'ERRORS.HOMES_IMPORT.TIMED_OUT', 'ERRORS.HOMES_IMPORT.OUTCOME_UNCERTAIN'] },
-      description: 'A new commit requires both HOMES_IMPORT_ENABLED=true and HOMES_IMPORT_MAINTENANCE=true. Submit the exact previewed bytes under the same administrator session and a new opaque idempotency key. Atomically writes the graph, search projections, audit event and receipt. HTTP 201 means a new commit. HTTP 200 returns the existing receipt and counts for an identical retry. Use receipt recovery if the outcome is uncertain.' },
+      description: 'A new commit requires HOMES_IMPORT_ENABLED=true. The bounded PostgreSQL transaction fences affected writes automatically and revalidates the proposal before atomically writing the graph, search projections, audit event and receipt. Submit the exact previewed bytes under the same administrator session and a new opaque idempotency key. HTTP 201 means a new commit. HTTP 200 returns the existing receipt and counts for an identical retry. Use receipt recovery if the outcome is uncertain.' },
     'POST receipt': { ...homesAuth, headers: [importKey], wire: schema('homes-import-commit', 'homesImportReceiptResponseSchema'),
       errors: { ...emptyHomesRecoveryErrors, 500: ['ERRORS.HOMES_IMPORT.RECEIPT_FAILED'] },
       description: 'Send an empty body. Retrieve receipt metadata and counts for this actor and key. If no receipt is visible, an in-flight request may still complete. Recovery remains available after the migration window closes.' },

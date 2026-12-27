@@ -100,8 +100,14 @@ test('documents the private Homes preview and commit uploads and protected recei
   assert.deepEqual(preview['x-permissions'].codes, ['IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER']);
   assert.equal(preview.requestBody['x-max-upload-bytes'], 2097152);
   assert.equal(preview.requestBody['x-max-json-depth'], 16);
-  assert.equal(preview.requestBody.content['application/json'].schema.maxItems, 1000);
-  const countryId = document.components.schemas['homes-import.legacyHomeSourceSchema.input'].properties.countryId;
+  const packageName = 'homes-import.homesImportPackageSchema.input';
+  assert.equal(preview.requestBody.content['application/json'].schema.$ref, '#/components/schemas/' + packageName);
+  const upload = document.components.schemas[packageName];
+  assert.equal(upload.properties.version.const, 1);
+  assert.equal(upload.properties.homes.maxItems, 1000);
+  assert.deepEqual([...upload.required].sort(), ['homes', 'partners', 'relationships', 'version']);
+  assert.equal(upload.additionalProperties, false);
+  const countryId = upload.properties.homes.items.properties.address.properties.countryId;
   assert.deepEqual([...countryId.enum].sort((left, right) => left - right), [19, 143]);
   assert.deepEqual(preview.parameters.filter(parameter => parameter.in === 'query').map(parameter => parameter.name),
     ['homeOffset', 'partnerOffset', 'issueOffset']);
@@ -109,6 +115,12 @@ test('documents the private Homes preview and commit uploads and protected recei
   assert.equal(preview.responses[422].content['application/json'].schema.$ref, '#/components/schemas/PrivateError');
   const commit = document.paths['/api/homes/import/commit'].post;
   assert.deepEqual(commit.requestBody, preview.requestBody);
+  assert.ok(commit.responses[403]['x-error-codes'].includes('ERRORS.HOMES_IMPORT.DISABLED'));
+  assert.ok(!commit.responses[403]['x-error-codes'].includes('ERRORS.HOMES_IMPORT.MAINTENANCE_REQUIRED'));
+  assert.ok(commit.responses[409]['x-error-codes'].includes('ERRORS.HOMES_IMPORT.BUSY'));
+  for (const path of ['/api/homes/create-home', '/api/partners/create-partner', '/api/seniors/create-senior', '/api/toponyms/create-toponym']) {
+    assert.deepEqual(document.paths[path].post.responses[503]['x-error-codes'], ['ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE']);
+  }
   assert.equal(commit.responses[200].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, true);
   assert.equal(commit.responses[201].content['application/json'].schema.allOf[1].properties.data.properties.replayed.const, false);
   assert.deepEqual(Object.keys(document.paths).filter(path => path.startsWith('/api/homes/import/')).sort(),

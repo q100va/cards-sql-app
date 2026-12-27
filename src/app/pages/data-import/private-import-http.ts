@@ -11,7 +11,9 @@ export function catalogueImportErrors(namespace: 'HOMES_IMPORT' | 'SENIORS_IMPOR
   const prefix = `ERRORS.${namespace}.`;
   return {
     [prefix + 'DISABLED']: { status: 403, message: 'DISABLED', refresh: true },
-    [prefix + 'MAINTENANCE_REQUIRED']: { status: 403, message: 'MAINTENANCE_REQUIRED', refresh: true },
+    ...(namespace !== 'HOMES_IMPORT' && {
+      [prefix + 'MAINTENANCE_REQUIRED']: { status: 403, message: 'MAINTENANCE_REQUIRED', refresh: true },
+    }),
     [prefix + 'INVALID_CONFIRMATION']: { status: 400, message: 'FRESH_PREVIEW', refresh: true },
     [prefix + 'STALE_PREVIEW']: { status: 409, message: 'FRESH_PREVIEW', refresh: true },
     [prefix + 'CONFIRMATION_EXPIRED']: { status: 409, message: 'EXPIRED', refresh: true },

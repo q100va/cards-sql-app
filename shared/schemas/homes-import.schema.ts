@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PARTNER_AFFILIATION } from '../constants/partners.js';
 import {
   type ContactSource, type HomesImportContactType, contactValues, homeContactFields,
   importContactKey, normalizeImportContact, partnerContactFields,
@@ -221,12 +222,28 @@ function mapPostalDraft(source: z.output<typeof postalDraftSourceSchema>) {
 function mapHomeSource(source: LegacyHome, dates: Date[], issue: RowIssue, surnameClassifications: ReadonlySet<string>, contactOccurrences: string[]) {
   const legacyOid = source._id.$oid;
   const [earliest] = dates;
-  const latest = dates.at(-1);
   const homeContacts = homeFields.flatMap(field => mappedContacts(homeContactFields[field], source[field], field, issue, contactOccurrences));
   if (contactValues('otherContact', source.contact).some(Boolean)) issue(code.unmapped, 'contact');
 
   const partners = slots.map(slot => mapPartner(source, slot, earliest, issue,
     surnameClassifications.has(`${legacyOid}/${slot}`) ? 'lastName' : undefined)).filter(partner => partner !== null);
+  return {
+    legacyOid,
+    ...mapHomeDetails(source, dates),
+    address: mapPostalDraft(source),
+    homeContacts,
+    outdatedNames: source.oldName ? [{ officialName: source.oldName }] : [],
+    partners,
+    coordinations: partners.map(({ slot }) => ({
+      legacyOid, slot, isRestricted: false as const, isRecoverable: true as const,
+    })),
+  };
+}
+
+function mapHomeDetails(source: Pick<LegacyHome, 'homeName' | 'officialName' | 'isActive' | 'noAddress' |
+  'specialHome' | 'acceptableForSchool' | 'comment' | 'infoNote'>, dates: Date[]) {
+  const [earliest] = dates;
+  const latest = dates.at(-1);
   const home = earliest && latest ? {
     homeName: source.homeName,
     officialName: source.officialName,
@@ -243,16 +260,8 @@ function mapHomeSource(source: LegacyHome, dates: Date[], issue: RowIssue, surna
     dateOfClose: null,
   } : null;
   return {
-    legacyOid,
     home,
-    address: mapPostalDraft(source),
-    homeContacts,
-    outdatedNames: source.oldName ? [{ officialName: source.oldName }] : [],
     updateDates: dates.map(date => ({ date, userId: 1, isLatest: date === latest })),
-    partners,
-    coordinations: partners.map(({ slot }) => ({
-      legacyOid, slot, isRestricted: false as const, isRecoverable: true as const,
-    })),
   };
 }
 
@@ -263,7 +272,7 @@ type IdentityConflictReason = 'different_names' | 'incomplete_name' | 'conflicti
 type IdentityConflict = { reason: IdentityConflictReason; members: (SourceRef & { slot: Slot })[] };
 type GeographicDraft = SourceRef & { homeName: string; legacyOid: string; address: ReturnType<typeof mapPostalDraft> };
 
-function addDuplicateIssues(refs: SourceRef[], field: 'legacyOid' | 'homeName', issues: Issue[]) {
+function addDuplicateIssues(refs: SourceRef[], field: 'legacyOid' | 'homeName', issues: Issue[], idField = '_id.$oid') {
   const index = new Map<string, SourceRef[]>();
   for (const source of refs) {
     const raw = source[field];
@@ -276,7 +285,7 @@ function addDuplicateIssues(refs: SourceRef[], field: 'legacyOid' | 'homeName', 
   for (const group of index.values()) {
     if (group.length < 2) continue;
     for (const source of group) issues.push({
-      ...source, field: field === 'legacyOid' ? '_id.$oid' : field, severity: 'error',
+      ...source, field: field === 'legacyOid' ? idField : field, severity: 'error',
       code: field === 'legacyOid' ? code.duplicateOid : code.duplicateName,
     });
   }
@@ -362,6 +371,196 @@ function fileFailure(error: string, totalRecords: number | null = null) {
     partnerResolution: { partnerDrafts: [] as CandidateSource[], institutionalContactKeys: [] as string[],
       homeDrafts: [] as MappedImportHome[], sourceRows: [] as SourceRef[], homeContactOccurrences: new Map<string, string[]>() },
     mappedHomes: null,
+  };
+}
+
+const homeImportId = legacyObjectId.shape.$oid;
+const partnerImportId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
+const databasePartnerId = z.number().int().min(1).max(2147483647);
+const preparedDate = z.iso.datetime({ precision: 3 }).refine(value =>
+  !value.startsWith('0000') && value !== '1970-01-01T00:00:00.000Z', { error: code.invalidDate });
+const preparedAddress = z.strictObject(postalFields);
+const homeContactTypes = Object.values(homeContactFields);
+const partnerContactTypes = Object.values(partnerContactFields);
+const nameComponent = /^(?:\p{L}\.|[\p{L}\p{M}]+(?:[-\u2010\u2011'\u2019][\p{L}\p{M}]+)*)$/u;
+const preparedName = z.string().trim().normalize().max(50).regex(nameComponent);
+const contactLimit = 128;
+const homeContactList = z.array(z.strictObject({
+  type: z.enum(homeContactTypes), content: contactText,
+})).max(contactLimit * homeContactTypes.length).default([]);
+const partnerContactList = z.array(z.strictObject({
+  type: z.enum(partnerContactTypes), content: contactText,
+})).max(contactLimit * partnerContactTypes.length).default([]);
+
+const preparedHomeSchema = sourceFields.pick({
+  homeName: true, officialName: true, isActive: true, noAddress: true, specialHome: true,
+  acceptableForSchool: true, comment: true, infoNote: true,
+}).extend({
+  id: homeImportId,
+  address: preparedAddress,
+  contacts: homeContactList,
+  outdatedNames: z.array(requiredText(500)).max(maxHomeHistory).default([]),
+  updateDates: z.array(preparedDate).min(1).max(maxHomeHistory + 1),
+});
+
+const preparedPartnerSchema = z.strictObject({
+  id: partnerImportId,
+  existingPartnerId: databasePartnerId.optional(),
+  firstName: preparedName,
+  lastName: preparedName.nullish().transform(value => value ?? null),
+  patronymic: preparedName.nullish().transform(value => value ?? null),
+  position: requiredText(150),
+  affiliation: z.literal([PARTNER_AFFILIATION.VOLUNTEER_COORDINATOR, PARTNER_AFFILIATION.HOME_REPRESENTATIVE]),
+  dateOfStart: preparedDate,
+  contacts: partnerContactList,
+}).refine(partner => !partner.firstName.endsWith('.') || Boolean(partner.lastName || partner.patronymic), {
+  error: code.ambiguousPartner, path: ['firstName'],
+});
+
+const maxPreparedLinks = defaultHomesImportLimits.maxRecords * 2;
+const preparedEnvelope = z.strictObject({
+  version: z.literal(1),
+  homes: z.array(z.unknown()).min(1).max(defaultHomesImportLimits.maxRecords),
+  partners: z.array(z.unknown()).max(maxPreparedLinks),
+  relationships: z.array(z.strictObject({ homeId: homeImportId, partnerId: partnerImportId })).max(maxPreparedLinks),
+  separations: z.array(z.strictObject({
+    partnerId: partnerImportId,
+    from: z.union([z.strictObject({ partnerId: partnerImportId }), z.strictObject({ existingPartnerId: databasePartnerId })]),
+  })).max(10_000).default([]),
+});
+
+export const homesImportPackageSchema = preparedEnvelope.extend({
+  homes: z.array(preparedHomeSchema).min(1).max(defaultHomesImportLimits.maxRecords),
+  partners: z.array(preparedPartnerSchema).max(maxPreparedLinks),
+});
+export type HomesImportPackage = z.input<typeof homesImportPackageSchema>;
+
+function mapPreparedContacts(contacts: { type: HomesImportContactType; content: string }[], issue: RowIssue, occurrences?: string[]) {
+  const seen = new Set<string>();
+  const totals = new Map<HomesImportContactType, number>();
+  const mapped: ImportContact[] = [];
+  for (const [index, { type, content }] of contacts.entries()) {
+    const field = 'contacts.' + index;
+    const total = (totals.get(type) ?? 0) + 1;
+    totals.set(type, total);
+    if (total > contactLimit) {
+      issue(code.contactLength, field);
+      continue;
+    }
+    const result = normalizeImportContact(type, content);
+    if ('problem' in result) {
+      issue(contactProblems[result.problem], field);
+      continue;
+    }
+    const key = type + '/' + importContactKey(type, result.content);
+    if (seen.has(key)) issue(code.duplicateContact, field, 'warning');
+    else {
+      mapped.push({ type, content: result.content, isRestricted: false });
+      occurrences?.push(field);
+    }
+    seen.add(key);
+  }
+  return mapped;
+}
+
+function decodeHomesJson(input: string | Uint8Array, maxBytes: number) {
+  if (typeof input === 'string' ? input.length > maxBytes || new TextEncoder().encode(input).length > maxBytes : input.byteLength > maxBytes) {
+    return { error: 'IMPORT.FILE_TOO_LARGE' } as const;
+  }
+  let text: string;
+  try {
+    text = typeof input === 'string' ? input : new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(input);
+  } catch {
+    return { error: 'HOMES_IMPORT.INVALID_UTF8' } as const;
+  }
+  text = text.replace(/^\uFEFF/, '');
+  try {
+    return { text, source: JSON.parse(text) as unknown };
+  } catch {
+    return { error: 'IMPORT.INVALID_JSON' } as const;
+  }
+}
+
+export function parseHomesImportPackage(input: string | Uint8Array) {
+  const failed = (error: string, totalRecords: number | null = null) => ({
+    ...fileFailure(error, totalRecords), homes: [], partners: [], relationships: [], separations: [],
+  });
+  const { maxBytes, maxRecords, maxDepth } = defaultHomesImportLimits;
+  const decoded = decodeHomesJson(input, maxBytes);
+  if (decoded.error) return failed(decoded.error);
+  const structureIssue = inspectHomesImportJson(decoded.text, maxDepth);
+  if (structureIssue) return failed(structureIssue);
+  const rawHomes = (decoded.source as { homes?: unknown } | null)?.homes;
+  const count = Array.isArray(rawHomes) ? rawHomes.length : null;
+  if (!count && count !== null) return failed('IMPORT.EMPTY_ARRAY', count);
+  if (count !== null && count > maxRecords) return failed('IMPORT.RECORD_LIMIT', count);
+  const parsed = preparedEnvelope.safeParse(decoded.source);
+  if (!parsed.success) return failed('HOMES_IMPORT.INVALID_PACKAGE', count);
+
+  const { summary, diagnostics, partnerResolution } = fileFailure('HOMES_IMPORT.INVALID_PACKAGE', count);
+  const issues: Issue[] = [];
+  const { geographicDrafts } = diagnostics;
+  const { sourceRows, homeContactOccurrences } = partnerResolution;
+  const institutional = new Set<string>();
+  const homes = parsed.data.homes.flatMap((entry, index) => {
+    const raw = entry as { id?: unknown; homeName?: unknown; address?: unknown } | null;
+    const legacyOid = homeImportId.safeParse(raw?.id).data ?? null;
+    const homeName = homeNameSchema.safeParse(raw?.homeName).data ?? null;
+    const ref = { row: index + 1, legacyOid, homeName };
+    sourceRows.push(ref);
+    const addressDraft = preparedAddress.safeParse(raw?.address);
+    if (addressDraft.success && legacyOid && homeName) {
+      geographicDrafts.push({ ...ref, legacyOid, homeName, address: mapPostalDraft(addressDraft.data) });
+    }
+    const issue: RowIssue = (code, field, severity = 'error') => issues.push({ ...ref, code, field, severity });
+    const parsedHome = preparedHomeSchema.safeParse(entry);
+    if (!parsedHome.success || !legacyOid) {
+      if (!parsedHome.success) for (const problem of parsedHome.error.issues) {
+        issue(problem.code === 'unrecognized_keys' ? code.field : knownCodes.has(problem.message) ? problem.message : code.invalidType,
+          problem.path.join('.') || 'homes');
+      }
+      return [];
+    }
+    const { updateDates, contacts, outdatedNames, address, ...details } = parsedHome.data;
+    const dates = [...new Set(updateDates)].sort().map(date => new Date(date));
+    const mapped = mapHomeDetails(details, dates);
+    if (!mapped.home) return [];
+    const occurrences: string[] = [];
+    const homeContacts = mapPreparedContacts(contacts, issue, occurrences);
+    homeContactOccurrences.set(legacyOid, occurrences);
+    for (const { type, content } of homeContacts) institutional.add(importContactKey(type, content));
+    return [{ ...mapped, home: mapped.home, legacyOid, address: mapPostalDraft(address), homeContacts,
+      outdatedNames: outdatedNames.map(officialName => ({ officialName })) }];
+  });
+  addDuplicateIssues(sourceRows, 'legacyOid', issues, 'id');
+  addDuplicateIssues(sourceRows, 'homeName', issues);
+
+  const partners = parsed.data.partners.flatMap((entry, index) => {
+    const partner = preparedPartnerSchema.safeParse(entry);
+    const issue: RowIssue = (code, field, severity = 'error') => issues.push({ code, severity,
+      field: ['partners', index + 1, field].filter(Boolean).join('.') });
+    if (!partner.success) {
+      for (const problem of partner.error.issues) {
+        issue(problem.code === 'unrecognized_keys' ? code.field : knownCodes.has(problem.message) ? problem.message : code.invalidType,
+          problem.path.join('.'));
+      }
+      return [];
+    }
+    const { id, existingPartnerId, contacts, dateOfStart, ...details } = partner.data;
+    return [{ id, existingPartnerId, contacts: mapPreparedContacts(contacts, issue), partner: {
+      ...details, dateOfStart: new Date(dateOfStart), comment: null, isRestricted: false,
+      causeOfRestriction: null, dateOfRestriction: null,
+    } }];
+  });
+  const blockingErrors = issues.filter(issue => issue.severity === 'error');
+  const invalidRows = new Set(blockingErrors.flatMap(issue => issue.row ?? []));
+  return {
+    summary: { ...summary, sourceValid: !blockingErrors.length, eligibleRecords: sourceRows.length,
+      validRecords: sourceRows.length - invalidRows.size, invalidRecords: invalidRows.size,
+      blockingErrors, warnings: issues.filter(issue => issue.severity === 'warning') },
+    diagnostics,
+    partnerResolution: { ...partnerResolution, institutionalContactKeys: [...institutional] },
+    homes, partners, relationships: parsed.data.relationships, separations: parsed.data.separations,
   };
 }
 

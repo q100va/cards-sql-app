@@ -1,5 +1,7 @@
 # Phase 9C.6 — Homes and Partners import commit
 
+> Historical record of the legacy workflow. Paths and settings below identify the earlier evidence. Use the [current production checklist](homes-partners-production-import-checklist.md) for the single-file importer.
+
 **Status** · Accepted. Phase 9C.8 reused the receipt-only authoritative rehearsal documented below. Phase 9C.9 closes with the production checklist. [Production import checklist](homes-partners-production-import-checklist.md) · [Integration and security review](phase9c7-homes-import-review.md) · [OpenAPI contract](api/openapi.json)
 
 ## Admission and maintenance window

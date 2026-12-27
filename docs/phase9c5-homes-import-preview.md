@@ -1,5 +1,7 @@
 # Phase 9C.5 — Homes and Partners import preview
 
+> Historical record of the legacy workflow. Paths and settings below identify the earlier evidence. Use the [current production checklist](homes-partners-production-import-checklist.md) for the single-file importer.
+
 **Status** · Complete. The implementation report and OpenAPI contract are accepted. [Phase 9C.6 Commit](phase9c6-homes-import-commit.md)
 
 `POST /api/homes/import/preview` accepts the exact UTF-8 bytes of the approved geography-corrected source. Responses and errors use `Cache-Control: no-store`. A current account in the live canonical Administrator role must hold `IMPORT_HOMES`, `ADD_NEW_HOME`, `ADD_NEW_PARTNER` and `EDIT_PARTNER`. `IMPORT_HOMES` is an explicit opt-in in Roles and starts disabled. [API contract](api/openapi.json) · [Approved inputs and digests](phase9c4-homes-partner-resolution.md#authoritative-inputs)

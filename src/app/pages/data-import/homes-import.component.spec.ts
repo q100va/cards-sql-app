@@ -20,7 +20,7 @@ const actor: AuthUser = {
   roleName: 'Administrator', mustChangePassword: false,
 };
 const grants = ['IMPORT_HOMES', 'ADD_NEW_HOME', 'ADD_NEW_PARTNER', 'EDIT_PARTNER'];
-const sourceText = '[\r\n {}\r\n]';
+const sourceText = '\uFEFF{\r\n "version": 1, "homes": [], "partners": [], "relationships": []\r\n}';
 const reference = { row: 1, homeName: 'Fixture home', legacyOid: '0'.repeat(24) };
 const proposal = { homes: 1, addresses: 1, homeContacts: 1, outdatedNames: 1, updateDates: 2, newPartners: 0,
   reusedPartners: 1, partnerContacts: 1, coordinations: 1 };
@@ -183,6 +183,17 @@ describe('Homes and Partners Import', () => {
     fixture.detectChanges();
     expect(button('blockingIssues-next')?.disabled).toBeTrue();
     expect(button('warnings-previous')?.disabled).toBeFalse();
+  });
+
+  it('shows create and reuse decisions from the same prepared upload', () => {
+    const data = eligible();
+    const entry = { key: 'local-1', existingPartnerId: null, decision: 'new' as const, needsReview: false,
+      members: [reference], homeLinks: [{ legacyOid: reference.legacyOid, slots: [] }], selectedPositionSource: null,
+      position: 'Fixture director', affiliation: 2, contacts: [] };
+    preview({ ...data, partners: [entry, { ...entry, key: 'partner:165', decision: 'reviewed', existingPartnerId: 165 }],
+      pagination: { ...data.pagination, partners: { offset: 0, total: 2, limit: 50 } } });
+    expect(fixture.nativeElement.textContent).toContain('HOMES_LABEL.new');
+    expect(fixture.nativeElement.textContent).toContain('HOMES_LABEL.reuse');
   });
 
   it('retains the original confirmation on equivalent pages and clears it when review state changes', fakeAsync(() => {

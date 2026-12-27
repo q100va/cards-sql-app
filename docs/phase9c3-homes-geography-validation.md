@@ -1,5 +1,7 @@
 # Phase 9C.3 — Homes geographic address validation
 
+> Historical record of the legacy workflow. Paths and settings below identify the earlier evidence. Use the [current production checklist](homes-partners-production-import-checklist.md) for the single-file importer.
+
 **Completed.** The initial validation and follow-up remediation are recorded below. The final production run resolved all 533 homes with no geographic issues or database writes. [Phase 9C.3a production acceptance](phase9c3a-final-geographic-remediation.md#production-acceptance)
 
 ## Source and approved partner handoff

@@ -5,7 +5,7 @@ import requireAuth from "../middlewares/check-auth.js";
 import { validateRequest } from "../middlewares/validate-request.js";
 import { requireOperation, requireAny } from '../middlewares/require-permission.js';
 
-import { withTransaction } from "../controllers/with-transaction.js";
+import { withHomesCatalogueWrite } from "../import/homes-write-fence.js";
 import CustomError from "../shared/customError.js";
 
 import * as toponymSchemas from "../../shared/dist/schemas/toponym.schema.js";
@@ -20,8 +20,6 @@ import {
   MAP_POPULATE,
   markAddressesUnrecoverable,
 } from "../controllers/ctrl-toponyms.js";
-
-import sequelize from "../database.js";
 
 const router = Router();
 
@@ -77,14 +75,13 @@ router.post(
       const data = req.body;
       const config = MAP[data.type];
 
-      const duplicateCount = await findDuplicate(data);
-
-      if (duplicateCount > 0) {
-        throw new CustomError('ERRORS.TOPONYM.ALREADY_EXISTS', 409);
-      }
-
-      const payload = pick(data, config.payloadFields);
-      const created = await config.Model.create(payload);
+      const created = await withHomesCatalogueWrite(async transaction => {
+        if (await findDuplicate(data, transaction)) {
+          throw new CustomError('ERRORS.TOPONYM.ALREADY_EXISTS', 409);
+        }
+        const payload = pick(data, config.payloadFields);
+        return config.Model.create(payload, { transaction });
+      });
       const toponym = await getToponymById(created.id, data.type);
 
       res.status(201).json({ code: 'SUCCESS.CREATED', data: toponym });
@@ -105,18 +102,16 @@ router.post(
       const data = req.body;
       const config = MAP[data.type];
 
-      const duplicateCount = await findDuplicate(data);
-
-      if (duplicateCount > 0) {
-        throw new CustomError('ERRORS.TOPONYM.ALREADY_EXISTS', 409);
-      }
-
-      const payload = pick(data, config.payloadFields);
-      const [updatedCount] = await config.Model.update(payload, {
-        where: {
-          id: data.id
-        },
-        individualHooks: true
+      const [updatedCount] = await withHomesCatalogueWrite(async transaction => {
+        if (await findDuplicate(data, transaction)) {
+          throw new CustomError('ERRORS.TOPONYM.ALREADY_EXISTS', 409);
+        }
+        const payload = pick(data, config.payloadFields);
+        return config.Model.update(payload, {
+          where: { id: data.id },
+          individualHooks: true,
+          transaction,
+        });
       });
       if (updatedCount === 0) {
         throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
@@ -320,7 +315,7 @@ router.delete(
       const query = req.query;
       const config = MAP[query.type];
 
-      await withTransaction(async (transaction) => {
+      await withHomesCatalogueWrite(async (transaction) => {
         const dependenciesCount = await countToponymDependencies(query, config, transaction);
 
         if (dependenciesCount > 0) {
@@ -449,7 +444,7 @@ router.post(
 
       const payload = list.map((row) => config.buildPayload(row, parents));
 
-      const created = await sequelize.transaction((transaction) =>
+      const created = await withHomesCatalogueWrite((transaction) =>
         config.Model.bulkCreate(payload, {
           validate: true,
           individualHooks: true,

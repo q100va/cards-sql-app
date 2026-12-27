@@ -564,7 +564,7 @@ const NAME_WAYS = {
   country: {},
 };
 
-export async function findDuplicate(query) {
+export async function findDuplicate(query, transaction) {
   try {
     const config = MAP[query.type];
 
@@ -600,6 +600,7 @@ export async function findDuplicate(query) {
 
     return config.Model.count({
       where,
+      transaction,
     });
   } catch (error) {
     error.code =

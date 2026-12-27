@@ -22,7 +22,7 @@ import { requireOperation, requireAny } from '../middlewares/require-permission.
 import { validateRequest } from '../middlewares/validate-request.js';
 import CustomError from '../shared/customError.js';
 import * as homeSchemas from '../../shared/dist/schemas/home.schema.js';
-import { withTransaction } from '../controllers/with-transaction.js';
+import { withHomesCatalogueWrite } from '../import/homes-write-fence.js';
 import {
   saveOwnerContactsAndAddress,
 } from '../controllers/ctrl-create-owner-contacts-address.js';
@@ -111,7 +111,7 @@ router.post(
   async (req, res, next) => {
     try {
       const creatingHome = req.body;
-      const result = await withTransaction(async (transaction) => {
+      const result = await withHomesCatalogueWrite(async (transaction) => {
 
         const home = await Home.create(
           {
@@ -193,7 +193,7 @@ router.post(
     } = req.body;
 
     try {
-      const result = await withTransaction(async (transaction) => {
+      const result = await withHomesCatalogueWrite(async (transaction) => {
         const home = await Home.findByPk(id, { transaction });
         if (!home) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
@@ -871,7 +871,7 @@ router.delete(
     try {
       const id = req.params.id;
 
-      await withTransaction(async (transaction) => {
+      await withHomesCatalogueWrite(async (transaction) => {
         const home = await Home.findByPk(id, { transaction });
         if (!home) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
@@ -910,7 +910,7 @@ router.patch(
       const id = req.body.id;
       const cause = req.body.causeOfRestriction;
 
-      await withTransaction(async (transaction) => {
+      await withHomesCatalogueWrite(async (transaction) => {
         const [affected] = await Home.update(
           {
             isRestricted: true,
@@ -953,7 +953,7 @@ router.patch(
   async (req, res, next) => {
     try {
       const id = req.body.id;
-      await withTransaction(async (transaction) => {
+      await withHomesCatalogueWrite(async (transaction) => {
         const [affected] = await Home.update(
           {
             isRestricted: false,

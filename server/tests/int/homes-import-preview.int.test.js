@@ -1,17 +1,13 @@
 import { jest } from '@jest/globals';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, writeFile, unlink, rmdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { defaultHomesImportLimits, prepareHomesPartnerResolutionSource } from '../../../shared/dist/schemas/homes-import.schema.js';
+import { defaultHomesImportLimits } from '../../../shared/dist/schemas/homes-import.schema.js';
 import { homesImportCommitResponseSchema, homesImportReceiptResponseSchema } from '../../../shared/dist/schemas/homes-import-commit.schema.js';
 import { homesImportPreviewResponseSchema } from '../../../shared/dist/schemas/homes-import-preview.schema.js';
 import sequelize from '../../database.js';
 import { normalizeToponymName } from '../../controllers/correct-toponym-name.js';
 import { confirmationContext, digest, issueConfirmation, verifyConfirmation } from '../../import/confirmation.js';
 import { homesImportBinding, homesImportOperations } from '../../import/homes-access.js';
-import { readHomePartnerResolutions } from '../../import/home-partner-resolutions.js';
+import { withHomesCatalogueWrite } from '../../import/homes-write-fence.js';
 import logger from '../../logging/logger.js';
 import { HOMES_IMPORT_PREVIEW_PATH as path } from '../../logging/request-path.js';
 import {
@@ -27,38 +23,33 @@ const actorId = 42;
 const watchedModels = [Home, HomeAddress, HomeContact, HomeCoordination, HomeOutdatedName, HomeSearch, HomeUpdateDate,
   Partner, PartnerContact, PartnerSearch, ImportReceipt, AuditLog];
 const envKeys = ['HOMES_IMPORT_ENABLED', 'HOMES_IMPORT_MAINTENANCE', 'HOMES_IMPORT_CONFIRMATION_KEY',
-  'HOMES_IMPORT_DEPLOYMENT_ID', 'HOMES_IMPORT_RESOLUTION_FILE', 'HOMES_IMPORT_RESOLUTION_SHA256'];
+  'HOMES_IMPORT_DEPLOYMENT_ID'];
 const originalEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
-const date = value => ({ $date: value });
 const oid = number => number.toString(16).padStart(24, '0');
 const partnerEmail = 'private-partner@example.test';
-let directory;
-let resolutionFile;
 
 function row(number = 1, extra = {}) {
+  const { address, ...fields } = extra;
   return {
-    _id: { $oid: oid(number) }, homeName: `HOME_${number}`, officialName: 'Synthetic facility',
+    id: oid(number), homeName: `HOME_${number}`, officialName: 'Synthetic facility',
     noAddress: false, specialHome: false, acceptableForSchool: false, isActive: true,
-    dateLastUpdate: date('2025-03-13T00:00:00Z'), countryId: 143, region: 'Region', district: 'District', locality: 'Locality',
-    postalCode: '012345', postalAddressPart: 'Building 4', postalName: 'Synthetic facility', ...extra,
+    updateDates: ['2025-03-13T00:00:00.000Z'], ...fields,
+    address: { countryId: 143, region: 'Region', district: 'District', locality: 'Locality', postalCode: '012345',
+      postalAddressPart: 'Building 4', postalName: 'Synthetic facility', ...address },
   };
 }
 
-async function approve(bytes, overrides = {}, spaces) {
-  const resolution = { version: 2, sourceSha256: digest(bytes), provenance: 'project-owner-approved',
-    previousResolutionSha256: 'a'.repeat(64), ownerReviewSha256: 'b'.repeat(64), identityGroups: [], nameClassifications: [], distinct: [],
-    ...overrides };
-  const approved = JSON.stringify(resolution, null, spaces);
-  await writeFile(resolutionFile, approved);
-  process.env.HOMES_IMPORT_RESOLUTION_SHA256 = digest(approved);
+function partner(id = 'one', extra = {}) {
+  return { id, firstName: 'Anna', position: 'Director', affiliation: 2, dateOfStart: '2025-03-13T00:00:00.000Z',
+    contacts: [{ type: 'email', content: partnerEmail }], ...extra };
 }
 
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'cards-homes-preview-'));
-  resolutionFile = join(directory, 'resolutions.json');
-  process.env.HOMES_IMPORT_RESOLUTION_FILE = resolutionFile;
-  delete process.env.HOMES_IMPORT_RESOLUTION_SHA256;
+const relationship = (number, partnerId = 'one') => ({ homeId: oid(number), partnerId });
+const source = (homes = [row()], partners = [], relationships = []) => JSON.stringify({ version: 1, homes, partners, relationships });
+
+beforeEach(() => {
   process.env.HOMES_IMPORT_ENABLED = 'true';
+  delete process.env.HOMES_IMPORT_MAINTENANCE;
   process.env.HOMES_IMPORT_CONFIRMATION_KEY = randomBytes(32).toString('base64url');
   process.env.HOMES_IMPORT_DEPLOYMENT_ID = 'synthetic-homes-preview';
 });
@@ -69,8 +60,6 @@ afterEach(async () => {
     else process.env[key] = originalEnv[key];
   }
   jest.restoreAllMocks();
-  await unlink(resolutionFile).catch(error => { if (error.code !== 'ENOENT') throw error; });
-  await rmdir(directory);
   await resetKey(homesImportActorLimiter, String(actorId));
   await resetKey(homesImportIpLimiter, '::ffff:127.0.0.1');
 });
@@ -142,15 +131,13 @@ test.each(homesImportOperations)('denies a canonical Administrator missing %s', 
 });
 
 test('denies stale grants held by a non-Administrator', async () => {
-  await approve(JSON.stringify([row()]));
   const role = await createRoleWithOperations(homesImportOperations);
-  await upload(await makeAccessToken(role.id, actorId), JSON.stringify([row()])).expect(403);
+  await upload(await makeAccessToken(role.id, actorId), source()).expect(403);
 });
 
 test('rechecks grants in the snapshot even if preflight returned them', async () => {
   const { token, role } = await administrator();
-  const bytes = JSON.stringify([row()]);
-  await approve(bytes);
+  const bytes = source();
   const find = RolePermission.findAll.bind(RolePermission);
   let revoked = false;
   jest.spyOn(RolePermission, 'findAll').mockImplementation(async options => {
@@ -196,19 +183,15 @@ test('enforces transport and pagination limits and keeps transport errors privat
   await upload(token, '[]', '?homeOffset=-1').expect(422).expect(({ body }) => expect(body.data).toBeNull());
   await upload(token, '[]', '?homeOffset=0&homeOffset=2').expect(422);
   await upload(token, '[]', '?resolutionFile=do-not-log@example.test').expect(422);
-  await upload(token).expect(503).expect(({ body }) => {
-    expect(body).toMatchObject({ code: 'ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE', data: null });
-  });
 });
 
 test.each([
-  ['[', 'IMPORT.INVALID_JSON'], ['{}', 'IMPORT.INVALID_ROOT'], ['[]', 'IMPORT.EMPTY_ARRAY'],
+  ['[', 'IMPORT.INVALID_JSON'], ['{}', 'HOMES_IMPORT.INVALID_PACKAGE'], [source([]), 'IMPORT.EMPTY_ARRAY'],
   ['[{"homeName":"a","homeName":"b"}]', 'IMPORT.DUPLICATE_KEY'],
   ['['.repeat(17) + '0' + ']'.repeat(17), 'IMPORT.NESTING_LIMIT'],
-  [JSON.stringify(Array.from({ length: 1001 }, () => ({}))), 'IMPORT.RECORD_LIMIT'],
+  [source(Array.from({ length: 1001 }, () => ({}))), 'IMPORT.RECORD_LIMIT'],
 ])('reports a whole-file failure for %s', async (bytes, code) => {
   const { token } = await administrator();
-  await approve(bytes);
   const result = await preview(token, bytes);
   expect(result.databaseValidation).toBe('not_checked');
   expect(result.blockingIssues).toContainEqual(expect.objectContaining({ code, field: null, members: [] }));
@@ -218,14 +201,12 @@ test.each([
 test('checks all models in one bounded read-only snapshot and returns accurate counts and masked occurrences', async () => {
   const { token } = await administrator();
   const { region, district, locality } = await geography();
-  const shared = { nameContact: 'Анна Иванова - директор', partnerEmail };
-  const bytes = JSON.stringify([
-    row(1, { ...shared, website: 'https://private.example.test/path', email: 'office@example.test; OFFICE@example.test',
-      oldName: 'Historic facility', datesOfUpdates: [date('1970-01-01T00:00:00Z'), date('2024-02-01T00:00:00Z')] }),
-    row(2, { ...shared, nameContact: 'Анна Иванова - координатор', isActive: false }),
-    row(3, { homeName: 'ВИШНЕВКА' }),
-  ]);
-  await approve(bytes);
+  const bytes = source([
+    row(1, { contacts: [{ type: 'website', content: 'https://private.example.test/path' },
+      { type: 'email', content: 'office@example.test' }, { type: 'email', content: 'OFFICE@example.test' }],
+      outdatedNames: ['Historic facility'], updateDates: ['2024-02-01T00:00:00.000Z', '2025-03-13T00:00:00.000Z'] }),
+    row(2, { isActive: false }), row(3, { homeName: 'ВИШНЕВКА' }),
+  ], [partner()], [relationship(1), relationship(2)]);
   const before = await Promise.all(watchedModels.map(model => model.count()));
   const find = Home.findAll.bind(Home);
   let snapshot;
@@ -250,26 +231,26 @@ test('checks all models in one bounded read-only snapshot and returns accurate c
   expect(result.homes[0]).toMatchObject({ source: { row: 1, legacyOid: oid(1) }, geography: { status: 'resolved',
     references: { countryId: 143, regionId: region.id, districtId: district.id, localityId: locality.id },
     fullPostalAddress: '012345, Region, Postal District, Postal Locality, Building 4, Synthetic facility' },
-    contacts: [{ type: 'website', field: 'website', masked: '••••' }, { type: 'email', field: 'email.0', masked: '••••' }],
+    contacts: [{ type: 'website', field: 'contacts.0', masked: '••••' }, { type: 'email', field: 'contacts.1', masked: '••••' }],
   });
   expect(result.homes[0].outdatedNames).toEqual(['Historic facility']);
   expect(result.homes[0].updateDates.map(({ isLatest }) => isLatest)).toEqual([false, true]);
-  expect(result.partners[0]).toMatchObject({ decision: 'automatic', existingPartnerId: null,
-    contacts: [{ type: 'email', masked: '••••' }], homeLinks: [{ legacyOid: oid(1), slots: [1] }, { legacyOid: oid(2), slots: [1] }] });
+  expect(result.partners[0]).toMatchObject({ decision: 'new', existingPartnerId: null,
+    contacts: [{ type: 'email', masked: '••••' }], homeLinks: [{ legacyOid: oid(1), slots: [] }, { legacyOid: oid(2), slots: [] }] });
   expect(result.warnings.map(entry => entry.code)).toEqual(expect.arrayContaining([
-    'HOMES_IMPORT.DUPLICATE_CONTACT', 'HOMES_IMPORT.EPOCH_SENTINEL', 'HOMES_PARTNERS.POSITION_CONFLICT',
+    'HOMES_IMPORT.DUPLICATE_CONTACT',
   ]));
   expect(claims(result, bytes).reviewedState).toMatch(/^[a-f0-9]{64}$/);
   expect(JSON.stringify(result)).not.toMatch(/@example\.test|https:\/\/private|Анна/);
   expect(await Promise.all(watchedModels.map(model => model.count()))).toEqual(before);
 });
 
-test('keeps the review hash stable across pages and language and invalidates it for changed live references or approvals', async () => {
+test('keeps the review hash stable across pages and language and invalidates it for changed live references or exact upload bytes', async () => {
   const { token } = await administrator();
   const { district } = await geography();
-  const bytes = JSON.stringify(Array.from({ length: 51 }, (_, index) => row(index + 1, index === 0
-    ? { datesOfUpdates: [date('1970-01-01T00:00:00Z')] } : {})));
-  await approve(bytes);
+  const bytes = source(Array.from({ length: 51 }, (_, index) => row(index + 1, index === 0 ? {
+    contacts: [{ type: 'email', content: 'office@example.test' }, { type: 'email', content: 'OFFICE@example.test' }],
+  } : {})));
   const first = await preview(token, bytes);
   const second = await preview(token, bytes, '?homeOffset=50&issueOffset=0', 'ru');
   expect(first.pagination.homes).toEqual({ offset: 0, limit: 50, total: 51 });
@@ -280,27 +261,30 @@ test('keeps the review hash stable across pages and language and invalidates it 
   await district.update({ shortPostName: 'Changed postal rendering' });
   const changed = await preview(token, bytes);
   expect(claims(changed, bytes).reviewedState).not.toBe(claims(first, bytes).reviewedState);
-  await approve(bytes, {}, 2);
-  expect(claims(await preview(token, bytes), bytes).reviewedState).not.toBe(claims(changed, bytes).reviewedState);
   const otherBytes = bytes + '\n';
   const stale = await preview(token, otherBytes);
-  expect(stale.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_PARTNERS.RESOLUTION_SOURCE_MISMATCH' }));
-  expect(stale.confirmation).toBeUndefined();
+  expect(claims(stale, otherBytes).reviewedState).not.toBe(claims(changed, bytes).reviewedState);
   expect(() => claims(first, otherBytes)).toThrow();
 });
 
-test('uses approved classifications and rechecks existing partners and restricted home names dynamically', async () => {
+test('requires explicit partner reuse and rechecks existing partners and restricted home names dynamically', async () => {
   const { token } = await administrator();
   await geography();
-  const bytes = JSON.stringify([row(1, { nameContact: 'Анна Ким - директор', partnerEmail, partnerWhatsApp: '+79001234567' })]);
-  await approve(bytes, { nameClassifications: [{ legacyOid: oid(1), slot: 1, secondComponent: 'lastName' }] });
-  expect((await preview(token, bytes)).counts).toMatchObject({ newPartners: 1, reusedPartners: 0, partnerContacts: 2 });
-  const partner = await Partner.create({ firstName: 'Анна', lastName: 'Ким', affiliation: 3, position: 'Existing position',
+  const incoming = partner('one', { firstName: 'Anna', lastName: 'Kim', contacts: [
+    { type: 'email', content: partnerEmail }, { type: 'whatsApp', content: '+79001234567' },
+  ] });
+  const createBytes = source([row()], [incoming], [relationship(1)]);
+  expect((await preview(token, createBytes)).counts).toMatchObject({ newPartners: 1, reusedPartners: 0, partnerContacts: 2 });
+  const stored = await Partner.create({ firstName: 'Anna', lastName: 'Kim', affiliation: 3, position: 'Existing position',
     dateOfStart: '2001-01-01T00:00:00Z' });
-  await PartnerContact.create({ partnerId: partner.id, type: 'email', content: partnerEmail });
+  await PartnerContact.create({ partnerId: stored.id, type: 'email', content: partnerEmail });
+  const conflict = await preview(token, createBytes);
+  expect(conflict.eligibleForConfirmation).toBe(false);
+  expect(conflict.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_PARTNERS.IDENTITY_REVIEW_REQUIRED' }));
+  const bytes = source([row()], [{ ...incoming, existingPartnerId: stored.id }], [relationship(1)]);
   const reuse = await preview(token, bytes);
   expect(reuse.counts).toMatchObject({ newPartners: 0, reusedPartners: 1, partnerContacts: 1 });
-  expect(reuse.partners[0]).toMatchObject({ existingPartnerId: partner.id, position: 'Existing position', contacts: [{ type: 'whatsApp' }] });
+  expect(reuse.partners[0]).toMatchObject({ existingPartnerId: stored.id, position: 'Existing position', contacts: [{ type: 'whatsApp' }] });
   await Home.create({ homeName: 'HOMEA1', officialName: 'Underscore is literal' });
   expect((await preview(token, bytes)).eligibleForConfirmation).toBe(true);
   const collision = await Home.create({ homeName: ' home_1 ', officialName: 'Restricted facility', isRestricted: true });
@@ -312,18 +296,17 @@ test('uses approved classifications and rechecks existing partners and restricte
 test('keeps independent geography visible for invalid rows and reports skipped geographic steps', async () => {
   const { token } = await administrator();
   await geography();
-  const bytes = JSON.stringify([
-    row(1, { partnerEmail: 'ORPHAN_PRIVATE@example.test', note: 'IGNORED_PRIVATE' }),
-    row(2, { district: 'Missing District' }), row(3, { locality: undefined }),
+  const bytes = source([
+    row(1, { contact: 'ORPHAN_PRIVATE@example.test', note: 'IGNORED_PRIVATE' }),
+    row(2, { address: { district: 'Missing District' } }), row(3, { address: { locality: undefined } }),
   ]);
-  await approve(bytes);
   const result = await preview(token, bytes);
   expect(result.confirmation).toBeUndefined();
   expect(result.source).toMatchObject({ sourceValid: false, eligibleForWriteRecords: 0, unresolvedRecords: 3 });
   expect(result.homes.map(home => home.geography.status)).toEqual(['resolved', 'unresolved', 'skipped']);
   expect(result.homes[1].geography.checks.locality).toBe('skipped');
-  expect(result.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_IMPORT.ORPHAN_PARTNER_CONTACT',
-    members: [{ row: 1, homeName: 'HOME_1', legacyOid: oid(1), slot: 1 }] }));
+  expect(result.blockingIssues).toContainEqual(expect.objectContaining({ code: 'IMPORT.UNSUPPORTED_FIELD',
+    members: [{ row: 1, homeName: 'HOME_1', legacyOid: oid(1) }] }));
   expect(result.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_GEOGRAPHY.MISSING_DISTRICT' }));
   expect(JSON.stringify(result)).not.toMatch(/ORPHAN_PRIVATE|IGNORED_PRIVATE/);
 });
@@ -331,8 +314,7 @@ test('keeps independent geography visible for invalid rows and reports skipped g
 test('reports a missing historical update author and blocks a committed source digest', async () => {
   const { token } = await administrator(homesImportOperations, { author: false });
   await geography();
-  const bytes = JSON.stringify([row()]);
-  await approve(bytes);
+  const bytes = source();
   await ImportReceipt.bulkCreate([digest(bytes), 'b'.repeat(64)].map((requestDigest, index) => ({
     id: randomUUID(), entityType: 'homes', actorUserId: actorId, idempotencyKeyDigest: String(index).repeat(64),
     requestDigest, completedAt: new Date(), policyVersion: 1, recordCount: 1, correlationId: randomUUID(),
@@ -344,24 +326,15 @@ test('reports a missing historical update author and blocks a committed source d
   expect(blocked.confirmation).toBeUndefined();
 });
 
-test('requires the independently configured approval checksum and a v2 envelope', async () => {
+test('accepts only the supported package version and blocks invalid relationship targets', async () => {
   const { token } = await administrator();
   await geography();
-  const bytes = JSON.stringify([row()]);
-  await approve(bytes);
-  const approved = await readFile(resolutionFile, 'utf8');
-  delete process.env.HOMES_IMPORT_RESOLUTION_SHA256;
-  await expectCode(upload(token, bytes), 503, 'ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE');
-  process.env.HOMES_IMPORT_RESOLUTION_SHA256 = digest(approved);
-  await writeFile(resolutionFile, approved + '\n');
-  await expectCode(upload(token, bytes), 503, 'ERRORS.HOMES_IMPORT.RESOLUTIONS_UNAVAILABLE');
-  const v1 = JSON.stringify({ version: 1, sourceSha256: digest(bytes), provenance: 'fixture',
-    identityGroups: [], nameClassifications: [] });
-  await writeFile(resolutionFile, v1);
-  process.env.HOMES_IMPORT_RESOLUTION_SHA256 = digest(v1);
-  const result = await preview(token, bytes);
-  expect(result.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_PARTNERS.INVALID_RESOLUTION_INPUT' }));
-  expect(result.confirmation).toBeUndefined();
+  const wrongVersion = { ...JSON.parse(source()), version: 2 };
+  const unsupported = await preview(token, JSON.stringify(wrongVersion));
+  expect(unsupported.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_IMPORT.INVALID_PACKAGE' }));
+  const missing = await preview(token, source([row()], [], [relationship(1)]));
+  expect(missing.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_PARTNERS.INVALID_RELATIONSHIP' }));
+  expect(missing.confirmation).toBeUndefined();
 });
 
 test('rate limits the actor independently of upload validation', async () => {
@@ -372,8 +345,7 @@ test('rate limits the actor independently of upload validation', async () => {
 
 test('sanitizes a database exception, request metadata and correlation headers', async () => {
   const { token } = await administrator();
-  const bytes = JSON.stringify([row()]);
-  await approve(bytes);
+  const bytes = source();
   jest.spyOn(Country, 'findAll').mockRejectedValue(new Error('PRIVATE_SQL with ' + partnerEmail));
   const log = jest.spyOn(logger, 'error').mockImplementation(() => {});
   await upload(token, bytes).set('X-Correlation-Id', 'PRIVATE_CORRELATION').expect(500).expect(({ body }) => {
@@ -383,12 +355,9 @@ test('sanitizes a database exception, request metadata and correlation headers',
   expect(JSON.stringify(log.mock.calls)).not.toMatch(/PRIVATE_SQL|PRIVATE_CORRELATION|private-partner|000000000000000000000001/);
 });
 
-async function prepareCommit(rows = [row(1, { nameContact: 'Анна - директор', partnerEmail })], overrides) {
-  process.env.HOMES_IMPORT_MAINTENANCE = 'true';
-  const actor = await administrator();
+async function prepareCommit(bytes = source([row()], [partner()], [relationship(1)]), permissions = homesImportOperations) {
+  const actor = await administrator(permissions);
   const refs = await geography();
-  const bytes = JSON.stringify(rows);
-  await approve(bytes, overrides);
   return {
     ...actor, ...refs, bytes,
     async confirmation() {
@@ -404,21 +373,17 @@ function rowCounts() {
 }
 
 test('commits the graph, preserves reused Partner scalars, refreshes searches and recovers the receipt', async () => {
-  const source = [
-    row(7, { isActive: false, noAddress: true, specialHome: true, acceptableForSchool: true, oldName: 'Historical seven',
-      officialName: 'Current seven', email: 'home-seven@example.test', postalAddressPart: null,
-      dateLastUpdate: date('2025-02-02T01:23:45.789Z'),
-      datesOfUpdates: [date('1970-01-01T00:00:00Z'), date('2020-04-09T00:00:00Z'), date('2025-02-01T22:23:45.789-03:00')],
-      nameContact: 'Анна Ким - директор', partnerEmail, partnerWhatsApp: '+79001234567',
-      nameContact2: 'Борис - директор', partnerEmail2: 'boris@example.test' }),
-    row(3, { nameContact: 'Борис - директор', partnerEmail: 'boris@example.test' }),
-  ];
-  const fixture = await prepareCommit(source, {
-    nameClassifications: [{ legacyOid: oid(7), slot: 1, secondComponent: 'lastName' }],
-    identityGroups: [{ members: [{ legacyOid: oid(7), slot: 2 }, { legacyOid: oid(3), slot: 1 }] }],
-  });
   const reused = await Partner.create({ firstName: 'Анна', lastName: 'Ким', affiliation: 3, position: 'Existing position',
     comment: 'Existing note', dateOfStart: '2001-01-01T00:00:00Z' });
+  const fixture = await prepareCommit(source([
+    row(7, { isActive: false, noAddress: true, specialHome: true, acceptableForSchool: true, outdatedNames: ['Historical seven'],
+      officialName: 'Current seven', contacts: [{ type: 'email', content: 'home-seven@example.test' }],
+      address: { postalAddressPart: null }, updateDates: ['2020-04-09T00:00:00.000Z', '2025-02-02T01:23:45.789Z'] }), row(3),
+  ], [partner('one', { firstName: 'Анна', lastName: 'Ким', existingPartnerId: reused.id, contacts: [
+    { type: 'email', content: partnerEmail }, { type: 'whatsApp', content: '+79001234567' },
+  ] }), partner('two', { firstName: 'Борис', dateOfStart: '2020-04-09T00:00:00.000Z',
+    contacts: [{ type: 'email', content: 'boris@example.test' }] })],
+  [relationship(7), relationship(7, 'two'), relationship(3, 'two')]));
   await PartnerContact.create({ partnerId: reused.id, type: 'email', content: partnerEmail });
   await PartnerOutdatedName.create({ partnerId: reused.id, firstName: 'Former partner name' });
   const existing = await Home.create({ homeName: 'Existing home', officialName: 'Existing facility' });
@@ -512,7 +477,6 @@ test.each([
   ['historical author', () => User.destroy({ where: { id: 1 } })],
   ['geographic rendering', fixture => fixture.district.update({ shortPostName: 'Changed district' })],
   ['ordinary Home collision', () => Home.create({ homeName: ' home_1 ', officialName: 'Conflicting existing home' })],
-  ['approved resolutions', fixture => approve(fixture.bytes, {}, 2)],
 ])('rejects stale review after a change to %s', async (_name, change) => {
   const fixture = await prepareCommit();
   const token = await fixture.confirmation();
@@ -553,8 +517,8 @@ test.each([
   [HomeContact, 'bulkCreate'], [HomeOutdatedName, 'bulkCreate'], [HomeUpdateDate, 'bulkCreate'], [HomeCoordination, 'bulkCreate'],
   [HomeSearch, 'bulkCreate'], [PartnerSearch, 'bulkCreate'], [ImportReceipt, 'create'], [AuditLog, 'create'],
 ])('rolls back writes and sanitizes errors when %p.%s fails', async (Model, method) => {
-  const fixture = await prepareCommit([row(1, { email: 'private-home@example.test', nameContact: 'Анна - директор', partnerEmail,
-    oldName: 'Historical fixture' })]);
+  const fixture = await prepareCommit(source([row(1, { contacts: [{ type: 'email', content: 'private-home@example.test' }],
+    outdatedNames: ['Private historical name'] })], [partner()], [relationship(1)]));
   const token = await fixture.confirmation();
   const baseline = await rowCounts();
   const original = Model[method].bind(Model);
@@ -571,19 +535,51 @@ test.each([
   await commit(fixture.token, fixture.bytes, token).expect(201);
 });
 
-test('requires the feature and maintenance gates for fresh writes and blocks ordinary writes during the window', async () => {
+test('requires the feature gate and commits without a maintenance flag', async () => {
   const fixture = await prepareCommit();
   const token = await fixture.confirmation();
-  delete process.env.HOMES_IMPORT_MAINTENANCE;
-  await expectCode(commit(fixture.token, fixture.bytes, token), 403, 'ERRORS.HOMES_IMPORT.MAINTENANCE_REQUIRED');
   delete process.env.HOMES_IMPORT_ENABLED;
   await expectCode(commit(fixture.token, fixture.bytes, token), 403, 'ERRORS.HOMES_IMPORT.DISABLED');
-  process.env.HOMES_IMPORT_MAINTENANCE = 'true';
-  for (const route of ['/api/homes/create-home', '/api/partners/create-partner', '/api/seniors/create-senior', '/api/toponyms/create-locality']) {
-    await expectCode(global.api.post(route).set('Authorization', 'Bearer ' + fixture.token)
-      .set('Content-Type', 'application/json').send('{'), 503, 'ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE');
-  }
   expect(await Home.count()).toBe(0);
+  process.env.HOMES_IMPORT_ENABLED = 'true';
+  await commit(fixture.token, fixture.bytes, token).expect(201);
+});
+
+test('ignores the retired maintenance flag on ordinary writes', async () => {
+  const { token } = await administrator([...homesImportOperations, 'ADD_NEW_TOPONYM']);
+  process.env.HOMES_IMPORT_MAINTENANCE = 'true';
+  await global.api.post('/api/toponyms/create-toponym').set('Authorization', 'Bearer ' + token)
+    .send({ type: 'country', name: 'Synthetic Country' }).expect(201);
+});
+
+test('returns busy while an ordinary writer holds the shared fence and retries safely after it finishes', async () => {
+  const fixture = await prepareCommit();
+  const token = await fixture.confirmation();
+  let enterWrite;
+  const writing = new Promise(resolve => { enterWrite = resolve; });
+  let leaveWrite;
+  const release = new Promise(resolve => { leaveWrite = resolve; });
+  const writer = withHomesCatalogueWrite(async () => {
+    enterWrite();
+    await release;
+  });
+  const query = sequelize.query.bind(sequelize);
+  const bounded = jest.spyOn(sequelize, 'query').mockImplementation(async (sql, options) => {
+    if (typeof sql === 'string' && sql.startsWith('SELECT pg_advisory_xact_lock(')) {
+      await query("SET LOCAL lock_timeout = '50ms'", options);
+    }
+    return query(sql, options);
+  });
+  try {
+    await Promise.race([writing, writer]);
+    await expectCode(commit(fixture.token, fixture.bytes, token), 409, 'ERRORS.HOMES_IMPORT.BUSY');
+    expect(await ImportReceipt.count()).toBe(0);
+  } finally {
+    leaveWrite();
+    await writer;
+    bounded.mockRestore();
+  }
+  await commit(fixture.token, fixture.bytes, token).expect(201);
 });
 
 test.each(['same key', 'another actor'])('serializes simultaneous imports submitted by %s', async mode => {
@@ -629,7 +625,9 @@ test('checks the catalogue after a concurrent geographic transaction releases it
 });
 
 test('holds the reference, domain and historical-author locks until the receipt and graph publish together', async () => {
-  const fixture = await prepareCommit();
+  const reused = await Partner.create({ firstName: 'Anna', affiliation: 2 });
+  const fixture = await prepareCommit(source([row()], [partner('one', { existingPartnerId: reused.id })], [relationship(1)]),
+    [...homesImportOperations, 'DELETE_PARTNER']);
   const token = await fixture.confirmation();
   let reachedWrite;
   let releaseWrite;
@@ -649,6 +647,11 @@ test('holds the reference, domain and historical-author locks until the receipt 
     const settings = await Promise.race([reached, pending]);
     expect(settings).toEqual({ isolation: 'read committed', lockTimeout: '4s', statementTimeout: '8s', idleTimeout: '15s' });
     await expectCode(recovery('receipt', fixture.token), 404, 'ERRORS.HOMES_IMPORT.RECEIPT_NOT_FOUND');
+    const deletePartner = () => global.api.delete('/api/partners/delete-partner/' + reused.id)
+      .set('Authorization', 'Bearer ' + fixture.token);
+    await global.api.get('/api/partners/check-partner-before-delete/' + reused.id)
+      .set('Authorization', 'Bearer ' + fixture.token).expect(200).expect({ data: 0 });
+    await expectCode(deletePartner(), 503, 'ERRORS.HOMES_IMPORT.MAINTENANCE_ACTIVE');
     const probes = [
       'UPDATE districts SET name = name',
       'UPDATE "partner-contacts" SET content = content',
@@ -666,6 +669,9 @@ test('holds the reference, domain and historical-author locks until the receipt 
     expect((await pending).status).toBe(201);
   }
   await recovery('receipt', fixture.token).expect(200);
+  // Once the lock has released, normal dependency checks see the committed link.
+  await expectCode(global.api.delete('/api/partners/delete-partner/' + reused.id)
+    .set('Authorization', 'Bearer ' + fixture.token), 409, 'ERRORS.PARTNER.HAS_DEPENDENCIES');
 });
 
 test.each([
@@ -763,7 +769,6 @@ test('rejects earlier source bytes and reserialized Home names and fails closed 
   const result = (await commit(fixture.token, fixture.bytes, token).expect(201)).body.data;
   await expectCode(commit(fixture.token, fixture.bytes, token, otherKey), 409, 'ERRORS.HOMES_IMPORT.ALREADY_IMPORTED');
   const reserialized = fixture.bytes + '\n';
-  await approve(reserialized);
   const duplicate = await preview(fixture.token, reserialized);
   expect(duplicate.blockingIssues).toContainEqual(expect.objectContaining({ code: 'HOMES_PREVIEW.HOME_NAME_EXISTS' }));
   expect(duplicate.confirmation).toBeUndefined();
@@ -773,161 +778,23 @@ test('rejects earlier source bytes and reserialized Home names and fails closed 
   process.env.HOMES_IMPORT_DEPLOYMENT_ID = deployment;
   await ImportReceipt.update({ homesCounts: { homes: 99 } }, { where: { id: result.receipt.id }, skipAudit: true });
   await expectCode(recovery('receipt', fixture.token), 503, 'ERRORS.HOMES_IMPORT.RECEIPT_NOT_VERIFIED');
-  await approve(fixture.bytes);
   await expectCode(commit(fixture.token, fixture.bytes, token, otherKey), 409, 'ERRORS.HOMES_IMPORT.ALREADY_IMPORTED');
-  const independent = JSON.stringify([row(2)]);
-  await approve(independent);
+  const independent = source([row(2)]);
   expect((await preview(fixture.token, independent)).eligibleForConfirmation).toBe(true);
 });
 
 test('retains receipt and exact-byte duplicate protection after Home deletion', async () => {
-  const fixture = await prepareCommit([row()]);
+  const fixture = await prepareCommit(source());
   const { body: { data: original } } = await commit(fixture.token, fixture.bytes, await fixture.confirmation()).expect(201);
   const { id: homeId } = await Home.findOne({ where: { homeName: 'HOME_1' } });
   await HomeUpdateDate.destroy({ where: { homeId } });
   expect(await Home.destroy({ where: { id: homeId } })).toBe(1);
   expect((await preview(fixture.token, fixture.bytes)).blockingIssues).toContainEqual(
     expect.objectContaining({ code: 'HOMES_PREVIEW.SOURCE_ALREADY_IMPORTED' }));
-  const renamed = JSON.stringify([row(1, { homeName: 'Renamed legacy input' })]);
-  await approve(renamed);
+  const renamed = source([row(1, { homeName: 'Renamed import input' })]);
   expect((await preview(fixture.token, renamed)).eligibleForConfirmation).toBe(true);
   delete process.env.HOMES_IMPORT_ENABLED;
-  delete process.env.HOMES_IMPORT_RESOLUTION_SHA256;
   await expectCode(recovery('receipt', fixture.token).send({ unavailable: true }), 400, 'ERRORS.HOMES_IMPORT.INVALID_UPLOAD');
   await recovery('receipt', fixture.token).expect(200).expect({ data: { receipt: original.receipt, counts: original.counts } });
   await commit(fixture.token, fixture.bytes).expect(200).expect({ data: { ...original, replayed: true } });
 });
-
-const authoritativeTest = process.env.CARDS_PREVIEW_AUTHORITATIVE_CASE === 'true' ? test : test.skip;
-authoritativeTest('previews, commits and reconciles the checksummed approved batch on disposable PostgreSQL', async () => {
-  const { token } = await administrator();
-  const input = new URL('../../../private-imports/homes-production-all-approved-output/', import.meta.url);
-  const source = new URL('houses_contacts_iof.geography-corrected.production.all.json', input);
-  const bytes = await readFile(source);
-  const approvals = new URL('homes-partner-resolutions.v2.production.all.json', input);
-  const approvalBytes = await readFile(approvals);
-  expect(digest(bytes)).toBe('fd1e07106a3409487e3048f094d10358403d31afc74cc0e5d87325dd2a738037');
-  expect(digest(approvalBytes)).toBe('f7367f5ce949236d5ab0b2997ad58b4a77fbb4cec117cbd86cd427ccbb0f900f');
-  process.env.HOMES_IMPORT_RESOLUTION_FILE = fileURLToPath(approvals);
-  process.env.HOMES_IMPORT_RESOLUTION_SHA256 = digest(approvalBytes);
-  const resolutions = readHomePartnerResolutions(bytes, approvalBytes);
-  const validated = prepareHomesPartnerResolutionSource(bytes, resolutions.surnameClassifications);
-  const { geographicDrafts } = validated.diagnostics;
-  const { homeDrafts: mappedHomes } = validated.partnerResolution;
-  const key = name => normalizeToponymName(name.normalize('NFC')).replace(/\s+/gu, ' ').toLowerCase();
-  const regionKey = address => JSON.stringify([address.countryId, key(address.region)]);
-  const regions = new Map(), districts = new Map(), localities = new Map();
-  for (const { address } of geographicDrafts) {
-    const region = regionKey(address);
-    if (!regions.has(region)) regions.set(region, {
-      id: regions.size + 1, countryId: address.countryId, name: address.region, shortName: `Test region ${regions.size + 1}`,
-    });
-    const regionId = regions.get(region).id;
-    const district = JSON.stringify([regionId, key(address.district)]);
-    if (!districts.has(district)) districts.set(district, { id: districts.size + 1, regionId, name: address.district,
-      shortName: 'Test district', postName: 'Test district', shortPostName: 'Test district' });
-    const districtId = districts.get(district).id;
-    const locality = JSON.stringify([districtId, key(address.locality)]);
-    if (!localities.has(locality)) localities.set(locality, {
-      id: localities.size + 1, districtId, name: address.locality, shortName: 'Test locality',
-    });
-  }
-  await Country.bulkCreate([{ id: 143, name: 'Россия' }, { id: 19, name: 'Беларусь' }]);
-  await Region.bulkCreate([...regions.values()]);
-  await District.bulkCreate([...districts.values()]);
-  await Locality.bulkCreate([...localities.values()]);
-  const previewStart = performance.now();
-  const result = await preview(token, bytes);
-  const previewMs = Math.round(performance.now() - previewStart);
-  expect({ eligible: result.eligibleForConfirmation, issues: result.issueTotals.filter(issue => issue.severity === 'error') })
-    .toEqual({ eligible: true, issues: [] });
-  expect(result.source).toMatchObject({ totalRecords: 536, eligibleRecords: 536, eligibleForWriteRecords: 536,
-    unresolvedRecords: 0, exclusions: [] });
-  expect(result.counts).toMatchObject({ homes: 536, addresses: 536, reusedPartners: 0, coordinations: 362 });
-  expect(result.partnerSlotsChecked).toBe(362);
-  expect(result.pagination.blockingIssues.total).toBe(0);
-  expect(await ImportReceipt.count()).toBe(0);
-  expect(await Home.count()).toBe(0);
-  expect(await Partner.count()).toBe(0);
-  const auditBefore = await AuditLog.count();
-  process.env.HOMES_IMPORT_MAINTENANCE = 'true';
-  const query = sequelize.query.bind(sequelize);
-  let fenceStart;
-  let fenceMs;
-  let writeTransaction;
-  jest.spyOn(sequelize, 'query').mockImplementation((sql, options) => {
-    if (typeof sql === 'string' && sql.startsWith('LOCK TABLE countries')) {
-      fenceStart = performance.now();
-      writeTransaction = options.transaction;
-    }
-    if (sql === 'COMMIT;' && options.transaction === writeTransaction) {
-      return query(sql, options).then(value => {
-        fenceMs = Math.round(performance.now() - fenceStart);
-        return value;
-      });
-    }
-    return query(sql, options);
-  });
-  const commitStart = performance.now();
-  const committed = homesImportCommitResponseSchema.parse((await commit(token, bytes, result.confirmation.token).expect(201)).body).data;
-  const commitMs = Math.round(performance.now() - commitStart);
-  expect(fenceMs).toBeGreaterThan(0);
-  const { partners, ...reviewCounts } = result.counts;
-  expect(committed.counts).toEqual({
-    ...reviewCounts, exclusions: validated.summary.excluded.length,
-    homeSearchRows: mappedHomes.length + mappedHomes.filter(home => home.outdatedNames.length).length, partnerSearchRows: partners,
-  });
-  expect(committed.counts).toMatchObject({ homes: 536, addresses: 536, coordinations: 362, exclusions: 0 });
-  const reconcileStart = performance.now();
-  const recovered = homesImportReceiptResponseSchema.parse((await recovery('receipt', token).expect(200)).body).data;
-  expect(recovered).toEqual({ receipt: committed.receipt, counts: committed.counts });
-  const [rows] = await sequelize.query(`SELECT h.id, h."homeName", h."officialName",
-    h."dateOfStart", h."isRestricted", h."dateOfRestriction", a."countryId", a."regionId", a."districtId", a."localityId",
-    a."postalCode", a."postalName", a."postalAddressPart", a."isRestricted" AS "addressRestricted",
-    a."isRecoverable" AS "addressRecoverable", s.content AS search
-    FROM homes h JOIN "home-addresses" a ON a."homeId" = h.id
-    JOIN "home-searches" s ON s."homeId" = h.id AND NOT s."isRestricted"`);
-  expect(rows).toHaveLength(mappedHomes.length);
-  const joined = new Map(rows.map(entry => [entry.homeName, entry]));
-  const names = new Map(mappedHomes.map(({ legacyOid, home }) => [legacyOid, home.homeName]));
-  for (const { home, address } of mappedHomes) {
-    const { search, ...record } = joined.get(home.homeName);
-    expect(record).toMatchObject({ homeName: home.homeName, officialName: home.officialName,
-      isRestricted: home.isRestricted, dateOfStart: home.dateOfStart, dateOfRestriction: home.dateOfRestriction,
-      countryId: address.countryId, addressRestricted: false, addressRecoverable: true });
-    expect(search.includes(home.homeName.replace(/\s+/gu, ' '))).toBe(true);
-  }
-  for (const { legacyOid, address } of geographicDrafts) {
-    const regionId = regions.get(regionKey(address)).id;
-    const districtId = districts.get(JSON.stringify([regionId, key(address.district)])).id;
-    const localityId = localities.get(JSON.stringify([districtId, key(address.locality)])).id;
-    expect(joined.get(names.get(legacyOid))).toMatchObject({ regionId, districtId, localityId, postalCode: address.postalCode,
-      postalName: address.postalName, postalAddressPart: address.postalAddressPart });
-  }
-  const countsByModel = {
-    homes: Home, addresses: HomeAddress, homeContacts: HomeContact, outdatedNames: HomeOutdatedName, updateDates: HomeUpdateDate,
-    newPartners: Partner, partnerContacts: PartnerContact, coordinations: HomeCoordination, homeSearchRows: HomeSearch,
-    partnerSearchRows: PartnerSearch,
-  };
-  for (const [count, Model] of Object.entries(countsByModel)) expect(await Model.count()).toBe(committed.counts[count]);
-  const [invalidCounts] = await sequelize.query(`SELECT
-    (SELECT count(*) FROM (SELECT "homeId" FROM "home-update-dates" GROUP BY "homeId"
-       HAVING count(*) FILTER (WHERE "isLatest") <> 1 OR max(date) <> max(date) FILTER (WHERE "isLatest")) bad_history) AS history,
-    (SELECT count(*) FROM (SELECT "homeId", "partnerId" FROM "home-coordinations" GROUP BY 1, 2 HAVING count(*) > 1) bad_links) AS links,
-    (SELECT count(*) FROM "home-update-dates" WHERE "userId" <> 1) AS authors,
-    (SELECT count(*) FROM partners p LEFT JOIN "partner-searches" s ON p.id = s."partnerId" AND NOT s."isRestricted" WHERE s.id IS NULL) AS searches`);
-  expect(invalidCounts).toEqual([{ history: '0', links: '0', authors: '0', searches: '0' }]);
-  expect(await AuditLog.count()).toBe(auditBefore + 1);
-  await commit(token, bytes).expect(200);
-  await expectCode(commit(token, bytes, result.confirmation.token, otherKey), 409, 'ERRORS.HOMES_IMPORT.ALREADY_IMPORTED');
-  expect(await ImportReceipt.count()).toBe(1);
-  const stored = await ImportReceipt.findByPk(committed.receipt.id);
-  expect(digest(await readFile(source))).toBe(stored.requestDigest);
-  expect(digest(await readFile(approvals))).toBe('f7367f5ce949236d5ab0b2997ad58b4a77fbb4cec117cbd86cd427ccbb0f900f');
-  console.info('Homes import disposable rehearsal', JSON.stringify({
-    previewMs, commitMs, fenceMs, reconciliationMs: Math.round(performance.now() - reconcileStart),
-    geographicFixtures: { regions: regions.size, districts: districts.size, localities: localities.size },
-    counts: committed.counts, activeHomes: result.source.activeHomes, restrictedHomes: result.source.restrictedHomes,
-    blockingIssues: result.pagination.blockingIssues.total, warnings: result.pagination.warnings.total,
-  }));
-}, 75_000);

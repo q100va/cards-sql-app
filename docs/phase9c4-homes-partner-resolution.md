@@ -1,5 +1,7 @@
 # Phase 9C.4 — Homes partner identity resolution
 
+> Historical record of the legacy workflow. Paths and settings below identify the earlier evidence. Use the [current production checklist](homes-partners-production-import-checklist.md) for the single-file importer.
+
 **Phases 9C.4 and 9C.4a are complete.** The owner-run production partner diagnostic passed and the 9C.5 preview uses the authoritative inputs below. [Production geography closeout](phase9c3a-final-geographic-remediation.md#production-acceptance) · [Preview endpoint](phase9c5-homes-import-preview.md)
 
 ## Authoritative inputs

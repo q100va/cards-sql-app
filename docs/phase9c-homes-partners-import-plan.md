@@ -1,5 +1,7 @@
 # Phase 9C.1 — Homes and Partners JSON import specification
 
+> Historical record of the legacy workflow. Paths and settings below identify the earlier evidence. Use the [current production checklist](homes-partners-production-import-checklist.md) for the single-file importer.
+
 **Status** · Phases 9C.5 through 9C.7 are accepted. Phase 9C.8 rehearsal and Phase 9C.9 documentation are complete. Production execution awaits separate approval of the maintenance window, operators and target preflight. [Rehearsal evidence](phase9c6-homes-import-commit.md#disposable-postgresql-rehearsal) · [Integration and security review](phase9c7-homes-import-review.md) · [Production import checklist](homes-partners-production-import-checklist.md)
 
 ## 1. Source assessment and scope

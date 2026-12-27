@@ -61,7 +61,7 @@
                   <tr>
                     <td>{{ partner.key }} @if (partner.position) { <span class="details">{{ partner.position }}</span> }</td>
                     <td>
-                      {{ 'DATA_IMPORT.HOMES_LABEL.' + (partner.needsReview ? 'needsReview' : partner.decision) | translate }}
+                      {{ 'DATA_IMPORT.HOMES_LABEL.' + (partner.needsReview ? 'needsReview' : partner.existingPartnerId ? 'reuse' : 'new') | translate }}
                       @if (partner.existingPartnerId !== null) { <span class="details">#{{ partner.existingPartnerId }}</span> }
                     </td>
                     <td>{{ 'DATA_IMPORT.HOMES_LABEL.maskedContacts' | translate : { count: partner.contacts.length } }}<br>

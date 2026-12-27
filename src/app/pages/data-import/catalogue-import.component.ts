@@ -136,8 +136,7 @@ export class CatalogueImportComponent extends ImportWorkflow<CataloguePreview, C
       case 'DISABLED': case 'ACCESS': case 'FILE_TOO_LARGE':
       case 'MANUAL_GEOGRAPHY_ACKNOWLEDGEMENT_REQUIRED': case 'DATABASE_WORKLOAD_LIMIT':
         return `${this.labels}_FEEDBACK.${code}`;
-      case 'MAINTENANCE_REQUIRED':
-      case 'ALREADY_IMPORTED': case 'IDEMPOTENCY_CONFLICT': case 'RESOLUTIONS_UNAVAILABLE':
+      case 'ALREADY_IMPORTED': case 'IDEMPOTENCY_CONFLICT':
       case 'TIMED_OUT': case 'RECEIPT_NOT_VERIFIED':
         return `DATA_IMPORT.HOMES_FEEDBACK.${code}`;
       default:

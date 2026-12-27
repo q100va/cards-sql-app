@@ -1,7 +1,7 @@
 import { normalizePartnerName } from '../../shared/dist/import/homes-import-partners.js';
 import { Home, HomeCoordination, ImportReceipt, User } from '../models/index.js';
 import { resolveHomeGeography } from './resolve-home-geography.js';
-import { resolveHomePartners } from './resolve-home-partners.js';
+import { resolvePreparedHomePartners } from './resolve-home-partners.js';
 import { homesReviewedState } from './homes-preview-summary.js';
 import { getUsersImportRoleGrants as getRoleGrants } from '../security/users-import-role-policy.js';
 
@@ -35,8 +35,8 @@ async function checkExistingHomes(rows, requestDigest, transaction) {
   return { issues, author, collisions: [...collisions.values()].flat() };
 }
 
-export async function reviewHomesImport(sourceBytes, resolutionBytes, binding, administratorRoleId, transaction) {
-  const partnerResult = await resolveHomePartners(sourceBytes, { transaction, resolutionBytes, includeReview: true, requireV2: true });
+export async function reviewHomesImport(sourceBytes, binding, administratorRoleId, transaction) {
+  const partnerResult = await resolvePreparedHomePartners(sourceBytes, { transaction });
   const { summary, review, plan } = partnerResult;
   const geography = await resolveHomeGeography(review.geographicDrafts, transaction);
   const database = await checkExistingHomes(review.rows, binding.requestDigest, transaction);
@@ -59,7 +59,7 @@ export async function reviewHomesImport(sourceBytes, resolutionBytes, binding, a
     affectedHomes = [...new Set(links.filter(link => link.homeId !== null && partnersWithAdditions.has(link.partnerId)).map(link => link.homeId))].sort((a, b) => a - b);
     // Hash the private write inputs and reviewed evidence without exposing them in the token.
     reviewedState = homesReviewedState({
-      sourceSha256: summary.sourceSha256, resolutionSha256: summary.resolutionSha256,
+      sourceSha256: binding.requestDigest,
       administratorRoleId, grants: roleGrants.get(administratorRoleId),
       author: database.author, collisions: database.collisions,
       addresses: geography.resolved, references: geography.renderingReferences, postalLimit: geography.postalColumnLimit,
