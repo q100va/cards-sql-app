@@ -3,25 +3,26 @@ import { TranslateService } from '@ngx-translate/core';
 import { PARTNER_AFFILIATIONS } from '../../../../shared/constants/partners';
 import { vkContactLink } from '../../../../shared/schemas/vk-contact';
 import { DateUtilsService } from '../../services/date-utils.service';
+import { CONTACT_LABELS, TELEGRAM_CONTACT_TYPES } from '../../utils/contact-labels';
 
 export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   {
     type: 'email',
-    label: 'USER.CONTACTS.EMAIL_LABEL',
+    label: CONTACT_LABELS.email,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="#5f6368">
       <path d="M174.31-182q-37.73 0-64.02-26.3T84-272.35v-415.62q0-37.75 26.29-63.89T174.31-778h611.38q37.73 0 64.02 26.3T876-687.65v415.62q0 37.75-26.29 63.89T785.69-182H174.31ZM480-426.69 162-609.31v337q0 5.39 3.46 8.85t8.85 3.46h611.38q5.39 0 8.85-3.46t3.46-8.85v-337L480-426.69Zm0-90.31 319.85-183h-639.7L480-517Zm-326-92.31V-700v427.69q6 5.39 10.46 8.85 4.46 3.46 9.85 3.46H154v-349.31Z"/>
     </svg>`,
   },
   {
     type: 'phoneNumber',
-    label: 'USER.CONTACTS.PHONE_NUMBER_LABEL',
+    label: CONTACT_LABELS.phoneNumber,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="#5f6368">
       <path d="M774.47-133q-123.93-9-236.55-61.08-112.61-52.08-203.19-142.34-90.57-90.27-141.65-202.7Q142-651.54 132-775.47q-2-23.31 11.29-37.92Q156.57-828 180-828h142.46q18.54 0 31.93 10.89 13.38 10.88 19.53 28.42L398.85-675q2.38 11.38-1.5 24.15-3.89 12.77-10.66 18.77l-101.38 99.93q21.3 38.84 46.96 73.77 25.65 34.92 58.01 68.06 30.95 29.94 65.03 55.67t71.08 45.04l110.76-104.54q7.39-7.77 13.85-9.2 6.46-1.42 15.62.58l120.07 27.62q18.15 5 29.73 18.46 11.58 13.46 11.58 32V-181q0 23.43-15.11 36.71Q797.78-131 774.47-133ZM249.92-606.92l67.39-64.31q1.92-1.54 2.5-4.23.58-2.69-.19-5l-16.55-63.39q-.77-3.07-2.69-4.61-1.92-1.54-5-1.54H220q-2.31 0-3.85 1.54-1.53 1.54-1.53 3.85 3.07 40 12.92 71.8 9.84 31.81 22.38 65.89Zm354 355.69q33.87 14.78 70.01 22.47 36.15 7.68 70.68 13.53 2.31 2 3.85-.54t1.54-4.85v-78.15q0-3.08-1.54-5t-4.61-2.69l-65-15.08q-2.31-.77-4.04-.19-1.73.58-3.66 2.5l-67.23 68Zm-354-355.69Zm354 355.69Z"/>
     </svg>`,
   },
   {
     type: 'whatsApp',
-    label: 'USER.CONTACTS.WHATSAPP_LABEL',
+    label: CONTACT_LABELS.whatsApp,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100" height="100" viewBox="0,0,255.98438,255.98438">
       <g fill="#5f6368" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" font-size="none" text-anchor="none" style="mix-blend-mode: normal">
         <g transform="scale(10.66667,10.66667)">
@@ -32,7 +33,7 @@ export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   },
   {
     type: 'telegram',
-    label: 'USER.CONTACTS.TELEGRAM_LABEL',
+    label: CONTACT_LABELS.telegram,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100" height="100" viewBox="0,0,255.98438,255.98438">
       <g fill="#5f6368" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" font-size="none" text-anchor="none" style="mix-blend-mode: normal">
         <g transform="scale(10.66667,10.66667)">
@@ -43,7 +44,7 @@ export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   },
   {
     type: 'vKontakte',
-    label: 'USER.CONTACTS.VKONTAKTE_LABEL',
+    label: CONTACT_LABELS.vKontakte,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="100" height="100" viewBox="0,0,255.98438,255.98438">
       <g fill="#5f6368" fill-rule="nonzero" stroke="none" stroke-width="1" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="10" stroke-dasharray="" stroke-dashoffset="0" font-family="none" font-weight="none" font-size="none" text-anchor="none" style="mix-blend-mode: normal">
         <g transform="scale(10.66667,10.66667)">
@@ -54,7 +55,7 @@ export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   },
   {
     type: 'instagram',
-    label: 'USER.CONTACTS.INSTAGRAM_LABEL',
+    label: CONTACT_LABELS.instagram,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="1.8934080000000002" stroke-linecap="round" stroke-linejoin="round" class="icon icon-tabler icons-tabler-outline icon-tabler-circle-letter-i">
       <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
       <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/>
@@ -63,7 +64,7 @@ export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   },
   {
     type: 'facebook',
-    label: 'USER.CONTACTS.FACEBOOK_LABEL',
+    label: CONTACT_LABELS.facebook,
     svg: `<svg height="68px" width="68px" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="-5.74 -5.74 68.86 68.86" xml:space="preserve" fill="#5f6368" stroke="#5f6368" stroke-width="1.8934080000000002">
       <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
       <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
@@ -79,17 +80,24 @@ export const CONTACT_PARAMS_FOR_LIST: ContactParamsForList[] = [
   },
   {
     type: 'website',
-    label: 'USER.CONTACTS.WEBSITE_LABEL',
+    label: CONTACT_LABELS.website,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="#5f6368"><path d="M440-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h160v80H280q-50 0-85 35t-35 85q0 50 35 85t85 35h160v80ZM320-440v-80h320v80H320Zm200 160v-80h160q50 0 85-35t35-85q0-50-35-85t-85-35H520v-80h160q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H520Z"/></svg>`,
   },
   {
     type: 'otherContact',
-    label: 'USER.CONTACTS.OTHER_CONTACT_LABEL',
+    label: CONTACT_LABELS.otherContact,
     svg: `<svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="#5f6368">
       <path d="M480.39-96q-79.52 0-149.45-30Q261-156 208.5-208.5T126-330.96q-30-69.96-30-149.5t30-149.04q30-69.5 82.5-122T330.96-834q69.96-30 149.5-30t149.04 30q69.5 30 122 82.5t82.5 122Q864-560 864-480v60q0 54.85-38.5 93.42Q787-288 732-288q-34 0-62.5-17t-48.66-45Q593-321 556.5-304.5T480-288q-79.68 0-135.84-56.23-56.16-56.22-56.16-136Q288-560 344.23-616q56.22-56 136-56Q560-672 616-615.84q56 56.16 56 135.84v60q0 25.16 17.5 42.58Q707-360 732-360t42.5-17.42Q792-394.84 792-420v-60q0-130-91-221t-221-91q-130 0-221 91t-91 221q0 130 91 221t221 91h192v72H480.39ZM480-360q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Z"/>
     </svg>`,
   },
 ];
+
+// Contact history keeps the original Telegram types for restoration and deletion.
+export const OUTDATED_CONTACT_PARAMS_FOR_LIST = CONTACT_PARAMS_FOR_LIST.flatMap(({ type, label }) =>
+  type === 'telegram'
+    ? TELEGRAM_CONTACT_TYPES.map(subtype => ({ type: subtype, label: CONTACT_LABELS[subtype], icon: type }))
+    : [{ type, label, icon: type }],
+);
 
 function formatContacts(
   partnerContacts: Record<string, { content: string }[]>,

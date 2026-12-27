@@ -145,12 +145,12 @@
           @if(allFilterParameters().includeOutdated && hasOutdatedContacts(row)) {
           <div class="outdated-data">{{'TABLE.NOTES.OUTDATED_DATA' | translate}}</div>
 
-          @for (item of contactTypes; track $index) {
+          @for (item of outdatedContactTypes; track item.type) {
           @if (row.outdatedData.contacts[item.type]) {
           <div class="outdated-data">
             <div class="outer">
               <div class="inner-left" [title]="item.label | translate">
-                <mat-icon [svgIcon]="item.type"></mat-icon>
+                <mat-icon [svgIcon]="item.icon"></mat-icon>
               </div>
               <div class="inner-right">
                 @for (contact of row.outdatedData.contacts[item.type]; track $index) {

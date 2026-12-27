@@ -113,6 +113,7 @@ import {
 import {
   CONTACT_PARAMS_FOR_LIST,
   COLUMNS,
+  OUTDATED_CONTACT_PARAMS_FOR_LIST,
 } from '../../shared/table/table.config';
 import {
   PERMISSIONS_COMPONENT_REGISTRY,
@@ -204,6 +205,7 @@ export class TableComponent<K extends Kind> implements OnChanges {
 
   displayedColumns!: string[];
   contactTypes: ContactParamsForList[] = CONTACT_PARAMS_FOR_LIST;
+  readonly outdatedContactTypes = OUTDATED_CONTACT_PARAMS_FOR_LIST;
   dialogConfig = {
     disableClose: true,
     minWidth: '800px',

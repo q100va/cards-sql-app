@@ -32,6 +32,23 @@ export function resetVolunteer() {
   });
 }
 
+export const restrictedTelegramContacts = [
+  { type: 'telegramId', id: 71, content: '#7654321', en: 'Telegram ID', ru: 'Телеграм ID' },
+  { type: 'telegramPhoneNumber', id: 72, content: '+12025550190', en: 'Telegram phone number', ru: 'Телеграм номер телефона' },
+  { type: 'telegramNickname', id: 73, content: '@former_fixture', en: 'Telegram nickname', ru: 'Имя пользователя в Telegram' },
+] as const;
+
+export function volunteerWithRestrictedTelegramContacts() {
+  const volunteer = resetVolunteer();
+  const current = { id: 74, content: '@current_fixture' };
+  volunteer.orderedContacts.telegram = [current];
+  volunteer.orderedContacts.telegramNickname = [current];
+  for (const { type, id, content } of restrictedTelegramContacts) {
+    volunteer.outdatedData.contacts[type] = [{ id, content }];
+  }
+  return volunteer;
+}
+
 export function resetSenior() {
   return seniorSchema.parse({
     id: 10, firstName: 'Anna', patronymic: 'Middle', lastName: 'Senior', gender: 'female',

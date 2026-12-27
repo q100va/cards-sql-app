@@ -518,6 +518,36 @@ describe('volunteers API', () => {
     expect(res.body.data.list[0].firstName).toBe('Subscribed');
   });
 
+  test('returns each restricted Telegram contact by its original type when searching outdated data', async () => {
+    const actor = await createAuthorizedActor(['ADD_NEW_VOLUNTEER', 'EDIT_VOLUNTEER', 'VIEW_LIMITED_VOLUNTEERS_LIST', 'VIEW_VOLUNTEER']);
+    const location = await createLocation(LOCATION);
+    const contacts = { telegramId: '#7654321', telegramNickname: '@former_fixture', telegramPhoneNumber: '+12025550190' };
+    const { volunteer } = await createVolunteerThroughApi(actor, location, {
+      draftContacts: { ...draftContacts(), ...Object.fromEntries(Object.entries(contacts).map(([type, value]) => [type, [value]])) },
+    });
+    const rows = await VolunteerContact.findAll({ where: { volunteerId: volunteer.id, type: Object.keys(contacts) } });
+    expect(rows).toHaveLength(3);
+    const parts = emptyUpdateParts();
+    parts.outdatingData.contacts = rows.map(row => row.id);
+    await auth(global.api.post('/api/volunteers/update-volunteer'), actor.token)
+      .send({ id: volunteer.id, ...parts }).expect(200);
+    const history = Object.fromEntries(rows.map(({ type, id, content }) => [type, [{ id, content }]]));
+    for (const value of Object.values(contacts)) {
+      for (const includeOutdated of [false, true]) {
+        const { body: { data } } = await auth(global.api.post('/api/volunteers/get-volunteers'), actor.token)
+          .send(volunteersQuery({ search: { value, exact: false }, view: { option: 'all', includeOutdated } })).expect(200);
+        expect(data.length).toBe(includeOutdated ? 1 : 0);
+        if (includeOutdated) {
+          expect(data.list[0].outdatedData.contacts).toEqual(history);
+          expect(data.list[0].orderedContacts).toEqual({ email: expect.any(Array) });
+        }
+      }
+    }
+    const { body: { data: details } } = await auth(global.api.get('/api/volunteers/get-volunteer-by-id/' + volunteer.id), actor.token)
+      .expect(200);
+    expect(details.outdatedData.contacts).toEqual(history);
+  });
+
   test('searches volunteer contacts for order selection', async () => {
     const actor = await createAuthorizedActor(['ADD_NEW_VOLUNTEER', 'ADD_NEW_ORDER']);
 

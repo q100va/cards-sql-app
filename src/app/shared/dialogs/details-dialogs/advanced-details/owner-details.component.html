@@ -550,7 +550,7 @@
             </app-outdated-item-menu>
             }
             <div class="outdated-data">
-              {{ type + ': ' + contact.content | contactUrl:type }}
+              {{ contactLabels[type] | translate }}: {{ contact.content | contactUrl:type }}
             </div>
           </div>
         </mat-grid-tile>

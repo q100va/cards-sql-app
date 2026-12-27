@@ -6,6 +6,7 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { ContactUrlPipe } from '../../../../utils/contact-url.pipe';
+import { CONTACT_LABELS } from '../../../../utils/contact-labels';
 import { BaseDetailsComponent } from '../base-details/base-details.component';
 import {
   Contact,
@@ -160,6 +161,7 @@ export class AdvancedDetailsComponent<
   }
 
   private readonly contactUrl = inject(ContactUrlPipe);
+  protected readonly contactLabels = CONTACT_LABELS;
   // DI
   readonly destroyRef = inject(DestroyRef);
   private readonly roleService = inject(RoleService);
