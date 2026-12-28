@@ -45,6 +45,7 @@ Thumbs.db
 # dotenv environment variables file
 .env
 .env.test
+/.env.docker
 
 # Private legacy exports. Keep synthetic import fixtures in the test suite.
 houses.json

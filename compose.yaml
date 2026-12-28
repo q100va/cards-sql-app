@@ -1,0 +1,124 @@
+x-bounded-logs: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
+services:
+  frontend:
+    image: cards-frontend:10e
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:${CARDS_DOCKER_FRONTEND_PORT:-18080}:80"
+    networks:
+      - ingress
+      - api
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+    logging: *bounded-logs
+
+  backend:
+    image: cards-backend:10c
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    expose:
+      - "8080"
+    networks:
+      - api
+      - private
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      CARDS_DB_NAME: ${CARDS_DOCKER_DB_NAME:?Set CARDS_DOCKER_DB_NAME in .env.docker}
+      CARDS_DB_USER: ${CARDS_DOCKER_DB_USER:?Set CARDS_DOCKER_DB_USER in .env.docker}
+      CARDS_DB_PASSWORD: ${CARDS_DOCKER_DB_PASSWORD:?Set CARDS_DOCKER_DB_PASSWORD in .env.docker}
+      JWT_ACCESS_SECRET: ${CARDS_DOCKER_JWT_ACCESS_SECRET:?Set CARDS_DOCKER_JWT_ACCESS_SECRET in .env.docker}
+      JWT_REFRESH_SECRET: ${CARDS_DOCKER_JWT_REFRESH_SECRET:?Set CARDS_DOCKER_JWT_REFRESH_SECRET in .env.docker}
+      PASSWORD_PEPPER: ${CARDS_DOCKER_PASSWORD_PEPPER:?Set CARDS_DOCKER_PASSWORD_PEPPER in .env.docker}
+      ALLOWED_ORIGINS: ${CARDS_DOCKER_ALLOWED_ORIGINS:-http://127.0.0.1:18080}
+      PERMS_SYNC_ON_BOOT: ${CARDS_DOCKER_PERMS_SYNC_ON_BOOT:-true}
+      AUDIT_RETENTION_DAYS: ${CARDS_DOCKER_AUDIT_RETENTION_DAYS:-180}
+      LOG_LEVEL: ${CARDS_DOCKER_LOG_LEVEL:-info}
+      USERS_IMPORT_ENABLED: "false"
+      HOMES_IMPORT_ENABLED: "false"
+      SENIORS_IMPORT_ENABLED: "false"
+      VOLUNTEERS_IMPORT_ENABLED: "false"
+    # Encode credentials for the URI and pin its only database host to this project.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        DATABASE_URL="$$(node -e '
+          const [user, password, database] = ["CARDS_DB_USER", "CARDS_DB_PASSWORD", "CARDS_DB_NAME"]
+            .map(key => encodeURIComponent(process.env[key]));
+          process.stdout.write("postgres://" + user + ":" + password + "@postgres:5432/" + database);
+        ')"
+        export DATABASE_URL
+        unset CARDS_DB_PASSWORD
+        exec node server/server.js
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then(r => { if (r.status !== 200) process.exit(1); }, () => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    logging: *bounded-logs
+
+  postgres:
+    image: postgres:16.13-bookworm
+    expose:
+      - "5432"
+    networks:
+      - private
+    environment:
+      POSTGRES_DB: ${CARDS_DOCKER_DB_NAME:?Set CARDS_DOCKER_DB_NAME in .env.docker}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${CARDS_DOCKER_DB_ADMIN_PASSWORD:?Set CARDS_DOCKER_DB_ADMIN_PASSWORD in .env.docker}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=peer
+      CARDS_DB_USER: ${CARDS_DOCKER_DB_USER:?Set CARDS_DOCKER_DB_USER in .env.docker}
+      CARDS_DB_PASSWORD: ${CARDS_DOCKER_DB_PASSWORD:?Set CARDS_DOCKER_DB_PASSWORD in .env.docker}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - type: bind
+        source: ./postgres-init.sql
+        target: /docker-entrypoint-initdb.d/10-app-role.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'PGPASSWORD="$$CARDS_DB_PASSWORD" pg_isready -q -h 127.0.0.1 -U "$$CARDS_DB_USER" -d "$$POSTGRES_DB"'
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    logging: *bounded-logs
+
+volumes:
+  postgres-data:
+
+networks:
+  ingress:
+  api:
+    internal: true
+  private:
+    internal: true
