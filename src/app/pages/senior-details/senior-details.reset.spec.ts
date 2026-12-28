@@ -1,4 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
+import { FormControlName } from '@angular/forms';
+import { DateAdapter } from '@angular/material/core';
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { SeniorDetailsComponent } from './senior-details.component';
@@ -38,19 +41,45 @@ describe('SeniorDetailsComponent persisted spouse reset', () => {
 
   afterEach(() => http.verify());
 
-  function saveComment(comment: string) {
+  function saveComment(comment: string, birthday?: { year: number; month: number; day: number }) {
     component.onEditClick();
+    if (birthday) {
+      const { year, month, day } = birthday;
+      component.mainForm.controls['birthDate'].setValue(TestBed.inject(DateAdapter).createDate(year, month - 1, day));
+    }
     component.mainForm.controls['comment'].setValue(comment);
     tick();
     expect(component.mainForm.valid).toBeTrue();
     expect(component.IsSaveDisabledSignal()).toBeFalse();
     component.onSaveClick('justSave');
-    http.expectOne(`${baseUrl}/check-senior-data/`).flush({ data: { duplicatesName: [], duplicatesContact: [] } });
+    const check = http.expectOne(`${baseUrl}/check-senior-data/`);
+    expect(check.request.body.birthDate).toBe(component.ownerDraft.birthDate);
+    check.flush({ data: { duplicatesName: [], duplicatesContact: [] } });
     flushMicrotasks();
     const update = http.expectOne(`${baseUrl}/update-senior`);
     expect(updateSeniorDataSchema.safeParse(update.request.body).success).toBeTrue();
     return update;
   }
+
+  it('displays the calendar day and preserves it across unrelated saves and picker edits', fakeAsync(() => {
+    const input = fixture.debugElement.queryAll(By.directive(FormControlName))
+      .find(el => el.injector.get(FormControlName).name === 'birthDate')!.nativeElement as HTMLInputElement;
+    expect(input.value).toMatch(/^0?9\/29\/1949$/);
+    const unchanged = saveComment('Comment only');
+    expect(component.ownerDraft.birthDate).toBe('1949-09-29');
+    expect(unchanged.request.body.changingData.main.birthDate).toBeUndefined();
+    unchanged.flush({ data: { ...resetSenior(), comment: 'Comment only' } });
+    tick();
+    fixture.detectChanges();
+    expect(input.value).toMatch(/^0?9\/29\/1949$/);
+
+    const changed = saveComment('Picker edit', { year: 1800, month: 9, day: 29 });
+    expect(changed.request.body.changingData.main.birthDate).toBe('1800-09-29');
+    changed.flush({ data: { ...resetSenior(), birthDate: '1800-09-29', comment: 'Picker edit' } });
+    tick();
+    fixture.detectChanges();
+    expect(input.value).toMatch(/^0?9\/29\/1800$/);
+  }));
 
   it('clears a persisted null spouse and does not restore the previous ID in an unrelated save', fakeAsync(() => {
     expect(component.spouseCtrl.value).toEqual({ id: 11, name: 'Former Spouse' });

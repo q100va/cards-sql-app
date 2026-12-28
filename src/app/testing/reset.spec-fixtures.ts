@@ -52,7 +52,7 @@ export function volunteerWithRestrictedTelegramContacts() {
 export function resetSenior() {
   return seniorSchema.parse({
     id: 10, firstName: 'Anna', patronymic: 'Middle', lastName: 'Senior', gender: 'female',
-    birthDate: '1940-05-12T00:00:00.000Z', dateOfStart: '2026-01-15T00:00:00.000Z',
+    birthDate: '1949-09-29', dateOfStart: '2026-01-15T00:00:00.000Z',
     confirmedFirstName: true, confirmedPatronymic: true, confirmedLastName: true, confirmedBirthDate: true,
     isRestricted: false, causeOfRestriction: null, dateOfRestriction: null, comment: null,
     infoNote: null, photoLink: null, dateOfConsent: null, personalNoAddr: false,

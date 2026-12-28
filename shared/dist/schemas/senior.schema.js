@@ -386,7 +386,7 @@ export const seniorSchema = z
     dateOfRestriction: nullableIsoDate,
     address: seniorAddressSchema,
     comment: nonEmptyString.nullable(),
-    birthDate: nullableIsoDate,
+    birthDate: z.iso.date().nullable(),
     confirmedFirstName: z.boolean(),
     confirmedPatronymic: z.boolean(),
     confirmedLastName: z.boolean(),

@@ -42,7 +42,7 @@ describe('SeniorDetailsComponent', () => {
     const getSpouses = spyOn(TestBed.inject(SeniorService), 'getSeniorsPickList').and.returnValue(of([]));
     const existing: Senior = {
       id: 10, firstName: 'Анна', patronymic: null, lastName: 'Иванова', gender: 'female',
-      birthDate: new Date('1940-05-12T00:00:00.000Z'), dateOfStart: new Date('2026-01-02T10:00:00.000Z'),
+      birthDate: '1940-05-12', dateOfStart: new Date('2026-01-02T10:00:00.000Z'),
       confirmedFirstName: true, confirmedPatronymic: false, confirmedLastName: true, confirmedBirthDate: false,
       comment: null, isRestricted: false, causeOfRestriction: null, dateOfRestriction: null,
       infoNote: null, photoLink: null, dateOfConsent: null, personalNoAddr: false,

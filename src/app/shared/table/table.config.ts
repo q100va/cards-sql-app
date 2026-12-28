@@ -249,6 +249,14 @@ export const COLUMNS = {
         })
         .join('\n'),
   },
+  birthDate: {
+    header: 'TABLE.COLUMNS.BIRTH_DATE',
+    fieldValue: (
+      row: { birthDate: string | null },
+      translate: TranslateService,
+      dateUtils: DateUtilsService,
+    ) => dateUtils.transformBirthDate(row.birthDate),
+  },
   dateOfStart: {
     header: 'TABLE.COLUMNS.START_DATE',
     fieldValue: (

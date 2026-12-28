@@ -1,4 +1,5 @@
 import { FormGroup } from '@angular/forms';
+import { nullableDateOnly } from '../../../shared/schemas/senior.schema';
 import {
   ConfOwnerDraftByKind,
   RelationPick,
@@ -13,6 +14,12 @@ import { completeContact, lightNormalize, normalize } from './owner-ctrls';
 
 // --- Helpers -----------------------------------------------------------------
 const get = (form: FormGroup, name: string) => form.get(name)?.value ?? null;
+
+function getBirthDate(form: FormGroup): string | null {
+  const value = get(form, 'birthDate');
+  // A picker edit yields a Moment. Read its local calendar fields before JSON serialization.
+  return nullableDateOnly.parse(value?.toDate?.() ?? value);
+}
 
 const getInstitutes = (form: FormGroup) =>
   form.get('institutes')!.getRawValue();
@@ -146,7 +153,7 @@ const BUILD_EXTRAS: BuildExtrasMap = {
     firstName: normalize(get(form, 'firstName')),
     patronymic: normalize(get(form, 'patronymic')),
     lastName: normalize(get(form, 'lastName')),
-    birthDate: get(form, 'birthDate'),
+    birthDate: getBirthDate(form),
     confirmedFirstName: get(form, 'confirmedFirstName'),
     confirmedPatronymic: get(form, 'confirmedPatronymic'),
     confirmedLastName: get(form, 'confirmedLastName'),

@@ -445,7 +445,7 @@ export const seniorSchema = z
     address: seniorAddressSchema,
     comment: nonEmptyString.nullable(),
 
-    birthDate: nullableIsoDate,
+    birthDate: z.iso.date().nullable(),
     confirmedFirstName: z.boolean(),
     confirmedPatronymic: z.boolean(),
     confirmedLastName: z.boolean(),

@@ -346,7 +346,7 @@ export declare const seniorSchema: z.ZodObject<{
         fullPostalAddress: z.ZodString;
     }, z.core.$strict>;
     comment: z.ZodNullable<z.ZodString>;
-    birthDate: z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>;
+    birthDate: z.ZodNullable<z.ZodISODate>;
     confirmedFirstName: z.ZodBoolean;
     confirmedPatronymic: z.ZodBoolean;
     confirmedLastName: z.ZodBoolean;
@@ -420,7 +420,7 @@ export declare const seniorsSchema: z.ZodObject<{
             fullPostalAddress: z.ZodString;
         }, z.core.$strict>;
         comment: z.ZodNullable<z.ZodString>;
-        birthDate: z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>;
+        birthDate: z.ZodNullable<z.ZodISODate>;
         confirmedFirstName: z.ZodBoolean;
         confirmedPatronymic: z.ZodBoolean;
         confirmedLastName: z.ZodBoolean;

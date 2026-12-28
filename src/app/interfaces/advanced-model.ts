@@ -182,7 +182,7 @@ export type HomeChangingData = Omit<SharedHomeChangingData, 'address'> & {
   }) | null;
 };
 export type SeniorChangingMain = PersonChangingMain & {
-  birthDate?: Date | null;
+  birthDate?: string | null;
   confirmedFirstName?: boolean;
   confirmedPatronymic?: boolean;
   confirmedLastName?: boolean;
@@ -332,7 +332,7 @@ export type HomeDraft = DraftCommon & {
   dateOfClose: Date | null;
 };
 export type SeniorDraft = PersonDraft & {
-  birthDate: Date | null;
+  birthDate: string | null;
   gender: 'male' | 'female';
   infoNote: string | null;
   photoLink: string | null;
@@ -445,7 +445,7 @@ export type Senior = Person & Pick<
 > & {
   address: SeniorAddress;
   outdatedData: SeniorOutdatedData;
-  birthDate: Date | null;
+  birthDate: string | null;
   gender: 'male' | 'female';
   infoNote: string | null;
   photoLink: string | null;

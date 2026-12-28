@@ -141,7 +141,7 @@ describe('SeniorService domain contracts', () => {
         district: { id: 3, shortName: 'Калининский р-н' }, locality: { id: 4, shortName: 'г. Тверь' },
         fullPostalAddress: 'Тверская область, Тверь',
       },
-      comment: null, birthDate: '1940-05-12T00:00:00.000Z',
+      comment: null, birthDate: '1940-05-12',
       confirmedFirstName: true, confirmedPatronymic: false, confirmedLastName: true, confirmedBirthDate: false,
       infoNote: null, photoLink: null, dateOfConsent: null, personalNoAddr: false,
       kindergarten: null, teacher: null, veteran: null, childOfWar: null, profession: null,
@@ -158,7 +158,7 @@ describe('SeniorService domain contracts', () => {
   function draft(): SeniorDraft {
     return {
       id: null, firstName: 'Анна', patronymic: null, lastName: 'Иванова',
-      birthDate: new Date('1940-05-12T00:00:00.000Z'), gender: 'female',
+      birthDate: '1940-05-12', gender: 'female',
       confirmedFirstName: true, confirmedPatronymic: false, confirmedLastName: true, confirmedBirthDate: false,
       comment: null, isRestricted: false, causeOfRestriction: null, dateOfRestriction: null,
       infoNote: null, photoLink: null, dateOfConsent: null, personalNoAddr: false,
@@ -248,7 +248,7 @@ describe('SeniorService domain contracts', () => {
     expect(request.request.method).toBe('GET');
     request.flush({ data: seniorResponse() });
     expect(received?.dateOfStart).toEqual(new Date('2026-01-02T10:00:00.000Z'));
-    expect(received?.birthDate).toEqual(new Date('1940-05-12T00:00:00.000Z'));
+    expect(received?.birthDate).toBe('1940-05-12');
     expect(received?.confirmedBirthDate).toBeFalse();
     expect(received?.confirmedPatronymic).toBeFalse();
     expect(received?.spouseId).toBeNull();
@@ -278,7 +278,7 @@ describe('SeniorService domain contracts', () => {
     expect(request.request.method).toBe('POST');
     const body = bodyOf(request);
     request.flush({ data: 'Анна Иванова' });
-    expect(body).toEqual({ ...original, birthDate: '1940-05-12T00:00:00.000Z' });
+    expect(body).toEqual(original);
     const parsed = seniorDraftSchema.parse(body);
     expect(parsed.birthDate).toBe('1940-05-12');
     expect(parsed.confirmedBirthDate).toBeFalse();
@@ -292,7 +292,7 @@ describe('SeniorService domain contracts', () => {
     service.checkOwnerData({ ...input, id: 10 }).subscribe();
     const editing = http.expectOne(base + '/check-senior-data/');
     expect(editing.request.method).toBe('POST');
-    expect(bodyOf(editing)).toEqual({ id: 10, firstName: 'Анна', patronymic: null, lastName: 'Иванова', homeId: 20, birthDate: '1940-05-12T00:00:00.000Z' });
+    expect(bodyOf(editing)).toEqual({ id: 10, firstName: 'Анна', patronymic: null, lastName: 'Иванова', homeId: 20, birthDate: '1940-05-12' });
     expect(checkSeniorDataSchema.safeParse(bodyOf(editing)).success).toBeTrue();
     editing.flush({ data: { duplicatesName: [], duplicatesContact: [] } });
     service.checkOwnerData(input).subscribe();
@@ -300,7 +300,7 @@ describe('SeniorService domain contracts', () => {
     expect(request.request.method).toBe('POST');
     const body = bodyOf(request);
     request.flush({ data: { duplicatesName: [], duplicatesContact: [] } });
-    expect(body).toEqual({ firstName: 'Анна', patronymic: null, lastName: 'Иванова', homeId: 20, birthDate: '1940-05-12T00:00:00.000Z' });
+    expect(body).toEqual({ firstName: 'Анна', patronymic: null, lastName: 'Иванова', homeId: 20, birthDate: '1940-05-12' });
     expect(checkSeniorDataSchema.safeParse(body).success).toBeTrue();
     expect(input).toEqual(original);
   });

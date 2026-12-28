@@ -2,18 +2,6 @@ import { fullName } from "./ctrl-create-owner-contacts-address.js";
 
 // --- Helpers ---------------------------------------------------------------
 
-export function dateOnlyToLocalDate(dateValue) {
-  const [year, month, day] =
-    dateValue.split('-').map(Number);
-
-  // Local midnight without a UTC date shift.
-  return new Date(
-    year,
-    month - 1,
-    day,
-  );
-}
-
 export const setHomeStatusValue = (home) =>
   home.isClose
     ? 'TABLE.NOTES.CLOSE'
@@ -591,13 +579,6 @@ export function transformOwnerData(kind, record) {
         : null;
 
     delete result.spouse;
-
-    result.birthDate =
-      result.birthDate
-        ? dateOnlyToLocalDate(
-          result.birthDate,
-        )
-        : result.birthDate;
   }
 
   result.outdatedData = outdatedData;

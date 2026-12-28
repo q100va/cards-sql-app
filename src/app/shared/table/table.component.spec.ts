@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeRu from '@angular/common/locales/ru';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of } from 'rxjs';
@@ -14,6 +16,10 @@ import type { Kind } from '../../interfaces/advanced-model';
 import type { Home } from '../../interfaces/advanced-model';
 import { By } from '@angular/platform-browser';
 import { HomesListComponent } from '../../pages/homes-list/homes-list.component';
+import { SeniorsListComponent } from '../../pages/seniors-list/seniors-list.component';
+import { SeniorService } from '../../services/senior.service';
+import { FileService } from '../../services/file.service';
+import { resetSenior } from '../../testing/reset.spec-fixtures';
 import { BaseListComponent } from '../base-list/base-list.component';
 import { MessageWrapperService } from '../../services/message.service';
 import { homeSchema, homesQueryDTOSchema } from '../../../../shared/schemas/home.schema';
@@ -50,6 +56,33 @@ describe('TableComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('renders and exports the same resident calendar dates in both languages', async () => {
+    registerLocaleData(localeRu);
+    const list = ['1949-09-29', '1800-09-29', null].map((birthDate, id) => ({ ...resetSenior(), id: id + 1, birthDate }));
+    spyOn(TestBed.inject(SeniorService), 'getList').and.returnValue(of({ data: { list, length: list.length } }));
+    const exportFile = spyOn(TestBed.inject(FileService), 'export').and.resolveTo();
+    const seniors = new SeniorsListComponent();
+    const table = TestBed.createComponent(TableComponent);
+    table.componentRef.setInput('kind', 'senior');
+    table.componentRef.setInput('params', seniors.params);
+    table.componentRef.setInput('ownerDialogConfig', seniors.seniorDialogConfig);
+    for (const [language, dates] of Object.entries({
+      ru: ['29.09.1949', '29.09.1800', ''],
+      en: ['09/29/1949', '09/29/1800', ''],
+    })) {
+      TestBed.inject(TranslateService).use(language);
+      table.detectChanges();
+      TestBed.flushEffects();
+      table.detectChanges();
+      const cells = table.debugElement.queryAll(By.css('td.mat-column-birthDate'));
+      expect(cells.map(cell => cell.nativeElement.textContent.trim())).toEqual(dates);
+      await table.componentInstance.exportToExcel();
+      expect(exportFile.calls.mostRecent().args[0]).toEqual(
+        dates.map(birthDate => jasmine.objectContaining({ birthDate })),
+      );
+    }
   });
 });
 

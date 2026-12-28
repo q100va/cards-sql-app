@@ -15,6 +15,13 @@ export class DateUtilsService {
     return formatDate(date, format, locale, timezone);
   }
 
+  transformBirthDate(date: string | null): string {
+    if (!date) return '';
+    const [year, month, day] = date.split('-');
+    const language = this.translateService.getCurrentLang() || DEFAULT_LANGUAGE;
+    return language === 'en' ? `${month}/${day}/${year}` : `${day}.${month}.${year}`;
+  }
+
   transformUserStartDate(date: Date | string): string {
     return this.transformDate(date, '+0300');
   }

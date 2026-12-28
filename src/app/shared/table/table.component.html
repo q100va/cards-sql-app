@@ -183,7 +183,7 @@
       <ng-container matColumnDef="birthDate">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>{{'TABLE.COLUMNS.BIRTH_DATE' | translate}}</th>
         <td mat-cell *matCellDef="let row">
-          {{dateUtils.transformDate(row.birthDate)}}
+          {{dateUtils.transformBirthDate(row.birthDate)}}
       </ng-container>
 
       <!-- Details Column -->
