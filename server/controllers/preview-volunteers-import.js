@@ -82,7 +82,8 @@ export function previewVolunteersImport(source, actor, binding, issueOffset, lan
     volunteersImportAccess.assertEnabled();
     const { parsed, review } = await planVolunteersImport(source, binding, administratorRoleId, transaction);
     const issues = review?.issues ?? parsed.issues;
-    issues.sort((left, right) => (left.row ?? 0) - (right.row ?? 0));
+    issues.sort((left, right) =>
+      Number(left.severity !== 'error') - Number(right.severity !== 'error') || (left.row ?? 0) - (right.row ?? 0));
     const blockingIssues = issues.filter(issue => issue.severity === 'error').length;
     const eligibleForConfirmation = Boolean(review?.reviewedState);
     volunteersImportAccess.assertEnabled();

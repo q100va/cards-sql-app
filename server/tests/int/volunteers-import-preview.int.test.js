@@ -257,6 +257,25 @@ test('enforces upload limits, validates prepared data and pages issues without r
   expect(deep.issues[0].code).toBe('IMPORT.NESTING_LIMIT');
 });
 
+test('orders blocking errors before warnings across pages while preserving order within each severity', async () => {
+  const { token, role } = await actor();
+  await relationUser(role);
+  const warnings = Array.from({ length: 26 }, (_, index) => row(index + 1, { manualGeography: geography }));
+  const bytes = JSON.stringify([...warnings,
+    row(27, { coordinators: ['missing_coordinator'], publishers: ['missing_publisher'] }),
+    row(28, { coordinators: ['missing_coordinator'] }),
+  ]);
+  const first = await preview(token, bytes);
+  const next = await preview(token, bytes, '?issueOffset=25');
+
+  expect(first.issues).toHaveLength(25);
+  expect(next.pagination.issues).toEqual({ offset: 25, limit: 25, total: 29 });
+  expect([...first.issues, ...next.issues].map(({ severity, row, field }) => [severity, row, field])).toEqual([
+    ['error', 27, 'coordinators'], ['error', 27, 'publishers'], ['error', 28, 'coordinators'],
+    ...warnings.map(({ sourceRow }) => ['warning', sourceRow, 'manualGeography']),
+  ]);
+});
+
 test('requires the feature flag, canonical Administrator identity and both live grants', async () => {
   const { role, token } = await actor();
   await upload(null, '[]').expect(401);
