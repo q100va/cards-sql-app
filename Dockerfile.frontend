@@ -1,0 +1,19 @@
+FROM node:22.22.3-bookworm-slim AS build
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    CYPRESS_INSTALL_BINARY=0 npm ci --no-audit --no-fund
+
+COPY shared ./shared
+RUN npm run build:shared:once
+
+COPY angular.json tsconfig.json tsconfig.app.json ./
+COPY public ./public
+COPY src ./src
+RUN npm run build:self-hosted
+
+FROM nginx:1.28.3-alpine
+RUN rm /usr/share/nginx/html/index.html /usr/share/nginx/html/50x.html
+COPY --from=build /app/dist/cards-sql-app/browser/ /usr/share/nginx/html/
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
