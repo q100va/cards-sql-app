@@ -58,6 +58,8 @@ describe('LocalitiesListComponent', () => {
 
     // Sanity check that a known prop key is forwarded
     expect(child!.toponymProps?.title).toBe('TOPONYM.TABLE_TITLE_LOCALITIES');
+    expect(child!.toponymProps.dialogProps.creationTitle).toBe('TOPONYM.TABLE_TITLE_LOCALITIES');
+    expect(child!.toponymProps.dialogProps.viewTitle).toBe('TOPONYM.TABLE_TITLE_LOCALITIES');
 
     // And visibility flags typical for localities page
     expect(child!.toponymProps?.isShowCountry).toBeTrue();

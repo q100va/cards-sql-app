@@ -42,8 +42,8 @@ export class LocalitiesListComponent {
     searchPlaceHolder: 'Лихоборы или Малаховка Московская',
     filename: 'template-localities.xlsx',
     dialogProps: {
-      creationTitle: 'TOPONYM.TABLE_TITLE_DISTRICTS',
-      viewTitle: 'TOPONYM.TABLE_TITLE_DISTRICTS',
+      creationTitle: 'TOPONYM.TABLE_TITLE_LOCALITIES',
+      viewTitle: 'TOPONYM.TABLE_TITLE_LOCALITIES',
       controls: [
         {
           controlName: 'name',
