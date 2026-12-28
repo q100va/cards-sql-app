@@ -11,9 +11,10 @@ export class AuthInterceptor implements HttpInterceptor {
   private readonly auth = inject(AuthService);
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    if (!this.isApiCall(req.url)) return next.handle(req);
+    const path = this.apiPath(req.url);
+    if (!path) return next.handle(req);
     const credentialed = req.clone({ withCredentials: true });
-    if (this.isAuthRoute(req.url)) return next.handle(credentialed);
+    if (this.isAuthRoute(path)) return next.handle(credentialed);
 
     const generation = this.auth.getAuthGeneration();
     const token = this.auth.getToken();
@@ -34,12 +35,7 @@ export class AuthInterceptor implements HttpInterceptor {
     );
   }
 
-  private isApiCall(url: string): boolean {
-    return url.startsWith(environment.apiUrl) || url.startsWith('/api/');
-  }
-
-  private isAuthRoute(url: string): boolean {
-    const path = this.apiPath(url);
+  private isAuthRoute(path: string): boolean {
     return path === '/api/session/sign-in'
       || path === '/api/session/refresh'
       || path === '/api/session/sign-out';
@@ -47,7 +43,10 @@ export class AuthInterceptor implements HttpInterceptor {
 
   private apiPath(url: string): string {
     try {
-      return new URL(url, environment.apiUrl).pathname.replace(/\/$/, '');
+      const origin = new URL(environment.apiUrl).origin;
+      const target = url.startsWith('/api/') ? new URL(url, origin) : new URL(url);
+      if (target.origin !== origin || !target.pathname.startsWith('/api/')) return '';
+      return target.pathname.replace(/\/$/, '');
     } catch {
       return '';
     }

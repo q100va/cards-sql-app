@@ -72,13 +72,16 @@ describe('AuthInterceptor', () => {
     httpMock.verify();
   });
 
-  it('adds Authorization header for API requests when a token exists', () => {
+  it('adds credentials and Authorization to absolute and root-relative API requests', () => {
     signIn.setToken('tok_123');
 
-    http.get('/api/data').subscribe();
-    const req = httpMock.expectOne('/api/data');
-    expect(req.request.headers.get('Authorization')).toBe('Bearer tok_123');
-    req.flush({ ok: true });
+    for (const url of [`${api}/api/data`, '/api/data']) {
+      http.get(url).subscribe();
+      const req = httpMock.expectOne(url);
+      expect(req.request.withCredentials).toBeTrue();
+      expect(req.request.headers.get('Authorization')).toBe('Bearer tok_123');
+      req.flush({ ok: true });
+    }
   });
 
   it('does not touch auth routes (/sign-in | /refresh | /sign-out)', () => {
@@ -87,30 +90,48 @@ describe('AuthInterceptor', () => {
     // sign-in
     http.post(`${api}/api/session/sign-in`, { a: 1 }).subscribe();
     const r1 = httpMock.expectOne(`${api}/api/session/sign-in`);
+    expect(r1.request.withCredentials).toBeTrue();
     expect(r1.request.headers.has('Authorization')).toBeFalse();
     r1.flush({ ok: true });
 
     // refresh
     http.post('/api/session/refresh', null).subscribe();
     const r2 = httpMock.expectOne('/api/session/refresh');
+    expect(r2.request.withCredentials).toBeTrue();
     expect(r2.request.headers.has('Authorization')).toBeFalse();
     r2.flush({ ok: true });
 
     // sign-out
     http.post('/api/session/sign-out', null).subscribe();
     const r3 = httpMock.expectOne('/api/session/sign-out');
+    expect(r3.request.withCredentials).toBeTrue();
     expect(r3.request.headers.has('Authorization')).toBeFalse();
     r3.flush({ ok: true });
   });
 
-  it('does not touch non-API requests (different domain/path)', () => {
+  it('leaves non-API paths, external origins and lookalike hosts uncredentialed', () => {
     signIn.setToken('tok_abc');
+    const originalApi = environment.apiUrl;
+    environment.apiUrl = 'https://api.example.test';
 
-    http.get('https://example.com/asset.svg').subscribe();
-    const req = httpMock.expectOne('https://example.com/asset.svg');
-    expect(req.request.headers.has('Authorization')).toBeFalse();
-    // Flush JSON (not Blob) to avoid automatic JSON conversion errors in the testing backend
-    req.flush({ ok: true });
+    try {
+      for (const url of [
+        `${environment.apiUrl}/assets/icon.svg`,
+        `${environment.apiUrl}/api-status`,
+        '/api/../assets/icon.svg',
+        'https://other.example.test/api/data',
+        `${environment.apiUrl}.invalid/api/data`,
+        '//other.example.test/api/data',
+      ]) {
+        http.get(url).subscribe();
+        const req = httpMock.expectOne(url);
+        expect(req.request.withCredentials).withContext(url).toBeFalse();
+        expect(req.request.headers.has('Authorization')).withContext(url).toBeFalse();
+        req.flush({ ok: true });
+      }
+    } finally {
+      environment.apiUrl = originalApi;
+    }
   });
 
   it('on 401 triggers recoverSession and retries the request with the new token', () => {
