@@ -1,0 +1,13 @@
+[Unit]
+Description=Reconcile CARDS backup deliveries
+After=cards-backup.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cards
+EnvironmentFile=/etc/cards/backup.env
+ExecStart=/usr/bin/python3 /opt/cards/ops/backup/run.py reconcile
+UMask=0077
+TimeoutStartSec=25min
+TimeoutStopSec=30s
+SuccessExitStatus=10 11

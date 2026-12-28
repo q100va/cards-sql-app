@@ -47,6 +47,16 @@ Thumbs.db
 .env.test
 /.env.docker
 
+# Local PostgreSQL archives and age identities
+*.dump
+*.dump.age
+*.dump.age.sha256
+*.agekey
+/ops/backup/*.key
+/ops/backup/keys.txt
+/ops/backup/backup.env
+/ops/backup/delivery.json
+
 # Private legacy exports. Keep synthetic import fixtures in the test suite.
 houses.json
 houses_12_3_2026.json

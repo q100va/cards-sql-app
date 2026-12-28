@@ -1,0 +1,14 @@
+[Unit]
+Description=CARDS encrypted PostgreSQL backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/cards
+EnvironmentFile=/etc/cards/backup.env
+ExecStart=/usr/bin/python3 /opt/cards/ops/backup/run.py daily
+UMask=0077
+TimeoutStartSec=3h
+TimeoutStopSec=30s
+SuccessExitStatus=10 11
