@@ -286,7 +286,7 @@ export class BaseDetailsComponent<T extends BaseModel> {
           !isContactType(controlName) &&
           hasKey(this.object!, controlName)
         ) {
-          const newVal = this.mainForm.controls[controlName].value;
+          const newVal = this.comparisonValue(controlName, this.mainForm.controls[controlName].value);
           const oldVal = this.object![controlName];
           const isNbspToNull = newVal === '\u00A0' && oldVal === null;
           if (newVal != oldVal && !isNbspToNull) {
@@ -307,6 +307,10 @@ export class BaseDetailsComponent<T extends BaseModel> {
   }
 
   // Extension point for domain-specific dirty checks
+  protected comparisonValue(_name: string, value: unknown): unknown {
+    return value;
+  }
+
   protected additionalValidationHooks(): boolean {
     return false;
   }

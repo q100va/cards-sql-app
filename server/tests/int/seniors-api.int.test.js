@@ -189,6 +189,74 @@ function saveBulk(fixture, changes) {
 }
 
 describe('seniors API', () => {
+  test('requires a real admission date and compares Moscow calendar days on creation', async () => {
+    const actor = await createAuthorizedActor(['ADD_NEW_SENIOR']);
+    const { home } = await createBasicFixture(actor);
+    const dateOfStart = '2026-03-02T19:32:14.456Z';
+    const dateOfExit = '2026-03-01T21:00:00.001Z';
+    for (const values of [{ dateOfStart: undefined }, { dateOfStart: null }, { dateOfStart: '2026-02-30' },
+      { dateOfStart, dateOfExit: '2026-03-01T20:59:59.999Z' }]) {
+      const res = await auth(global.api.post('/api/seniors/create-senior'), actor.token)
+        .send({ ...seniorDraft(home.id), ...values });
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('ERRORS.VALIDATION');
+    }
+    expect(await Senior.count()).toBe(0);
+    const { senior } = await createSeniorThroughApi(actor.token, home.id, { dateOfStart, dateOfExit });
+    expect(senior.dateOfStart.toISOString()).toBe(dateOfStart);
+    expect(senior.dateOfExit.toISOString()).toBe(dateOfExit);
+  });
+
+  test('checks each partial date against the locked row, preserves precision and permits legacy edits', async () => {
+    const actor = await createAuthorizedActor(['ADD_NEW_SENIOR', 'EDIT_SENIOR']);
+    const { home } = await createBasicFixture(actor);
+    const dateOfStart = '2026-03-01T21:12:34.567Z';
+    const dateOfExit = '2026-03-04T11:23:45.789Z';
+    const { senior } = await createSeniorThroughApi(actor.token, home.id, { dateOfStart, dateOfExit });
+    const patch = main => auth(global.api.post('/api/seniors/update-senior'), actor.token)
+      .send({ id: senior.id, ...emptyUpdateParts(), changingData: { main } });
+    for (const fields of [{ dateOfStart: '2026-03-05' }, { dateOfExit: '2026-03-01' }, { dateOfStart: null }]) {
+      const res = await patch({ ...fields, comment: 'must not persist' });
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('ERRORS.VALIDATION');
+      expect((await senior.reload()).comment).toBeNull();
+    }
+    expect((await patch({ comment: 'preserve' })).status).toBe(200);
+    expect((await senior.reload()).dateOfStart.toISOString()).toBe(dateOfStart);
+    expect(senior.dateOfExit.toISOString()).toBe(dateOfExit);
+    expect((await patch({ dateOfStart: '2026-03-04' })).status).toBe(200);
+    expect((await senior.reload()).dateOfStart.toISOString()).toBe('2026-03-04T00:00:00.000Z');
+    expect((await patch({ dateOfExit: null })).status).toBe(200);
+    expect((await senior.reload()).dateOfExit).toBeNull();
+    await senior.update({ dateOfStart: null });
+    expect((await patch({ comment: 'legacy' })).status).toBe(200);
+    expect((await senior.reload()).dateOfStart).toBeNull();
+    expect((await patch({ dateOfExit })).status).toBe(422);
+    expect((await senior.reload()).dateOfExit).toBeNull();
+  });
+
+  test.each(['removed', 'updated', 'admitted'])('invalid %s chronology leaves the entire bulk operation untouched', async section => {
+    const fixture = await createBulkFixture();
+    const { senior, payload } = await createSeniorThroughApi(fixture.token, fixture.home.id, {
+      dateOfStart: '2026-11-21T21:00:00Z',
+    });
+    const early = '2026-11-20';
+    const res = await saveBulk(fixture, {
+      admitted: [{ ...payload, id: undefined, firstName: 'New', dateOfExit: section === 'admitted' ? early : null }],
+      removed: section === 'removed' ? [{ ...payload, id: senior.id }] : [],
+      updated: section === 'removed' ? [] : [{ seniorId: senior.id, changes: {
+        comment: 'must not persist', ...(section === 'updated' && { dateOfExit: early }),
+      } }],
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('ERRORS.VALIDATION');
+    expect(await Senior.count()).toBe(1);
+    expect((await senior.reload()).dateOfExit).toBeNull();
+    expect(senior.comment).toBeNull();
+    expect(await SeniorSearch.count()).toBe(1);
+    expect(await HomeUpdateDate.count()).toBe(0);
+  });
+
   test('rejects a stale bulk edit without recording a completed home update', async () => {
     const actor = await createAuthorizedActor(['UPLOAD_LIST_OF_SENIORS']);
     const { home } = await createBasicFixture(actor);
@@ -315,6 +383,7 @@ describe('seniors API', () => {
     expect((await removed.reload()).dateOfExit.toISOString()).toBe(bulkUpdateDate);
     const admitted = await Senior.findOne({ where: { homeId: fixture.home.id, firstName: 'Admitted' } });
     expect(admitted).not.toBeNull();
+    expect(admitted.dateOfStart.toISOString()).toBe(bulkUpdateDate);
     expect((await SeniorSearch.findOne({ where: { seniorId: edited.id } })).content).toMatch(/changed/i);
     expect(await SeniorSearch.count({ where: { seniorId: admitted.id } })).toBe(1);
     expect((await editedRecipient.reload()).fullNameSnapshot).toContain('Changed');

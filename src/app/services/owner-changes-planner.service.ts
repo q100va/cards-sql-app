@@ -12,7 +12,6 @@ import {
   OutdatedInstitute,
   Partner,
   PartnerDraft,
-  Person,
   PersonDraft,
   DraftAddress,
   User,
@@ -267,7 +266,7 @@ export class OwnerChangesPlannerService {
   // Names (Person)
   // ---------------------------------------------------------------------------
 
-  async diffNames(existing: Person, draft: PersonDraft): Promise<NamesDiff> {
+  async diffNames(existing: Names, draft: PersonDraft): Promise<NamesDiff> {
     const changed =
       normalize(existing.firstName) !== normalize(draft.firstName) ||
       normalize(existing.patronymic) !== normalize(draft.patronymic) ||

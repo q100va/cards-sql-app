@@ -927,6 +927,7 @@
       "CONCENT_DATE_LABEL": "Consent Signing Date",
       "NO_ADDRESS_LABEL": "No Mailing Address",
       "BLOCKED_LABEL": "Terminate Participation",
+      "ADMISSION_DATE_LABEL": "Admission date",
       "EXIT_DATE_LABEL": "Exit Date",
       "HOME_LABEL": "Nursing Home*",
       "INFO_NOTE_LABEL": "Building, Floor, Room Number",
@@ -1590,6 +1591,8 @@
     "TOO_SHORT_7": "Minimum 7 characters",
     "NOT_FOUND": "The field is empty or the entered value was not found",
     "INVALID_ISO_DATE": "Invalid date",
+    "ADMISSION_REQUIRED": "Enter an admission date.",
+    "EXIT_BEFORE_ADMISSION": "The discharge date cannot be earlier than the admission date.",
     "MIN_ONE_CONTACT": "At least one contact is required",
     "ROLE": {
       "NAME_MIN": "Name must contain at least 2 characters",

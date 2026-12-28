@@ -42658,12 +42658,9 @@
               {
                 "type": "string",
                 "format": "date"
-              },
-              {
-                "type": "integer"
               }
             ],
-            "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation."
+            "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation. The server normalizes this value before applying these constraints."
           }
         },
         "required": [
@@ -46974,23 +46971,15 @@
           "dateOfStart": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  {
-                    "type": "string",
-                    "format": "date"
-                  }
-                ],
-                "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation."
+                "type": "string",
+                "format": "date-time"
               },
               {
-                "type": "null"
+                "type": "string",
+                "format": "date"
               }
             ],
-            "description": "The server normalizes this value before applying these constraints."
+            "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation. The server normalizes this value before applying these constraints."
           },
           "dateOfExit": {
             "anyOf": [
@@ -47005,13 +46994,12 @@
                     "format": "date"
                   }
                 ],
-                "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation."
+                "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation. The server normalizes this value before applying these constraints."
               },
               {
                 "type": "null"
               }
-            ],
-            "description": "The server normalizes this value before applying these constraints."
+            ]
           },
           "homeId": {
             "type": "integer",
@@ -47059,7 +47047,6 @@
           "interests",
           "orthodoxBeliever",
           "dateOfStart",
-          "dateOfExit",
           "homeId",
           "spouseId"
         ],
@@ -47380,8 +47367,15 @@
             "type": "boolean"
           },
           "dateOfStart": {
-            "type": "string",
-            "format": "date-time"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "causeOfRestriction": {
             "anyOf": [
@@ -48314,8 +48308,15 @@
                   "type": "boolean"
                 },
                 "dateOfStart": {
-                  "type": "string",
-                  "format": "date-time"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "causeOfRestriction": {
                   "anyOf": [
@@ -49062,23 +49063,15 @@
                       "dateOfStart": {
                         "anyOf": [
                           {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              {
-                                "type": "string",
-                                "format": "date"
-                              }
-                            ],
-                            "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation."
+                            "type": "string",
+                            "format": "date-time"
                           },
                           {
-                            "type": "null"
+                            "type": "string",
+                            "format": "date"
                           }
                         ],
-                        "description": "The server normalizes this value before applying these constraints."
+                        "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation. The server normalizes this value before applying these constraints."
                       },
                       "dateOfExit": {
                         "anyOf": [
@@ -49093,13 +49086,12 @@
                                 "format": "date"
                               }
                             ],
-                            "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation."
+                            "description": "Send an ISO date or timestamp. Coerced dates are interpreted by the server before validation. The server normalizes this value before applying these constraints."
                           },
                           {
                             "type": "null"
                           }
-                        ],
-                        "description": "The server normalizes this value before applying these constraints."
+                        ]
                       },
                       "spouseId": {
                         "anyOf": [

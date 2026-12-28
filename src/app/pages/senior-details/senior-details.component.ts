@@ -1,5 +1,7 @@
 import { Component, inject } from '@angular/core';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { seniorChronologyError } from '../../../../shared/schemas/senior.schema';
+import { seniorPickerTimestamp, seniorPickerValue } from '../../services/date-utils.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatGridListModule } from '@angular/material/grid-list';
 import { MatInputModule } from '@angular/material/input';
@@ -73,8 +75,20 @@ export class SeniorDetailsComponent extends AdvancedDetailsComponent<'senior'> {
 
   override ngOnInit(): void {
     super.ngOnInit();
-    if (this.data().operation == 'create')
+    if (this.data().operation == 'create') {
       this.mainForm.get('spouse')?.disable();
+      const start = this.mainForm.controls['dateOfStart'];
+      start.addValidators(Validators.required);
+      start.setValue(seniorPickerValue(new Date()), { emitEvent: false });
+    }
+    this.mainForm.addValidators(group => {
+      const start = seniorPickerTimestamp(group.get('dateOfStart')?.value);
+      const exit = seniorPickerTimestamp(group.get('dateOfExit')?.value, this.existingOwner?.dateOfExit);
+      if (!start && exit === this.existingOwner?.dateOfExit) return null;
+      const message = seniorChronologyError(start, exit);
+      return message ? { seniorDates: message } : null;
+    });
+    this.mainForm.updateValueAndValidity({ emitEvent: false });
     this.relationPickList$ = this.homeService
       .getActiveHomesPickList()
       .pipe(shareReplay({ bufferSize: 1, refCount: false }));
@@ -92,6 +106,7 @@ export class SeniorDetailsComponent extends AdvancedDetailsComponent<'senior'> {
       'dateOfRestriction',
       'childOfWar',
       'dateOfConsent',
+      'dateOfStart',
       'dateOfExit',
       'honoraryStatus',
       'infoNote',
@@ -111,6 +126,11 @@ export class SeniorDetailsComponent extends AdvancedDetailsComponent<'senior'> {
 
   override setInitialValues(mode: 'view' | 'edit' | 'create'): void {
     super.setInitialValues(mode);
+    const start = this.existingOwner!.dateOfStart;
+    this.mainForm.controls['dateOfStart'].setValidators(start ? Validators.required : null);
+    this.mainForm.controls['dateOfStart'].setValue(seniorPickerValue(start));
+    this.mainForm.controls['dateOfExit'].setValue(seniorPickerValue(this.existingOwner!.dateOfExit));
+    this.showRestrictedToggle = !this.existingOwner!.dateOfExit;
 
     //home
     this.mainForm.controls['nursingHome'].patchValue({
@@ -186,6 +206,12 @@ export class SeniorDetailsComponent extends AdvancedDetailsComponent<'senior'> {
 
   protected override additionalValidationHooks(): boolean {
     return this.spouseChangeValidation();
+  }
+
+  protected override comparisonValue(name: string, value: unknown): unknown {
+    return name === 'dateOfStart' || name === 'dateOfExit'
+      ? seniorPickerTimestamp(value as Date | null, this.existingOwner?.[name])
+      : value;
   }
 
   spouseChangeValidation(): boolean {

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+export declare function seniorCalendarDay(value: Date | string): string;
+export declare function seniorChronologyError(start: Date | null, exit: Date | string | null): "FORM_VALIDATION.ADMISSION_REQUIRED" | "FORM_VALIDATION.EXIT_BEFORE_ADMISSION" | null;
 export declare const nullableDateOnly: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
 export declare const seniorImportPhotoLinkSchema: z.ZodPipe<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>, z.ZodTransform<string | null, string | null>>;
 export declare const checkSeniorDataSchema: z.ZodObject<{
@@ -62,8 +64,8 @@ export declare const seniorDraftSchema: z.ZodObject<{
     honoraryStatus: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
     interests: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
     orthodoxBeliever: z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>;
-    dateOfStart: z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>;
-    dateOfExit: z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>;
+    dateOfStart: z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>;
+    dateOfExit: z.ZodDefault<z.ZodNullable<z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>>>;
     homeId: z.ZodNumber;
     spouseId: z.ZodNullable<z.ZodNumber>;
 }, z.core.$strict>;
@@ -96,8 +98,8 @@ export declare const changingMainSchema: z.ZodObject<{
     honoraryStatus: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
     interests: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
     orthodoxBeliever: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
-    dateOfStart: z.ZodOptional<z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>>;
-    dateOfExit: z.ZodOptional<z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>>;
+    dateOfStart: z.ZodOptional<z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>>;
+    dateOfExit: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>>>;
     spouseId: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
 }, z.core.$strip>;
 export declare const changingDataSchema: z.ZodObject<{
@@ -130,8 +132,8 @@ export declare const changingDataSchema: z.ZodObject<{
         honoraryStatus: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
         interests: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
         orthodoxBeliever: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
-        dateOfStart: z.ZodOptional<z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>>;
-        dateOfExit: z.ZodOptional<z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>>;
+        dateOfStart: z.ZodOptional<z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>>;
+        dateOfExit: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>>>;
         spouseId: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
     }, z.core.$strip>>;
 }, z.core.$strict>;
@@ -180,8 +182,8 @@ export declare const updateSeniorDataSchema: z.ZodObject<{
             honoraryStatus: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
             interests: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
             orthodoxBeliever: z.ZodOptional<z.ZodPipe<z.ZodTransform<string | null, unknown>, z.ZodNullable<z.ZodString>>>;
-            dateOfStart: z.ZodOptional<z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>>;
-            dateOfExit: z.ZodOptional<z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>>;
+            dateOfStart: z.ZodOptional<z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>>;
+            dateOfExit: z.ZodOptional<z.ZodNullable<z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>>>;
             spouseId: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
         }, z.core.$strip>>;
     }, z.core.$strict>;
@@ -212,11 +214,11 @@ export declare const seniorsQueryDTOSchema: z.ZodObject<{
             comment: "comment";
             dateOfStart: "dateOfStart";
             status: "status";
+            home: "home";
             gender: "gender";
             birthDate: "birthDate";
             dateOfConsent: "dateOfConsent";
             dateOfExit: "dateOfExit";
-            home: "home";
         }>;
         direction: z.ZodEnum<{
             asc: "asc";
@@ -323,7 +325,7 @@ export declare const seniorSchema: z.ZodObject<{
     patronymic: z.ZodNullable<z.ZodString>;
     lastName: z.ZodNullable<z.ZodString>;
     isRestricted: z.ZodBoolean;
-    dateOfStart: z.ZodCoercedDate<unknown>;
+    dateOfStart: z.ZodNullable<z.ZodCoercedDate<unknown>>;
     causeOfRestriction: z.ZodNullable<z.ZodString>;
     dateOfRestriction: z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>;
     address: z.ZodObject<{
@@ -397,7 +399,7 @@ export declare const seniorsSchema: z.ZodObject<{
         patronymic: z.ZodNullable<z.ZodString>;
         lastName: z.ZodNullable<z.ZodString>;
         isRestricted: z.ZodBoolean;
-        dateOfStart: z.ZodCoercedDate<unknown>;
+        dateOfStart: z.ZodNullable<z.ZodCoercedDate<unknown>>;
         causeOfRestriction: z.ZodNullable<z.ZodString>;
         dateOfRestriction: z.ZodPipe<z.ZodTransform<Date | null | undefined, unknown>, z.ZodNullable<z.ZodDate>>;
         address: z.ZodObject<{
@@ -1383,7 +1385,7 @@ export declare const bulkUpdateSchema: z.ZodObject<{
         }, z.core.$strip>;
     }, z.core.$strip>>;
     homeId: z.ZodNumber;
-    dateOfUpdate: z.ZodCoercedDate<unknown>;
+    dateOfUpdate: z.ZodPipe<z.ZodTransform<unknown, unknown>, z.ZodDate>;
 }, z.core.$strip>;
 export type SeniorOutdatedData = z.infer<typeof outdatedDataSchema>;
 export type SeniorChangingData = z.infer<typeof changingDataSchema>;

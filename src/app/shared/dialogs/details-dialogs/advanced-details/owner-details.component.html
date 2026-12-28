@@ -196,6 +196,20 @@
         @if(isSeniorContext()){
         <mat-grid-tile colspan="3" rowspan="1">
           <mat-form-field>
+            <mat-label>{{'SENIOR.CARD.ADMISSION_DATE_LABEL' | translate}}</mat-label>
+            <input matInput [matDatepicker]="admissionPicker" formControlName="dateOfStart">
+            <mat-hint>{{'SENIOR.CARD.DATE_HINT' | translate}}</mat-hint>
+            <mat-datepicker-toggle matIconSuffix [for]="admissionPicker"></mat-datepicker-toggle>
+            <mat-datepicker #admissionPicker></mat-datepicker>
+            @if (mainForm.controls['dateOfStart'].hasError('matDatepickerParse')) {
+              <mat-error class="error">{{'FORM_VALIDATION.INVALID_ISO_DATE' | translate}}</mat-error>
+            } @else if (mainForm.controls['dateOfStart'].hasError('required')) {
+              <mat-error class="error">{{'FORM_VALIDATION.ADMISSION_REQUIRED' | translate}}</mat-error>
+            }
+          </mat-form-field>
+        </mat-grid-tile>
+        <mat-grid-tile colspan="3" rowspan="1">
+          <mat-form-field>
             <mat-label>{{'SENIOR.CARD.EXIT_DATE_LABEL' | translate}}</mat-label>
             <input matInput [matDatepicker]="picker" formControlName="dateOfExit" (dateChange)="onChangeDateOfExit()">
             <mat-hint>{{'SENIOR.CARD.DATE_HINT' | translate}}</mat-hint>
@@ -205,7 +219,13 @@
             <mat-error class="error">{{'FORM_VALIDATION.INVALID_ISO_DATE' |
               translate}}</mat-error>}
           </mat-form-field>
-        </mat-grid-tile>}
+        </mat-grid-tile>
+        @if (mainForm.getError('seniorDates'); as message) {
+          <mat-grid-tile colspan="6">
+            <mat-error role="alert">{{message | translate}}</mat-error>
+          </mat-grid-tile>
+        }
+        }
 
       </mat-grid-list>
     </mat-tab>

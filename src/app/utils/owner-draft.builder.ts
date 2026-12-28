@@ -1,4 +1,5 @@
 import { FormGroup } from '@angular/forms';
+import { seniorPickerTimestamp } from '../services/date-utils.service';
 import { nullableDateOnly } from '../../../shared/schemas/senior.schema';
 import {
   ConfOwnerDraftByKind,
@@ -149,7 +150,7 @@ const BUILD_EXTRAS: BuildExtrasMap = {
     draftContacts: getContacts(form, contactTypes),
   }),
 
-  senior: (form) => ({
+  senior: (form, _userId, existing) => ({
     firstName: normalize(get(form, 'firstName')),
     patronymic: normalize(get(form, 'patronymic')),
     lastName: normalize(get(form, 'lastName')),
@@ -171,7 +172,8 @@ const BUILD_EXTRAS: BuildExtrasMap = {
     honoraryStatus: lightNormalize(get(form, 'honoraryStatus')),
     interests: lightNormalize(get(form, 'interests')),
     orthodoxBeliever: lightNormalize(get(form, 'orthodoxBeliever')),
-    dateOfExit: get(form, 'dateOfExit'),
+    dateOfStart: seniorPickerTimestamp(get(form, 'dateOfStart'), existing?.dateOfStart),
+    dateOfExit: seniorPickerTimestamp(get(form, 'dateOfExit'), existing?.dateOfExit),
     homeId: getId(form, 'nursingHome'),
     spouseId: getId(form, 'spouse'),
   }),

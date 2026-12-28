@@ -200,6 +200,7 @@ export type SeniorChangingMain = PersonChangingMain & {
   honoraryStatus?: string | null;
   interests?: string | null;
   orthodoxBeliever?: string | null;
+  dateOfStart?: Date;
   dateOfExit?: Date | null;
   spouseId?: number | null;
 };
@@ -346,6 +347,7 @@ export type SeniorDraft = PersonDraft & {
   honoraryStatus: string | null;
   interests: string | null;
   orthodoxBeliever: string | null;
+  dateOfStart: Date | null;
   dateOfExit: Date | null;
   confirmedFirstName: boolean;
   confirmedPatronymic: boolean;
@@ -439,9 +441,9 @@ export type Home = Owner & {
   isClose: boolean;
   dateOfClose: Date | null;
 };
-export type Senior = Person & Pick<
+export type Senior = Omit<Person, 'dateOfStart'> & Pick<
   z.infer<typeof seniorSchema>,
-  'confirmedFirstName' | 'confirmedPatronymic' | 'confirmedLastName' | 'confirmedBirthDate'
+  'dateOfStart' | 'confirmedFirstName' | 'confirmedPatronymic' | 'confirmedLastName' | 'confirmedBirthDate'
 > & {
   address: SeniorAddress;
   outdatedData: SeniorOutdatedData;

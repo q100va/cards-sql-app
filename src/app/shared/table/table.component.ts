@@ -785,7 +785,10 @@ export class TableComponent<K extends Kind> implements OnChanges {
             ) => unknown;
 
             if (column === 'dateOfStart' && this.kind() === 'user' && 'dateOfStart' in row) {
-              return [column, this.dateUtils.transformUserStartDate(row.dateOfStart)];
+              return [column, this.dateUtils.transformUserStartDate(row.dateOfStart!)];
+            }
+            if (column === 'dateOfStart' && this.kind() === 'senior' && 'dateOfStart' in row) {
+              return [column, this.dateUtils.transformSeniorDate(row.dateOfStart)];
             }
             return [column, fieldValue(row, this.translate, this.dateUtils)];
           }),
@@ -794,7 +797,8 @@ export class TableComponent<K extends Kind> implements OnChanges {
 
       const cols = columns.map((item) => ({
         header: this.translate.instant(
-          COLUMNS[item as keyof typeof COLUMNS].header,
+          this.kind() === 'senior' && item === 'dateOfStart'
+            ? 'SENIOR.CARD.ADMISSION_DATE_LABEL' : COLUMNS[item as keyof typeof COLUMNS].header,
         ),
         field: item,
       }));

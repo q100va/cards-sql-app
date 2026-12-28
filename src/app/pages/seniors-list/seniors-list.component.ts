@@ -121,7 +121,7 @@ export class SeniorsListComponent {
     {
       id: 8,
       columnName: 'dateOfStart',
-      columnFullName: 'TABLE.COLUMNS.START_DATE',
+      columnFullName: 'SENIOR.CARD.ADMISSION_DATE_LABEL',
       isUnchangeable: false,
     },
     {
@@ -312,9 +312,20 @@ export class SeniorsListComponent {
         rowspan: 1,
       },
       {
+        controlName: 'dateOfStart',
+        value: null,
+        validators: [],
+        type: 'datePicker',
+        label: 'SENIOR.CARD.ADMISSION_DATE_LABEL',
+        category: 'extraData',
+        formType: 'formControl',
+        colspan: 3,
+        rowspan: 1,
+      },
+      {
         controlName: 'dateOfExit',
         value: null,
-        validators: [zodValidator(seniorDraftSchema.shape.dateOfExit)],
+        validators: [],
         type: 'datePicker',
         label: 'SENIOR.CARD.EXIT_DATE_LABEL',
         category: 'extraData',

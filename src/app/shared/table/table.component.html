@@ -406,9 +406,10 @@
 
       <!-- Date Of Start Column -->
       <ng-container matColumnDef="dateOfStart">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{'TABLE.COLUMNS.START_DATE' | translate}}</th>
+        <th mat-header-cell *matHeaderCellDef mat-sort-header>{{(kind() === 'senior' ? 'SENIOR.CARD.ADMISSION_DATE_LABEL' : 'TABLE.COLUMNS.START_DATE') | translate}}</th>
         <td mat-cell *matCellDef="let row">
-          {{kind() === 'user' ? dateUtils.transformUserStartDate(row.dateOfStart) : dateUtils.transformDate(row.dateOfStart)}}
+          {{kind() === 'senior' ? dateUtils.transformSeniorDate(row.dateOfStart) :
+            kind() === 'user' ? dateUtils.transformUserStartDate(row.dateOfStart) : dateUtils.transformDate(row.dateOfStart)}}
       </ng-container>
 
       <!-- Date Of Consent Column -->
@@ -480,7 +481,7 @@
       <ng-container matColumnDef="dateOfExit">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>{{'TABLE.COLUMNS.EXIT_DATE' | translate}}</th>
         <td mat-cell *matCellDef="let row">
-          {{dateUtils.transformDate(row.dateOfExit)}}
+          {{dateUtils.transformSeniorDate(row.dateOfExit)}}
       </ng-container>
 
        <!-- Date Of Last Order -->

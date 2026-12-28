@@ -3,8 +3,14 @@ import { Senior, SeniorSearch } from "../models/index.js";
 import { INCLUDES } from "../routes/seniors-api.js";
 import { createSearchStringFor } from "./ctrl-search-string.js";
 import CustomError from "../shared/customError.js";
+import { seniorChronologyError } from "../../shared/dist/schemas/senior.schema.js";
 
-export async function validateBulkSeniors(homeId, admitted, removed, updated, transaction) {
+function validateDates(start, exit) {
+  const message = seniorChronologyError(start, exit);
+  if (message) throw new CustomError('ERRORS.VALIDATION', 422, { message });
+}
+
+export async function validateBulkSeniors(homeId, admitted, removed, updated, transaction, dateOfUpdate) {
   const removedIds = new Set(removed.map(({ id }) => id));
   const updatedIds = new Set(updated.map(({ seniorId }) => seniorId));
   if (
@@ -16,11 +22,12 @@ export async function validateBulkSeniors(homeId, admitted, removed, updated, tr
     throw new CustomError('ERRORS.CONFLICT', 409);
   }
 
+  for (const senior of admitted) validateDates(dateOfUpdate, senior.dateOfExit);
   const seniorIds = [...new Set([...removedIds, ...updatedIds])];
   if (!seniorIds.length) return seniorIds;
 
   const seniors = await Senior.findAll({
-    attributes: ['id'],
+    attributes: ['id', 'dateOfStart'],
     where: { homeId, id: { [Op.in]: seniorIds } },
     order: [['id', 'ASC']],
     transaction,
@@ -30,6 +37,11 @@ export async function validateBulkSeniors(homeId, admitted, removed, updated, tr
     throw new CustomError('ERRORS.CONFLICT', 409);
   }
 
+  const starts = new Map(seniors.map(row => [row.id, row.dateOfStart]));
+  for (const id of removedIds) validateDates(starts.get(id), dateOfUpdate);
+  for (const { seniorId, changes } of updated) {
+    if (changes.dateOfExit != null) validateDates(starts.get(seniorId), changes.dateOfExit);
+  }
   return seniorIds;
 }
 

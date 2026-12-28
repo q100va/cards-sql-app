@@ -163,7 +163,7 @@ describe('SeniorService domain contracts', () => {
       comment: null, isRestricted: false, causeOfRestriction: null, dateOfRestriction: null,
       infoNote: null, photoLink: null, dateOfConsent: null, personalNoAddr: false,
       kindergarten: null, teacher: null, veteran: null, childOfWar: null, profession: null,
-      honoraryStatus: null, interests: null, orthodoxBeliever: null, dateOfExit: null, spouseId: null, homeId: 20,
+      honoraryStatus: null, interests: null, orthodoxBeliever: null, dateOfStart: new Date('2026-01-02'), dateOfExit: null, spouseId: null, homeId: 20,
     };
   }
 
@@ -278,8 +278,9 @@ describe('SeniorService domain contracts', () => {
     expect(request.request.method).toBe('POST');
     const body = bodyOf(request);
     request.flush({ data: 'Анна Иванова' });
-    expect(body).toEqual(original);
+    expect(body).toEqual({ ...original, dateOfStart: original.dateOfStart!.toISOString() });
     const parsed = seniorDraftSchema.parse(body);
+    expect(parsed.dateOfStart).toEqual(original.dateOfStart!);
     expect(parsed.birthDate).toBe('1940-05-12');
     expect(parsed.confirmedBirthDate).toBeFalse();
     expect(input).toEqual(original);

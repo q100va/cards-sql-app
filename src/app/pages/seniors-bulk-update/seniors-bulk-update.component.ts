@@ -39,7 +39,7 @@ import {
   SeniorDiff,
   AcceptedChanges,
 } from '../../../../shared/schemas/senior.schema';
-import { DateUtilsService } from '../../services/date-utils.service';
+import { DateUtilsService, seniorPickerTimestamp } from '../../services/date-utils.service';
 import { SeniorChangesTableComponent } from './senior-changes-table/senior-changes-table.component';
 import { MONTHS } from '../../../../shared/constants/occasions';
 import { FileService } from '../../services/file.service';
@@ -857,7 +857,7 @@ export class SeniorsBulkUpdateComponent {
     this.showSpinner.set(true);
     this.admitted = [...this.newSeniors];
     this.removed = [...this.removedSeniors];
-    const dateOfUpdate = this.dateOfUpdate.getRawValue();
+    const dateOfUpdate = seniorPickerTimestamp(this.dateOfUpdate.getRawValue());
     if (!dateOfUpdate) return;
     this.seniorService
       .updateList(

@@ -356,11 +356,19 @@ router.post(
 
     try {
       const result = await withCatalogueWrite(async (transaction) => {
-        const senior = await Senior.findByPk(id, { transaction });
+        const senior = await Senior.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
         if (!senior) throw new CustomError("ERRORS.DATA_NOT_FOUND", 404);
 
         // Apply main-field changes and update spouse relationships.
         if (changingData?.main) {
+          const { dateOfStart, dateOfExit } = changingData.main;
+          if (dateOfStart !== undefined || dateOfExit !== undefined) {
+            const message = seniorSchemas.seniorChronologyError(
+              dateOfStart ?? senior.dateOfStart,
+              dateOfExit === undefined ? senior.dateOfExit : dateOfExit,
+            );
+            if (message) throw new CustomError("ERRORS.VALIDATION", 422, { message });
+          }
           const spouseId = changingData.main.spouseId;
           if (spouseId !== undefined) {
             if (senior.spouseId) {
@@ -1022,7 +1030,7 @@ router.post(
       const { admitted, removed, updated, homeId, dateOfUpdate } = req.body;
 
       const result = await withCatalogueWrite(async (transaction) => {
-        const changedSeniorIds = await validateBulkSeniors(homeId, admitted, removed, updated, transaction);
+        const changedSeniorIds = await validateBulkSeniors(homeId, admitted, removed, updated, transaction, dateOfUpdate);
         const createdCount = await addNewSeniors(admitted, dateOfUpdate, transaction);
         const removedCount = await removeSeniors(removed, dateOfUpdate, homeId, transaction);
         const updatedCount = await updateSeniors(updated, homeId, transaction);

@@ -149,7 +149,7 @@ describe('reconcileOwnerRestoration', () => {
   const senior: SeniorDraft = {
     ...person, birthDate: null, gender: 'female', infoNote: null, photoLink: null, dateOfConsent: null,
     personalNoAddr: false, kindergarten: null, teacher: null, veteran: null, childOfWar: null,
-    profession: null, honoraryStatus: null, interests: null, orthodoxBeliever: null, dateOfExit: null,
+    profession: null, honoraryStatus: null, interests: null, orthodoxBeliever: null, dateOfStart: null, dateOfExit: null,
     confirmedFirstName: true, confirmedPatronymic: true, confirmedLastName: true, confirmedBirthDate: true,
     spouseId: null, homeId: 10,
   };

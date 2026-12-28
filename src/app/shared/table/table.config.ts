@@ -260,10 +260,18 @@ export const COLUMNS = {
   dateOfStart: {
     header: 'TABLE.COLUMNS.START_DATE',
     fieldValue: (
-      row: { dateOfStart: Date },
+      row: { dateOfStart: Date | null },
       translate: TranslateService,
       dateUtils: DateUtilsService,
     ) => dateUtils.transformDate(row.dateOfStart),
+  },
+  dateOfExit: {
+    header: 'TABLE.COLUMNS.EXIT_DATE',
+    fieldValue: (
+      row: { dateOfExit: Date | null },
+      translate: TranslateService,
+      dateUtils: DateUtilsService,
+    ) => dateUtils.transformSeniorDate(row.dateOfExit),
   },
   comment: {
     header: 'TABLE.COLUMNS.COMMENT',

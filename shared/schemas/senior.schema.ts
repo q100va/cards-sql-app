@@ -14,6 +14,26 @@ import {
 } from './common.schema.js';
 import { normalizeVkContactUrl } from './vk-contact.js';
 
+const moscowCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow' });
+
+export function seniorCalendarDay(value: Date | string): string {
+  return moscowCalendar.format(typeof value === 'string' ? new Date(value) : value);
+}
+
+export function seniorChronologyError(start: Date | null, exit: Date | string | null) {
+  if (!exit) return null;
+  if (!start) return 'FORM_VALIDATION.ADMISSION_REQUIRED';
+  return seniorCalendarDay(exit) < seniorCalendarDay(start)
+    ? 'FORM_VALIDATION.EXIT_BEFORE_ADMISSION' : null;
+}
+
+// Only convert validated ISO values. Date coercion alone accepts null and invalid calendar days.
+const isoDayOrTimestamp = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
+const seniorTimestamp = z.preprocess(value =>
+  typeof value === 'string' && isoDayOrTimestamp.safeParse(value).success ? new Date(value) : value,
+  z.date(),
+);
+
 export const nullableDateOnly = z.preprocess(
   (v: unknown) => {
     if (v == null || v === '') return null;
@@ -134,13 +154,15 @@ export const seniorDraftSchema = z
     honoraryStatus: nullableString,
     interests: nullableString,
     orthodoxBeliever: nullableString,
-    dateOfStart: nullableIsoDate,
-    dateOfExit: nullableIsoDate,
+    dateOfStart: seniorTimestamp,
+    dateOfExit: seniorTimestamp.nullable().default(null),
     homeId: positiveInt,
     spouseId: positiveInt.nullable(),
   })
   .strict()
   .superRefine((data, ctx) => {
+    const message = seniorChronologyError(data.dateOfStart, data.dateOfExit);
+    if (message) ctx.addIssue({ code: 'custom', path: ['dateOfExit'], message });
     if (!data.isRestricted) {
       if (data.causeOfRestriction !== null) {
         ctx.addIssue({
@@ -203,8 +225,8 @@ export const changingMainSchema = z.object({
   honoraryStatus: nullableString.optional(),
   interests: nullableString.optional(),
   orthodoxBeliever: nullableString.optional(),
-  dateOfStart: nullableIsoDate.optional(),
-  dateOfExit: nullableIsoDate.optional(),
+  dateOfStart: seniorTimestamp.optional(),
+  dateOfExit: seniorTimestamp.nullable().optional(),
   spouseId: positiveInt.nullable().optional(),
 });
 
@@ -216,6 +238,10 @@ export const changingDataSchema = z
   .superRefine((data, ctx) => {
     const m = data.main;
     if (!m) return;
+    if (m.dateOfStart && m.dateOfExit) {
+      const message = seniorChronologyError(m.dateOfStart, m.dateOfExit);
+      if (message) ctx.addIssue({ code: 'custom', path: ['main', 'dateOfExit'], message });
+    }
 
     if (m.isRestricted === false) {
       if (m.causeOfRestriction !== undefined && m.causeOfRestriction !== null) {
@@ -439,7 +465,7 @@ export const seniorSchema = z
     patronymic: nonEmptyString.nullable(),
     lastName: nonEmptyString.nullable(),
     isRestricted: z.boolean(),
-    dateOfStart: z.coerce.date(),
+    dateOfStart: z.coerce.date().nullable(),
     causeOfRestriction: nonEmptyString.nullable(),
     dateOfRestriction: nullableIsoDate,
     address: seniorAddressSchema,
@@ -692,7 +718,7 @@ export const bulkUpdateSchema = z.object({
     }),
   ),
   homeId: positiveInt,
-  dateOfUpdate: z.coerce.date(),
+  dateOfUpdate: seniorTimestamp,
 });
 
 /* ===================== Types ===================== */

@@ -41,8 +41,9 @@ describe('SeniorDetailsComponent persisted spouse reset', () => {
 
   afterEach(() => http.verify());
 
-  function saveComment(comment: string, birthday?: { year: number; month: number; day: number }) {
+  function saveComment(comment: string, birthday?: { year: number; month: number; day: number }, admission?: Date) {
     component.onEditClick();
+    if (admission) component.mainForm.controls['dateOfStart'].setValue(admission);
     if (birthday) {
       const { year, month, day } = birthday;
       component.mainForm.controls['birthDate'].setValue(TestBed.inject(DateAdapter).createDate(year, month - 1, day));
@@ -60,6 +61,29 @@ describe('SeniorDetailsComponent persisted spouse reset', () => {
     expect(updateSeniorDataSchema.safeParse(update.request.body).success).toBeTrue();
     return update;
   }
+
+  it('omits unchanged historical timestamps and submits only the selected admission day', fakeAsync(() => {
+    const dates = {
+      dateOfStart: new Date('2026-01-14T21:10:37.456Z'),
+      dateOfExit: new Date('2026-01-17T01:03:20.789Z'),
+    };
+    Object.assign(component.existingOwner!, dates);
+    const unchanged = saveComment('preserve');
+    expect(unchanged.request.body.changingData.main).toEqual({ comment: 'preserve' });
+    unchanged.flush({ data: { ...resetSenior(), ...dates, comment: 'preserve' } });
+    tick();
+    const changed = saveComment('changed', undefined, new Date(2026, 0, 17));
+    expect(changed.request.body.changingData.main).toEqual({
+      comment: 'changed', dateOfStart: new Date('2026-01-17T00:00:00Z'),
+    });
+    changed.flush({ data: { ...resetSenior(), ...dates, dateOfStart: null, comment: 'changed' } });
+    tick();
+    fixture.detectChanges();
+    const legacy = saveComment('unknown');
+    expect(legacy.request.body.changingData.main).toEqual({ comment: 'unknown' });
+    legacy.flush({ data: { ...resetSenior(), dateOfStart: null, comment: 'unknown' } });
+    tick();
+  }));
 
   it('displays the calendar day and preserves it across unrelated saves and picker edits', fakeAsync(() => {
     const input = fixture.debugElement.queryAll(By.directive(FormControlName))

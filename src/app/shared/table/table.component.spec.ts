@@ -60,7 +60,11 @@ describe('TableComponent', () => {
 
   it('renders and exports the same resident calendar dates in both languages', async () => {
     registerLocaleData(localeRu);
-    const list = ['1949-09-29', '1800-09-29', null].map((birthDate, id) => ({ ...resetSenior(), id: id + 1, birthDate }));
+    const list = ['1949-09-29', '1800-09-29', null].map((birthDate, id) => ({
+      ...resetSenior(), id: id + 1, birthDate,
+      dateOfStart: id ? null : new Date('2026-01-31T21:02:03Z'),
+      dateOfExit: id ? null : new Date('2026-02-01T21:00:00Z'),
+    }));
     spyOn(TestBed.inject(SeniorService), 'getList').and.returnValue(of({ data: { list, length: list.length } }));
     const exportFile = spyOn(TestBed.inject(FileService), 'export').and.resolveTo();
     const seniors = new SeniorsListComponent();
@@ -78,9 +82,13 @@ describe('TableComponent', () => {
       table.detectChanges();
       const cells = table.debugElement.queryAll(By.css('td.mat-column-birthDate'));
       expect(cells.map(cell => cell.nativeElement.textContent.trim())).toEqual(dates);
+      const admissions = [language === 'ru' ? '01.02.2026' : '02/01/2026', '', ''];
+      const exits = [language === 'ru' ? '02.02.2026' : '02/02/2026', '', ''];
+      expect(table.debugElement.queryAll(By.css('td.mat-column-dateOfStart')).map(cell => cell.nativeElement.textContent.trim())).toEqual(admissions);
+      expect(table.debugElement.queryAll(By.css('td.mat-column-dateOfExit')).map(cell => cell.nativeElement.textContent.trim())).toEqual(exits);
       await table.componentInstance.exportToExcel();
       expect(exportFile.calls.mostRecent().args[0]).toEqual(
-        dates.map(birthDate => jasmine.objectContaining({ birthDate })),
+        dates.map((birthDate, i) => jasmine.objectContaining({ birthDate, dateOfStart: admissions[i], dateOfExit: exits[i] })),
       );
     }
   });

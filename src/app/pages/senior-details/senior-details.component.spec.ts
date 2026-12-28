@@ -10,6 +10,8 @@ import { RelationPick, Senior } from '../../interfaces/advanced-model';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SeniorDetailsComponent } from './senior-details.component';
+import { seniorCalendarDay, seniorSchema } from '../../../../shared/schemas/senior.schema';
+import { seniorPickerTimestamp, seniorPickerValue } from '../../services/date-utils.service';
 
 describe('SeniorDetailsComponent', () => {
   let component: SeniorDetailsComponent;
@@ -35,6 +37,32 @@ describe('SeniorDetailsComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('defaults to the Moscow day and checks required, earlier and same-day dates', () => {
+    const start = component.mainForm.controls['dateOfStart'];
+    const exit = component.mainForm.controls['dateOfExit'];
+    expect(seniorCalendarDay(seniorPickerTimestamp(start.value)!)).toBe(seniorCalendarDay(new Date()));
+    expect(seniorPickerValue(new Date('2026-04-30T21:01:00Z'))).toEqual(new Date(2026, 4, 1));
+    start.setValue(null);
+    expect(start.hasError('required')).toBeTrue();
+    start.setValue(new Date(2026, 4, 3));
+    exit.setValue(new Date(2026, 4, 2));
+    expect(component.mainForm.getError('seniorDates')).toBe('FORM_VALIDATION.EXIT_BEFORE_ADMISSION');
+    exit.setValue(new Date(2026, 4, 3));
+    expect(component.mainForm.hasError('seniorDates')).toBeFalse();
+    start.setValue(new Date(2026, 4, 4));
+    expect(component.mainForm.hasError('seniorDates')).toBeTrue();
+    exit.setValue(null);
+    expect(component.mainForm.hasError('seniorDates')).toBeFalse();
+  });
+
+  it('keeps unknown dates empty and preserves the original instant for unchanged picker days', () => {
+    expect(seniorSchema.shape.dateOfStart.parse(null)).toBeNull();
+    expect(seniorPickerValue(null)).toBeNull();
+    const stamp = new Date('2026-04-30T21:53:21.456Z');
+    expect(seniorPickerTimestamp(new Date(2026, 4, 1), stamp)).toBe(stamp);
+    expect(seniorPickerTimestamp(new Date(2026, 4, 2), stamp)?.toISOString()).toBe('2026-05-02T00:00:00.000Z');
   });
 
   it('allows Home selection for creation but keeps the existing Home read-only during editing', () => {
