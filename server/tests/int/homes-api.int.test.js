@@ -5,6 +5,7 @@ import { ORDER_SOURCE, ORDER_STATUS } from '../../../shared/dist/constants/order
 import { Home, HomeAddress, HomeCoordination, HomeSearch, Order, OrderRecipient, Partner, Recipient, Senior, User } from '../../models/index.js';
 
 import { createRole, createRoleWithOperations } from './factories/role.js';
+import { setOperationAccess } from './factories/operation.js';
 
 import { createOccasion } from './factories/occasion.js';
 import { createRecipient } from './factories/recipient.js';
@@ -245,6 +246,78 @@ describe('homes API', () => {
     expect(res.body.data.address).toMatchObject({
       country: { id: location.country.id },
       region: { id: location.region.id },
+    });
+  });
+
+  describe('Homes catalogue download authorization', () => {
+    const limited = 'VIEW_LIMITED_HOMES_LIST';
+    const full = 'VIEW_FULL_HOMES_LIST';
+    const download = 'DOWNLOAD_HOMES_TABLE';
+    const list = (token, size, query = {}, number = 0) =>
+      auth(global.api.post('/api/homes/get-homes'), token).send({ page: { size, number }, ...query });
+
+    test('requires authentication for an unpaginated request', async () => {
+      const res = await global.api.post('/api/homes/get-homes').send({ page: { size: 0, number: 0 } });
+      expect(res.status).toBe(401);
+    });
+
+    test.each([limited, full])('%s permits browsing but requires a download grant outside pages 1–100', async view => {
+      const { token } = await createAuthorizedRole([view]);
+      for (const size of [10, 100]) expect((await list(token, size)).status).toBe(200);
+      for (const size of [0, 101]) {
+        const res = await list(token, size);
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('ERRORS.FORBIDDEN');
+      }
+      expect((await list(token, -1)).status).toBe(422);
+    });
+
+    test('download alone never grants list access', async () => {
+      const { token } = await createAuthorizedRole([download]);
+      for (const size of [10, 0, 101]) {
+        const res = await list(token, size);
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('ERRORS.FORBIDDEN');
+      }
+    });
+
+    test.each([limited, full])('%s with download preserves search, filters and visible records', async view => {
+      const { token } = await createAuthorizedRole([view, download, 'ADD_NEW_HOME']);
+      const location = await createLocation(LOCATION);
+      const first = await createHomeThroughApi(token, location, { homeName: 'Matching Beta' });
+      const second = await createHomeThroughApi(token, location, { homeName: 'Matching Alpha' });
+      await createHomeThroughApi(token, location, { homeName: 'Matching Blocked', isRestricted: true });
+      await createHomeThroughApi(token, location, { homeName: 'Other Residence' });
+      const query = {
+        search: { value: 'Matching', exact: false },
+        view: { option: 'only-active', includeOutdated: false },
+        sort: [{ field: 'name', direction: 'asc' }],
+      };
+      const regular = await list(token, 100, query);
+      expect(regular.status).toBe(200);
+      expect(regular.body.data.list.map(home => home.id)).toEqual([second.id, first.id]);
+      for (const size of [0, 101]) {
+        const res = await list(token, size, query);
+        expect(res.status).toBe(200);
+        expect(res.body.data).toEqual(regular.body.data);
+      }
+
+      const tied = { ...query, sort: [{ field: 'regionName', direction: 'desc' }] };
+      for (const [number, home] of [first, second].entries()) {
+        const res = await list(token, 1, tied, number);
+        expect(res.status).toBe(200);
+        expect(res.body.data.list.map(row => row.id)).toEqual([home.id]);
+      }
+    });
+
+    test('revoking download takes effect on the same token without preventing browsing', async () => {
+      const { role, token } = await createAuthorizedRole([limited, download]);
+      expect((await list(token, 0)).status).toBe(200);
+      await setOperationAccess(role.id, download, { access: false });
+      const denied = await list(token, 0);
+      expect(denied.status).toBe(403);
+      expect(denied.body.code).toBe('ERRORS.FORBIDDEN');
+      expect((await list(token, 100)).status).toBe(200);
     });
   });
 

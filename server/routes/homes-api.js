@@ -47,6 +47,7 @@ import { applyOwnerUpdates } from '../controllers/ctrl-apply-owner-updates.js';
 import { syncRecipientsAfterHomeUpdate } from '../controllers/ctrl-sync-recipients.js';
 
 const router = Router();
+const requireHomesDownload = requireOperation('DOWNLOAD_HOMES_TABLE');
 
 async function refreshHomeSearch(homeId, transaction) {
   const home = await Home.findByPk(homeId, {
@@ -322,6 +323,10 @@ router.post(
   requireAuth,
   requireAny('VIEW_LIMITED_HOMES_LIST', 'VIEW_FULL_HOMES_LIST'),
   validateRequest(homeSchemas.homesQueryDTOSchema, 'body'),
+  (req, res, next) => {
+    const { size } = req.body.page;
+    return size === 0 || size > 100 ? requireHomesDownload(req, res, next) : next();
+  },
   async (req, res, next) => {
     try {
       const {

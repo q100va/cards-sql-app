@@ -140,6 +140,8 @@ export const contracts = {
   },
   homes: {
     ...owner('home', 'homes', catalogueWrite),
+    'POST get-homes': { wire: data(schema('home', 'homesSchema'), false),
+      description: 'Returns a filtered, sorted list within the caller’s existing visibility. In addition to list access, page.size of 0 (all matching homes) or greater than 100 requires DOWNLOAD_HOMES_TABLE.' },
     'GET check-home-before-delete/{id}': { wire: data(count),
       description: 'Counts residents, coordination links, recipient snapshots and order-recipient records that prevent deleting the Home. A nonzero count carries ERRORS.HOME.HAS_DEPENDENCIES with HTTP 200.' },
     'DELETE delete-home/{id}': { wire: deleted, errors: { ...catalogueWrite.errors, 409: ['ERRORS.HOME.HAS_DEPENDENCIES'] },

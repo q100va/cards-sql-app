@@ -2376,7 +2376,7 @@
           "Homes"
         ],
         "summary": "Get homes",
-        "description": "Returns a filtered, sorted and paginated list. Limited grants constrain the visible data according to the route’s policy. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement.",
+        "description": "Returns a filtered, sorted list within the caller’s existing visibility. In addition to list access, page.size of 0 (all matching homes) or greater than 100 requires DOWNLOAD_HOMES_TABLE. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement.",
         "security": [
           {
             "bearerAuth": []
