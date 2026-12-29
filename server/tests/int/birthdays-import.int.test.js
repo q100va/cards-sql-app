@@ -135,6 +135,22 @@ test('a changed file, changed reviewed state and revoked grants are rejected', a
   expect(await totals()).toEqual([1, 0, 0, 0, 0, 0]);
 });
 
+test('revoking only IMPORT_ORDERS denies all birthday endpoints with the same session and signed preview', async () => {
+  const token = await confirm();
+  const permission = { roleId: role.id, name: 'IMPORT_ORDERS' };
+  await RolePermission.update({ access: false }, { where: permission });
+  await post('preview').type('json').send(bytes).expect(403);
+  await commit(token).expect(403);
+  await post('receipt', key).expect(403);
+  expect(await totals()).toEqual([0, 0, 0, 0, 0, 0]);
+  await RolePermission.update({ access: true }, { where: permission });
+  await commit(await confirm()).expect(201);
+  await post('receipt', key).expect(200);
+  await RolePermission.update({ access: false }, { where: permission });
+  await post('receipt', key).expect(403);
+  await commit(null).expect(403);
+});
+
 test('failure during audit rolls back occasion, keys, graph and receipt', async () => {
   const token = await confirm();
   const audit = jest.spyOn(AuditLog, 'create').mockRejectedValueOnce(new Error('synthetic late failure'));

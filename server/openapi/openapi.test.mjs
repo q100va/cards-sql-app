@@ -163,6 +163,16 @@ test('documents the private Seniors preview, commit and receipt contracts', () =
   }
 });
 
+test('all birthday endpoints require the canonical Administrator and all four grants', () => {
+  for (const action of ['preview', 'commit', 'receipt']) {
+    const operation = document.paths['/api/birthdays/import/' + action].post;
+    assert.equal(operation['x-administrator-only'], true);
+    assert.deepEqual(operation['x-permissions'], {
+      mode: 'all', codes: ['IMPORT_ORDERS', 'ADD_NEW_OCCASION', 'ADD_NEW_RECIPIENT', 'ADD_NEW_ORDER'],
+    });
+  }
+});
+
 test('documents the private Volunteers preview, commit and receipt contracts', () => {
   const operation = document.paths['/api/volunteers/import/preview'].post;
   assert.equal(operation['x-administrator-only'], true);

@@ -693,6 +693,7 @@
         "x-permissions": {
           "mode": "all",
           "codes": [
+            "IMPORT_ORDERS",
             "ADD_NEW_OCCASION",
             "ADD_NEW_RECIPIENT",
             "ADD_NEW_ORDER"
@@ -1109,6 +1110,7 @@
         "x-permissions": {
           "mode": "all",
           "codes": [
+            "IMPORT_ORDERS",
             "ADD_NEW_OCCASION",
             "ADD_NEW_RECIPIENT",
             "ADD_NEW_ORDER"
@@ -1447,6 +1449,7 @@
         "x-permissions": {
           "mode": "all",
           "codes": [
+            "IMPORT_ORDERS",
             "ADD_NEW_OCCASION",
             "ADD_NEW_RECIPIENT",
             "ADD_NEW_ORDER"

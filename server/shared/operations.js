@@ -19,6 +19,7 @@ export const IMPORT_USERS_OPERATION = 'IMPORT_USERS';
 export const IMPORT_HOMES_OPERATION = 'IMPORT_HOMES';
 export const IMPORT_SENIORS_OPERATION = 'IMPORT_SENIORS';
 export const IMPORT_VOLUNTEERS_OPERATION = 'IMPORT_VOLUNTEERS';
+export const IMPORT_ORDERS_OPERATION = 'IMPORT_ORDERS';
 
 export const OPERATION_FLAG = {
   FULL: 'FULL',
@@ -859,6 +860,14 @@ export const MANAGED_OPERATIONS = [
     accessToAllOps: false,
     operationName: 'OPS.IMPORT_VOLUNTEERS.NAME',
     description: 'Preview an import of volunteers from prepared JSON',
+    objectName: 'OBJECT.DATA_IMPORT',
+  },
+  {
+    operation: IMPORT_ORDERS_OPERATION,
+    object: 'data-import',
+    accessToAllOps: false,
+    operationName: 'OPS.IMPORT_ORDERS.NAME',
+    description: 'Preview and import historical birthday orders and recover receipts',
     objectName: 'OBJECT.DATA_IMPORT',
   },
 ];

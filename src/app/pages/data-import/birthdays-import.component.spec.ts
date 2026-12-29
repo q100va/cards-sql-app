@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { OverlayContainer } from '@angular/cdk/overlay';
@@ -12,6 +13,7 @@ import { canPreviewBirthdays } from '../../guards/import-permissions';
 import { AuthService } from '../../services/auth.service';
 import { isPrivateImportRequest } from '../../utils/http-diagnostics';
 import { BirthdaysImportComponent } from './birthdays-import.component';
+import { dataImportRoutes } from './data-import.routes';
 
 describe('Historical birthday preview', () => {
   const actor = { id: 1, userName: 'admin', firstName: 'Test', lastName: 'Actor', roleId: 1,
@@ -174,6 +176,21 @@ describe('Historical birthday preview', () => {
     expect(readPendingImport(actor.id, 'birthdays')).toBeNull();
     http.verify();
   }));
+
+  it('hides the birthday tab without Import orders while keeping Volunteers available', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const grants = new Set(['ADD_NEW_OCCASION', 'ADD_NEW_RECIPIENT', 'ADD_NEW_ORDER', 'IMPORT_VOLUNTEERS', 'ADD_NEW_VOLUNTEER']);
+    spyOn(auth, 'has').and.callFake(name => grants.has(name));
+    const fixture = TestBed.createComponent(dataImportRoutes[0].component!);
+    const tabs = () => Array.from(fixture.nativeElement.querySelectorAll('nav a') as NodeListOf<HTMLElement>,
+      link => link.getAttribute('href'));
+    fixture.detectChanges();
+    expect(tabs()).toEqual(['/volunteers']);
+    grants.add('IMPORT_ORDERS');
+    currentUser$.next({ ...actor });
+    fixture.detectChanges();
+    expect(tabs()).toEqual(['/volunteers', '/birthdays']);
+  });
 
   it('requires a current Administrator with every grant', () => {
     expect(canPreviewBirthdays(auth, actor)).toBeTrue();

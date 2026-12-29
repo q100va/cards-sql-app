@@ -173,6 +173,18 @@ describe('production routing denial destination', () => {
     expectTerminalDenial(router);
   });
 
+  it('protects the birthday deep link independently of Volunteers Import', async () => {
+    auth.currentUser$.next({ ...auth.currentUser$.value!, roleName: 'Administrator' });
+    auth.grant('ADD_NEW_OCCASION', 'ADD_NEW_RECIPIENT', 'ADD_NEW_ORDER', 'IMPORT_VOLUNTEERS', 'ADD_NEW_VOLUNTEER');
+    await router.navigateByUrl('/data-import/birthdays');
+    expectTerminalDenial(router);
+    await router.navigateByUrl('/data-import');
+    expect(router.url).toBe('/data-import/volunteers');
+    auth.grant('IMPORT_ORDERS');
+    await router.navigateByUrl('/data-import/birthdays');
+    expect(router.url).toBe('/data-import/birthdays');
+  });
+
   it('redirects a flagged administrator away from business routes without a forbidden loop', async () => {
     auth.grant('VIEW_FULL_USERS_LIST', 'VIEW_AUDIT_LOG');
     auth.currentUser$.next({ ...auth.currentUser$.value!, mustChangePassword: true });

@@ -148,23 +148,30 @@ describe('RolesListComponent', () => {
     expect(locked('VIEW_USER', 2, false)).toBeFalse();
   });
 
-  it('renders the Volunteers Import permission label from the public dictionaries in English and Russian', async () => {
+  it('renders Import orders after Import volunteers in both languages with an opt-in Administrator checkbox', async () => {
+    auth.grant('EDIT_ROLE');
     const translate = await loadPublicTranslations();
-    const operationName = 'OPS.IMPORT_VOLUNTEERS.NAME';
-    const roles = [{ id: 1, name: 'Administrator', description: 'Canonical role' }];
-    const operations = [{ operation: 'IMPORT_VOLUNTEERS', description: 'Fixture', object: 'data-import',
-      objectName: 'OBJECT.DATA_IMPORT', operationName, accessToAllOps: false,
-      rolesAccesses: [{ id: 1, roleId: 1, access: false, disabled: false }] }];
+    const roles = [{ id: 1, name: 'Administrator', description: 'Canonical role' },
+      { id: 2, name: 'Ordinary', description: 'Ordinary role' }];
+    const operations = ['IMPORT_VOLUNTEERS', 'IMPORT_ORDERS'].map(operation => ({
+      operation, description: 'Fixture', object: 'data-import', accessToAllOps: false,
+      objectName: 'OBJECT.DATA_IMPORT', operationName: 'OPS.' + operation + '.NAME',
+      rolesAccesses: roles.map(({ id }) => ({ id, roleId: id, access: false, disabled: false })),
+    }));
     roleServiceSpy.getRoles.and.returnValue(of({ data: { roles, operations } }));
     fixture.destroy();
     fixture = TestBed.createComponent(RolesListComponent);
     fixture.detectChanges();
 
-    const operationCell = fixture.nativeElement.querySelector('tbody tr td:nth-child(2)') as HTMLTableCellElement;
-    expect(operationCell.textContent?.trim()).toBe('Import volunteers');
+    const rows = fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>;
+    const labels = () => Array.from(rows, row => row.cells[row.cells.length - roles.length - 1].textContent?.trim());
+    expect(labels()).toEqual(['Import volunteers', 'Import orders']);
+    const checkboxes = fixture.debugElement.queryAll(By.directive(MatCheckbox))
+      .filter(element => rows[1].contains(element.nativeElement)).map(element => element.injector.get(MatCheckbox));
+    expect(checkboxes.map(({ checked, disabled }) => [checked, disabled])).toEqual([[false, false], [false, true]]);
     translate.use('ru');
     fixture.detectChanges();
-    expect(operationCell.textContent?.trim()).toBe('Импорт волонтёров');
+    expect(labels()).toEqual(['Импорт волонтёров', 'Импорт заявок']);
   });
 
   it('renders stale ordinary Roles and ALL_OPS_USERS grants unchecked and disabled', () => {

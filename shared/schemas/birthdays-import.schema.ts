@@ -8,7 +8,7 @@ import { instituteCategorySchema } from './volunteer.schema.js';
 import { defaultSeniorsImportLimits, seniorsImportIssuePageSize, seniorsImportPreviewQuerySchema } from './seniors-import-preview.schema.js';
 
 export const birthdayLimits = { ...defaultSeniorsImportLimits, maxLinks: 50000, page: seniorsImportIssuePageSize };
-export const birthdayOperations = ['ADD_NEW_OCCASION', 'ADD_NEW_RECIPIENT', 'ADD_NEW_ORDER'];
+export const birthdayOperations = ['IMPORT_ORDERS', 'ADD_NEW_OCCASION', 'ADD_NEW_RECIPIENT', 'ADD_NEW_ORDER'];
 const count = z.int().nonnegative();
 const text = z.string().max(255).regex(/^[^\0]*$/u);
 const name = text.regex(/\S/);

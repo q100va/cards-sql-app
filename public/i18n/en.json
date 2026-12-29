@@ -10,7 +10,7 @@
       "TITLE": "Historical birthdays",
       "INTRO": "Select recipients and orders for one month. Preview checks the connected database without saving changes.",
       "LIMIT": "Two JSON files, up to 10 MiB for the complete request.",
-      "ACCESS": "Administrator access and permission to add occasions, recipients and orders are required.",
+      "ACCESS": "The Administrator role, Import orders permission and permissions to add occasions, recipients and orders are required.",
       "DISABLED": "Birthday import is disabled on this server.",
       "IMPORT": "Import",
       "CONFIRM": "Import historical birthdays?",
@@ -1818,6 +1818,9 @@
     },
     "IMPORT_VOLUNTEERS": {
       "NAME": "Import volunteers"
+    },
+    "IMPORT_ORDERS": {
+      "NAME": "Import orders"
     },
     "BULK_CREATE": {
       "NAME": "Create a list"
