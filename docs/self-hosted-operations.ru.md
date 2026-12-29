@@ -1,11 +1,11 @@
 # CARDS на Ubuntu — установка, перенос базы и эксплуатация
 
-Приложение `027f70c`, комплект развёртывания `cc3951d`, домен `cards.starikam.org`. Инструкция для первого переноса **заполненной** базы. Работайте по разделам, фиксируйте время UTC, результаты и решения в журнале без персональных данных. Не выполняйте весь документ одним скриптом.
+Приложение `2a5e3e4`, комплект развёртывания `385bd9e`, домен `cards.starikam.org`. Инструкция для первого переноса **заполненной** базы. Работайте по разделам, фиксируйте время UTC, результаты и решения в журнале без персональных данных. Не выполняйте весь документ одним скриптом.
 
 - **Windows** — PowerShell на компьютере владелицы. **Ubuntu** — Bash через SSH на новом сервере. **Источник** — отдельный разрешённый узел с доступом к исходной БД. SQL выполняется только на явно выбранной стороне.
 - **Сеть** нужна для SSH/SCP. Публичный Интернет нужен для получения пакетов ОС из публичных репозиториев, DNS, ACME и Backup Hub. Для установки CARDS из проверенных архивов достаточно локальных утилит. Git, сборка и доступ к реестру образов не нужны.
 - **Стоп** означает не выполнять следующий шаг. При ошибке запишите этап и код возврата, оставьте исходную систему, архивы и тома нетронутыми. При выходе из корневой оболочки вернётесь в обычный SSH-сеанс. Не продолжайте под другим пользователем с потерянными переменными.
-- В 10H.2a проверены синтетическая БД, HTTPS с локальным сертификатом, миграция 010, права, импорт, повтор, квитанция и Аудит. В 10H.2b проверены архивы. Полная автономная репетиция 10H.4 и приёмка конкретного сервера ещё впереди.
+- В 10H.2a проверены синтетическая БД, HTTPS с локальным сертификатом, миграция 010, права, импорт, повтор, квитанция и Аудит. Автономная репетиция 10H.4 и дополнительные проверки 10H.4a проводились на предыдущем выпуске. Для текущего выпуска в 10H.4c проверены запуск образов, целостность адресов, видимость резидента, локализация и архивы. Приёмка целевого сервера ещё впереди.
 
 ## 1. Согласования до подключения
 
@@ -125,14 +125,14 @@ df -h "$(sudo docker info --format '{{.DockerRootDir}}')"
 
 ## 3. Защищённая передача выпуска и загрузка образов
 
-**Windows · PowerShell в отдельном окне.** Задайте `$Server` и `$Port` как в разделе 2. Контрольная сумма списка взята из проверки 10H.2b. Для будущего выпуска потребуется новое доверенное значение. Любое несовпадение блокирует перенос.
+**Windows · PowerShell в отдельном окне.** Задайте `$Server` и `$Port` как в разделе 2. Контрольная сумма списка взята из проверки 10H.4c. Для будущего выпуска потребуется новое доверенное значение. Любое несовпадение блокирует перенос.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$Release = Join-Path $env:LOCALAPPDATA 'CARDS\releases\027f70c'
+$Release = Join-Path $env:LOCALAPPDATA 'CARDS\releases\2a5e3e4'
 Set-Location -LiteralPath $Release
 $Names = @('cards-images.tar','cards-deployment.tar.gz','manifest.json')
-$SumHash = 'cd4235016ddb4473624be2c99e275bfaa4e5a7b28364f1fa61a59c7cc79d6775'
+$SumHash = 'f4ca6daee51617eef339faa1922b19bb24b08649e5774d70fbd34f86b7ad1d60'
 if ((Get-FileHash SHA256SUMS -Algorithm SHA256).Hash -ne $SumHash) { throw 'SHA256SUMS' }
 $Lines = @(Get-Content -LiteralPath SHA256SUMS)
 if ($Lines.Count -ne 3) { throw 'Неверный состав' }
@@ -140,17 +140,17 @@ foreach ($Name in $Names) {
   $Hex = (Get-FileHash -LiteralPath $Name -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($Lines -cnotcontains "$Hex  $Name") { throw $Name }
 }
-ssh -p $Port $Server 'umask 077 && mkdir cards-in-027f70c'
+ssh -p $Port $Server 'umask 077 && mkdir cards-in-2a5e3e4'
 if ($LASTEXITCODE) { throw 'Приёмный каталог уже существует или недоступен' }
-scp -P $Port cards-images.tar cards-deployment.tar.gz manifest.json SHA256SUMS "${Server}:cards-in-027f70c/"
+scp -P $Port cards-images.tar cards-deployment.tar.gz manifest.json SHA256SUMS "${Server}:cards-in-2a5e3e4/"
 if ($LASTEXITCODE) { throw 'Передача не завершена' }
 ```
 
 **Ubuntu · обычный пользователь.** Закрепите копию за root до проверки. В дальнейшем используйте новую папку на каждый выпуск. Если путь уже занят, остановитесь.
 
 ```bash
-sudo mkdir -m 0700 /var/local/cards-027f70c &&
-sudo install -o root -g root -m 0600 "$HOME"/cards-in-027f70c/{cards-images.tar,cards-deployment.tar.gz,manifest.json,SHA256SUMS} /var/local/cards-027f70c/
+sudo mkdir -m 0700 /var/local/cards-2a5e3e4 &&
+sudo install -o root -g root -m 0600 "$HOME"/cards-in-2a5e3e4/{cards-images.tar,cards-deployment.tar.gz,manifest.json,SHA256SUMS} /var/local/cards-2a5e3e4/
 ```
 
 **Ubuntu · далее команды сервера выполняются в Bash от root через sudo.** После нового входа повторяйте этот блок. Убедитесь, что профиль root не задаёт чужой Docker-контекст или переменные Compose.
@@ -160,7 +160,7 @@ sudo -i
 umask 077
 set +x
 set -o pipefail
-REL=/var/local/cards-027f70c
+REL=/var/local/cards-2a5e3e4
 cd "$REL" || exit 1
 docker context show
 docker context inspect --format '{{.Endpoints.docker.Host}}' | grep -Fx 'unix:///var/run/docker.sock' || exit 1
@@ -172,10 +172,10 @@ fi
 **Ubuntu · автономно.** Ожидаются четыре строки `OK`, затем `true`. Сопоставьте пути из списка с 18 файлами в манифесте.
 
 ```bash
-printf '%s  SHA256SUMS\n' cd4235016ddb4473624be2c99e275bfaa4e5a7b28364f1fa61a59c7cc79d6775 | sha256sum -c - || exit 1
+printf '%s  SHA256SUMS\n' f4ca6daee51617eef339faa1922b19bb24b08649e5774d70fbd34f86b7ad1d60 | sha256sum -c - || exit 1
 sha256sum --strict -c SHA256SUMS || exit 1
-jq -e '.applicationCommit=="027f70c54eada91be2259484e0d4f73fc58fb95d" and
-       .deploymentCommit=="cc3951d8ce430488d57debcf7c02a690ab06e227" and
+jq -e '.applicationCommit=="2a5e3e42b260fa182fd4d08f0305f69cc459f787" and
+       .deploymentCommit=="385bd9e05f3fae20986cfc2d6b6ec0fed383197c" and
        (.deploymentFiles|length)==18 and (.images|length)==3' manifest.json || exit 1
 diff -u <(jq -r '.deploymentFiles[].path' manifest.json | sort) <(tar -tzf cards-deployment.tar.gz | sort) || exit 1
 docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}'
@@ -193,7 +193,7 @@ while read -r tag idx cfg; do
 done < <(jq -r '.images[] | [.tag,.id,.configDigest] | @tsv' "$REL/manifest.json")
 ```
 
-Ожидаются `cards-frontend:git-027f70c`, `cards-backend:git-027f70c`, `postgres:16.13-bookworm`. При несовпадении ID, архитектуры или отсутствии тега остановитесь. Не исправляйте это сменой тега.
+Ожидаются `cards-frontend:git-2a5e3e4`, `cards-backend:git-2a5e3e4`, `postgres:16.13-bookworm`. При несовпадении ID, архитектуры или отсутствии тега остановитесь. Не исправляйте это сменой тега.
 
 ## 4. Каталоги и конфигурация
 
@@ -332,8 +332,15 @@ psql -X -w -v ON_ERROR_STOP=1 -c 'SHOW server_version' -c 'SELECT extname,extver
 
 Сверьте назначение подключения с администратором. Сохраните в защищённый файл `reconcile.sql` следующий блок, например через `umask 077 && mkdir -m 0700 "$HOME/cards-final" && cd "$HOME/cards-final" && nano reconcile.sql` в новом каталоге на узле источника. Используйте один экземпляр текста для обеих сторон. Он возвращает имена таблиц и агрегаты. Выполняйте после заморозки, до запуска новой системы. Часть от комментария `010` относится к базе с историей дней рождения. Если исходная база до 010, сначала отдельно подтвердите отсутствие исторических импортов, сравнивайте общую часть и проверяйте новые поля после миграции.
 
+Ожидается строка `invalid_home_addresses|0`. Проверка учитывает все интернаты, включая закрытые и отмеченные `noAddress`. Если хотя бы у одного интерната нет действующего адреса или их несколько, остановите перенос и согласуйте исправление с владелицей. Сверка ничего не изменяет.
+
 ```sql
 BEGIN READ ONLY;
+SELECT 'invalid_home_addresses', count(*) FROM (
+  SELECT h.id FROM public.homes h
+  LEFT JOIN public."home-addresses" a ON a."homeId" = h.id AND a."isRestricted" = false
+  GROUP BY h.id HAVING count(a.id) <> 1
+) invalid;
 SELECT format('SELECT %L AS relation, count(*) AS rows FROM public.%I;',tablename,tablename)
 FROM pg_tables WHERE schemaname='public' ORDER BY tablename COLLATE "C"
 \gexec
@@ -359,6 +366,7 @@ COMMIT;
 
 ```bash
 psql -X -w -qAt -v ON_ERROR_STOP=1 -f reconcile.sql > source.counts || exit 1
+grep -Fxq 'invalid_home_addresses|0' source.counts || { echo 'Стоп. Проверьте адреса интернатов в источнике.'; exit 1; }
 read -r -p 'Открытый получатель age1… > ' recipient
 name=cards-postgres-$(date -u +%Y%m%dT%H%M%S%NZ)
 file=$name.dump.age
@@ -456,6 +464,7 @@ target_sql() {
   isolated exec -T --user postgres restore psql -X -w -U postgres -d "$DB" -v ON_ERROR_STOP=1 "$@"
 }
 target_sql -qAt -f - < reconcile.sql > target.counts || exit 1
+grep -Fxq 'invalid_home_addresses|0' target.counts || { echo 'Стоп. Проверьте адреса интернатов в восстановленной базе.'; exit 1; }
 case "$scenario" in
   migration) diff -u source.counts target.counts || exit 1 ;;
   recovery) echo 'Сверьте target.counts с независимыми сведениями по разделу 12.2' ;;
@@ -484,7 +493,7 @@ SQL
 
 ```bash
 test ! -e 010-birthday-import.sql || exit 1
-docker run --rm --pull never --network none --entrypoint cat cards-backend:git-027f70c /app/server/migrations/010-birthday-import.sql > 010-birthday-import.sql || exit 1
+docker run --rm --pull never --network none --entrypoint cat cards-backend:git-2a5e3e4 /app/server/migrations/010-birthday-import.sql > 010-birthday-import.sql || exit 1
 printf '%s  010-birthday-import.sql\n' 0c039407ca2760b2c87c87325ba7dde786b61d716f53b64387fc51d0884b60d0 | sha256sum -c - || exit 1
 birthday_schema() {
   target_sql <<'SQL'
