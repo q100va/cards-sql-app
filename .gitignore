@@ -47,6 +47,23 @@ Thumbs.db
 .env.test
 /.env.docker
 
+# Self-hosted runtime configuration and TLS material
+/ops/deploy/**/.env*
+/ops/deploy/**/*.env
+/ops/deploy/**/*.env.*
+!/ops/deploy/compose.env.example
+!/ops/deploy/restore.env.example
+/ops/deploy/**/secrets/
+/ops/deploy/**/letsencrypt/
+/ops/deploy/**/certs/
+/ops/deploy/**/tls/
+/ops/deploy/**/*.pem
+/ops/deploy/**/*.key
+/ops/deploy/**/*.crt
+/ops/deploy/**/*.cer
+/ops/deploy/**/*.p12
+/ops/deploy/**/*.pfx
+
 # Local PostgreSQL archives and age identities
 *.dump
 *.dump.age

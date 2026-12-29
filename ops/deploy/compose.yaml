@@ -1,0 +1,150 @@
+name: cards-production
+
+x-bounded-logs: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
+services:
+  frontend:
+    profiles: [application]
+    image: cards-frontend:git-6e00f89
+    pull_policy: never
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - type: bind
+        source: ./nginx.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/www/acme
+        target: /var/www/acme
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/letsencrypt/live/cards.starikam.org
+        target: /etc/letsencrypt/live/cards.starikam.org
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /etc/letsencrypt/archive/cards.starikam.org
+        target: /etc/letsencrypt/archive/cards.starikam.org
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [ingress, api]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/index.html"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    logging: *bounded-logs
+
+  backend:
+    profiles: [application]
+    image: cards-backend:git-6e00f89
+    pull_policy: never
+    restart: unless-stopped
+    networks: [api, private]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      CARDS_DB_NAME: "${CARDS_DB_NAME:?Set CARDS_DB_NAME}"
+      CARDS_DB_USER: "${CARDS_DB_USER:?Set CARDS_DB_USER}"
+      CARDS_DB_PASSWORD: "${CARDS_DB_PASSWORD:?Set CARDS_DB_PASSWORD}"
+      JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}"
+      PASSWORD_PEPPER: "${PASSWORD_PEPPER:?Set PASSWORD_PEPPER}"
+      ALLOWED_ORIGINS: "https://cards.starikam.org"
+      PERMS_SYNC_ON_BOOT: "${PERMS_SYNC_ON_BOOT:-false}"
+      AUDIT_RETENTION_DAYS: "${AUDIT_RETENTION_DAYS:-180}"
+      LOG_LEVEL: info
+      USERS_IMPORT_ENABLED: "${USERS_IMPORT_ENABLED:-false}"
+      USERS_IMPORT_DEPLOYMENT_ID: "${USERS_IMPORT_DEPLOYMENT_ID:-}"
+      USERS_IMPORT_CONFIRMATION_KEY: "${USERS_IMPORT_CONFIRMATION_KEY:-}"
+      HOMES_IMPORT_ENABLED: "${HOMES_IMPORT_ENABLED:-false}"
+      HOMES_IMPORT_DEPLOYMENT_ID: "${HOMES_IMPORT_DEPLOYMENT_ID:-}"
+      HOMES_IMPORT_CONFIRMATION_KEY: "${HOMES_IMPORT_CONFIRMATION_KEY:-}"
+      SENIORS_IMPORT_ENABLED: "${SENIORS_IMPORT_ENABLED:-false}"
+      SENIORS_IMPORT_DEPLOYMENT_ID: "${SENIORS_IMPORT_DEPLOYMENT_ID:-}"
+      SENIORS_IMPORT_CONFIRMATION_KEY: "${SENIORS_IMPORT_CONFIRMATION_KEY:-}"
+      VOLUNTEERS_IMPORT_ENABLED: "${VOLUNTEERS_IMPORT_ENABLED:-false}"
+      VOLUNTEERS_IMPORT_DEPLOYMENT_ID: "${VOLUNTEERS_IMPORT_DEPLOYMENT_ID:-}"
+      VOLUNTEERS_IMPORT_CONFIRMATION_KEY: "${VOLUNTEERS_IMPORT_CONFIRMATION_KEY:-}"
+    # Encode credentials for the URI and pin its only database host to this project.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        DATABASE_URL="$$(node -e '
+          const [user, password, database] = ["CARDS_DB_USER", "CARDS_DB_PASSWORD", "CARDS_DB_NAME"]
+            .map(key => encodeURIComponent(process.env[key]));
+          process.stdout.write("postgres://" + user + ":" + password + "@postgres:5432/" + database);
+        ')"
+        export DATABASE_URL
+        unset CARDS_DB_PASSWORD
+        exec node server/server.js
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/healthz').then(r => { if (r.status !== 200) process.exit(1); }, () => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    logging: *bounded-logs
+
+  postgres:
+    image: postgres:16.13-bookworm
+    pull_policy: never
+    restart: unless-stopped
+    stop_grace_period: 60s
+    networks: [private]
+    environment:
+      POSTGRES_DB: "${CARDS_DB_NAME:?Set CARDS_DB_NAME}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    # Refuse empty or incompatible volumes before the official entrypoint can run initdb.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ "$$(cat "$$PGDATA/PG_VERSION")" != 16 ]; then
+          echo "Expected a provisioned PostgreSQL 16 volume" >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh postgres
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -q -h 127.0.0.1 -U postgres -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    logging: *bounded-logs
+
+volumes:
+  postgres-data:
+    external: true
+    name: "${CARDS_POSTGRES_VOLUME:?Select the verified restored volume}"
+
+networks:
+  ingress:
+  api:
+    internal: true
+  private:
+    internal: true

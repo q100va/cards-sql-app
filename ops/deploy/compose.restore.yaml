@@ -1,0 +1,47 @@
+# Separate project for a fresh, offline restore target. Never merge with compose.yaml.
+name: cards-restore
+
+x-bounded-logs: &bounded-logs
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
+services:
+  restore:
+    image: postgres:16.13-bookworm
+    pull_policy: never
+    restart: "no"
+    stop_grace_period: 60s
+    network_mode: none
+    labels:
+      cards.restore-target: "true"
+    environment:
+      POSTGRES_DB: ${CARDS_DB_NAME:?Set CARDS_DB_NAME}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${CARDS_DB_ADMIN_PASSWORD:?Set CARDS_DB_ADMIN_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=peer
+      CARDS_DB_USER: ${CARDS_DB_USER:?Set CARDS_DB_USER}
+      CARDS_DB_PASSWORD: ${CARDS_DB_PASSWORD:?Set CARDS_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - type: bind
+        source: ./postgres-init.sql
+        target: /docker-entrypoint-initdb.d/10-app-role.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'pg_isready -q -h 127.0.0.1 -U postgres -d "$$POSTGRES_DB"'
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    logging: *bounded-logs
+
+volumes:
+  postgres-data:
+    external: true
+    name: "${CARDS_RESTORE_VOLUME:?Select a fresh empty restore volume}"
