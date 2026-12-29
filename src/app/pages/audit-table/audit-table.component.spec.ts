@@ -79,6 +79,43 @@ describe('AuditTableComponent', () => {
     expect(firstCallArgs.to).toBeUndefined();
   }));
 
+  it('offers the persisted audit model names alongside the existing options', () => {
+    const { comp } = create();
+    expect(comp.models).toEqual(jasmine.arrayWithExactContents([
+      'role', 'operation', 'role-permission', 'session', 'import_receipts',
+      'user', 'user-address', 'user-contact', 'user-outdated-name',
+      'country', 'region', 'district', 'locality',
+      'home', 'home-address', 'home-contact', 'home-coordination', 'home-outdated-name', 'home-update-date',
+      'partner', 'partner-address', 'partner-contact', 'partner-outdated-name',
+      'senior', 'senior-outdated-name',
+      'volunteer', 'volunteer-address', 'volunteer-contact', 'volunteer-cooperation',
+      'volunteer-institute', 'volunteer-outdated-name', 'volunteer-subscription',
+      'occasion', 'order', 'order-recipient', 'recipient',
+    ]));
+  });
+
+  it('sends the exact selected model and clears it without losing the action filter', fakeAsync(() => {
+    const { comp } = create();
+    flush();
+    const action = { value: 'create' };
+    for (const model of comp.models) {
+      comp.onFilter({ model: { value: model }, action });
+      tick(160);
+      expect(getAuditPageSpy.calls.mostRecent().args[0]).toEqual(
+        jasmine.objectContaining({ model, action: 'create', offset: 0 }),
+      );
+    }
+
+    comp.onPageChange({ first: 10, rows: 10 });
+    getAuditPageSpy.calls.reset();
+    comp.onFilter({ model: { value: null }, action });
+    tick(160);
+    expect(getAuditPageSpy).toHaveBeenCalledTimes(1);
+    expect(getAuditPageSpy.calls.mostRecent().args[0]).toEqual(
+      jasmine.objectContaining({ model: undefined, action: 'create', offset: 0 }),
+    );
+  }));
+
   it('should reset page to 0 and call service when filters change', fakeAsync(() => {
     const { comp } = create();
     flush();
