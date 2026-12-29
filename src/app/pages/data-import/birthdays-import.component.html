@@ -1,27 +1,44 @@
 @if (!actor()) {
   <p role="alert">{{ labels + 'ACCESS' | translate }}</p>
 } @else {
-  <mat-card appearance="outlined" class="import-card">
-    <mat-card-content>
-      <h2>{{ labels + 'TITLE' | translate }}</h2>
-      <p>{{ labels + 'INTRO' | translate }}</p>
-      @for (kind of kinds; track kind) {
-        <fieldset>
-          <legend>{{ labels + 'COUNTS.' + kind | translate }}</legend>
-          <app-import-file [file]="files[kind]()" [disabled]="busy()" [fileLimitLabel]="labels + 'LIMIT'"
-            [limitId]="'limit-' + kind" (selection)="select(kind, $event)" />
-        </fieldset>
-      }
-      <div class="actions">
-        <button mat-flat-button type="button" data-cy="birthdays-preview" (click)="preview()"
-          [disabled]="busy() || !files.recipients() || !files.orders()">
-          {{ labels + (busy() ? 'PENDING' : 'PREVIEW') | translate }}
+  @if (hasPending()) {
+    <h2>{{ 'DATA_IMPORT.RECONCILE' | translate }}</h2>
+    <p>{{ 'DATA_IMPORT.RECONCILE_DETAIL' | translate }}</p>
+    <div class="actions">
+      <button mat-flat-button type="button" [disabled]="!!activity()" (click)="checkReceipt()" data-cy="birthdays-receipt">
+        {{ 'DATA_IMPORT.CHECK_RECEIPT' | translate }}
+      </button>
+      @if (canResume()) {
+        <button mat-stroked-button type="button" [disabled]="!!activity()" (click)="resumeImport()" data-cy="birthdays-resume">
+          {{ 'DATA_IMPORT.RESUME_IMPORT' | translate }}
         </button>
-      </div>
-      @if (error()) { <p role="alert">{{ error() | translate }}</p> }
-    </mat-card-content>
-  </mat-card>
-  @if (result(); as data) {
+      }
+    </div>
+  }
+  @if (notice()) { <p role="alert">{{ feedbackLabel(notice()) | translate }}</p> }
+  @if (!result() && (!hasPending() || resuming())) {
+    <mat-card appearance="outlined" class="import-card">
+      <mat-card-content>
+        <h2>{{ labels + 'TITLE' | translate }}</h2>
+        <p>{{ labels + (resuming() ? 'RESUME' : 'INTRO') | translate }}</p>
+        @for (kind of kinds; track kind) {
+          <fieldset>
+            <legend>{{ labels + 'COUNTS.' + kind | translate }}</legend>
+            <app-import-file [file]="files[kind]()" [disabled]="fileLocked() || !!activity()" [fileLimitLabel]="labels + 'LIMIT'"
+              [limitId]="'limit-' + kind" (selection)="select(kind, $event)" />
+          </fieldset>
+        }
+        <div class="actions">
+          <button mat-stroked-button type="button" data-cy="birthdays-preview" (click)="runPreview()"
+            [disabled]="!!activity() || !file()">
+            {{ labels + (activity() === 'preview' ? 'PENDING' : 'PREVIEW') | translate }}
+          </button>
+        </div>
+        @if (activity() === 'commit') { <p role="status">{{ labels + 'COMMITTING' | translate }}</p> }
+      </mat-card-content>
+    </mat-card>
+  }
+  @if (preview(); as data) {
     <mat-card appearance="outlined" class="import-card">
       <mat-card-content>
         <h2 role="status">{{ labels + (data.ready ? 'READY' : 'BLOCKED') | translate }}</h2>
@@ -46,9 +63,43 @@
             }
           </ul>
           <app-import-pages [page]="data.pagination" labelledBy="birthday-issues" section="birthdays"
-            (offsetChange)="preview($event)" />
+            (offsetChange)="issuePage($event)" />
+        }
+        @if (data.ready && !data.completed) {
+          @if (expiresAt(); as expiry) {
+            <p>{{ labels + 'EXPIRES' | translate : { time: formatDate(expiry) } }}</p>
+          }
+          <button mat-flat-button type="button" [disabled]="!canConfirm()" (click)="confirmImport()" data-cy="birthdays-import">
+            {{ labels + 'IMPORT' | translate }}
+          </button>
+        }
+      </mat-card-content>
+    </mat-card>
+  }
+  @if (result() ?? preview()?.completed; as saved) {
+    <mat-card appearance="outlined" class="import-card">
+      <mat-card-content>
+        <h2 role="status">{{ labels + 'COMPLETED' | translate }}</h2>
+        <p>{{ 'DATA_IMPORT.RECEIPT_ID' | translate }} <code>{{ saved.receipt.id }}</code></p>
+        <p>{{ 'DATA_IMPORT.COMPLETED_AT' | translate }} {{ formatDate(saved.receipt.completedAt) }}</p>
+        <app-import-counts [counts]="saved.counts" [labelPrefix]="labels + 'COUNTS'" />
+        @if (result()) {
+          <button mat-button type="button" (click)="finish()">{{ 'DATA_IMPORT.FINISH' | translate }}</button>
         }
       </mat-card-content>
     </mat-card>
   }
 }
+
+<ng-template #confirm>
+  <h2 mat-dialog-title>{{ labels + 'CONFIRM' | translate }}</h2>
+  <mat-dialog-content>
+    <p>{{ labels + 'CONFIRM_DETAIL' | translate }}</p>
+    <app-import-counts [counts]="totals()" [labelPrefix]="labels + 'COUNTS'" />
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" [mat-dialog-close]="false" cdkFocusInitial>{{ 'PASSWORD_UI.CANCEL' | translate }}</button>
+    <button mat-flat-button type="button" [disabled]="!hasConfirmation() || !actor()" [mat-dialog-close]="true"
+      data-cy="birthdays-confirm">{{ labels + 'IMPORT' | translate }}</button>
+  </mat-dialog-actions>
+</ng-template>

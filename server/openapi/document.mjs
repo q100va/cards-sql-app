@@ -105,7 +105,8 @@ export async function generateDocument() {
     };
     if (importGroups.has(group) && key === 'POST commit') {
       for (const [status, replayed] of [[200, true], [201, false]]) {
-        const entity = { 'homes-import': 'Homes', 'seniors-import': 'Seniors', 'volunteers-import': 'Volunteers' }[group];
+        const entity = { 'homes-import': 'Homes', 'seniors-import': 'Seniors', 'volunteers-import': 'Volunteers',
+          'birthdays-import': 'historical birthday' }[group];
         const details = group === 'volunteers-import' ? 'counts and mappings' : 'counts';
         const description = group === 'import' ?
           (replayed ? 'Previously committed receipt. No temporary credentials.' : 'Newly committed batch with one-time temporary credentials and receipt.') :

@@ -23,7 +23,7 @@ interface ImportApi<Preview, Result> {
 }
 
 @Directive({ host: { '(window:pagehide)': 'onPageHide()', '(window:pageshow)': 'onPageShow()' } })
-export abstract class ImportWorkflow<Preview extends ConfirmablePreview, Result extends { receipt: ImportReceipt }> {
+export abstract class ImportWorkflow<Preview extends ConfirmablePreview & { completed?: Result }, Result extends { receipt: ImportReceipt }> {
   protected abstract readonly api: ImportApi<Preview, Result>;
   protected abstract readonly entity: ImportEntity;
   protected abstract readonly maxBytes: number;
@@ -55,7 +55,7 @@ export abstract class ImportWorkflow<Preview extends ConfirmablePreview, Result 
   protected readonly fileLocked = computed(() => (this.hasPending() && !this.resuming()) || this.result() !== null ||
     this.activity() === 'confirm' || this.activity() === 'verifying' || this.activity() === 'commit' || this.activity() === 'receipt');
   protected readonly canConfirm = computed(() => !this.activity() && !this.fileLocked() && !!this.file() && this.hasConfirmation());
-  private actorId: number | null = null;
+  protected actorId: number | null = null;
   private intendedKey: string | undefined;
   private request?: Subscription;
   protected activeDialog?: MatDialogRef<unknown, boolean>;
@@ -110,7 +110,10 @@ export abstract class ImportWorkflow<Preview extends ConfirmablePreview, Result 
           return;
         }
         const pending = this.pending();
-        if (this.resuming() && pending) this.lookupReceipt(actor, pending, () => this.acceptPreview(data));
+        // A concurrent submission can have won under a different idempotency key.
+        // Resuming already verified the file fingerprint against this actor's pending request.
+        if (this.resuming() && pending && data.completed) this.complete(actor, pending, data.completed);
+        else if (this.resuming() && pending) this.lookupReceipt(actor, pending, () => this.acceptPreview(data));
         else this.acceptPreview(data);
       },
       error: (failure: ImportRequestFailure) => {

@@ -82,6 +82,12 @@ const seniorsUpload = { required: true, description: 'Original UTF-8 bytes of th
 const seniorsCommit = schema('seniors-import-commit', 'seniorsImportCommitResponseSchema');
 const seniorsRecoveryErrors = { 400: ['ERRORS.SENIORS_IMPORT.INVALID_IDEMPOTENCY_KEY', 'ERRORS.SENIORS_IMPORT.INVALID_UPLOAD'],
   429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.SENIORS_IMPORT.RECEIPT_NOT_VERIFIED', 'ERRORS.SENIORS_IMPORT.CONFIRMATION_UNAVAILABLE'] };
+const birthdayAuth = { ...importAuth, permissions: permission(...birthdayOperations) };
+const birthdayUpload = { required: true, content: { 'application/json': { schema: input('birthdays-import', 'birthdayPackageSchema') } },
+  'x-max-upload-bytes': birthdayLimits.maxBytes, 'x-max-json-depth': birthdayLimits.maxDepth, 'x-max-links': birthdayLimits.maxLinks };
+const birthdayCommit = schema('birthdays-import-commit', 'birthdayCommitResponseSchema');
+const birthdayRecoveryErrors = { 400: ['ERRORS.BIRTHDAYS_IMPORT.INVALID_IDEMPOTENCY_KEY', 'ERRORS.BIRTHDAYS_IMPORT.INVALID_UPLOAD'],
+  429: ['ERRORS.TOO_MANY_ATTEMPTS'], 503: ['ERRORS.BIRTHDAYS_IMPORT.RECEIPT_NOT_VERIFIED', 'ERRORS.BIRTHDAYS_IMPORT.CONFIRMATION_UNAVAILABLE'] };
 const volunteersAuth = { ...importAuth, permissions: permission('IMPORT_VOLUNTEERS', 'ADD_NEW_VOLUNTEER') };
 const volunteersUpload = { required: true, description: 'Exact UTF-8 bytes of the prepared Volunteers JSON array.',
   content: { 'application/json': { schema: { ...array(input('volunteers-import', 'preparedVolunteerSchema')), minItems: 1,
@@ -286,16 +292,33 @@ export const contracts = {
   },
   'birthdays-import': {
     'POST preview': {
-      ...importAuth, permissions: permission(...birthdayOperations), headers: [uploadEncoding],
-      description: 'Read-only historical birthday preview. Requires BIRTHDAYS_IMPORT_ENABLED=true. Submit both JSON documents together. Existing orders without an authoritative source key block readiness.',
+      ...birthdayAuth, headers: [uploadEncoding],
+      description: 'Read-only historical birthday preview. Requires BIRTHDAYS_IMPORT_ENABLED=true. Submit both JSON documents together. A ready package gets a 15-minute confirmation bound to its exact bytes, actor, environment and resolved plan. An identical completed upload can recover the original actor’s receipt.',
       query: 'birthdays-import.schema/birthdayQuerySchema',
       wire: schema('birthdays-import', 'birthdayPreviewResponseSchema'),
-      body: { required: true, content: { 'application/json': { schema: input('birthdays-import', 'birthdayPackageSchema') } },
-        'x-max-upload-bytes': birthdayLimits.maxBytes, 'x-max-json-depth': birthdayLimits.maxDepth, 'x-max-links': birthdayLimits.maxLinks },
+      body: birthdayUpload,
       errors: { 400: ['ERRORS.BIRTHDAYS_IMPORT.INVALID_UPLOAD', 'ERRORS.BIRTHDAYS_IMPORT.INVALID_UTF8'],
         403: ['ERRORS.BIRTHDAYS_IMPORT.DISABLED'], 413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.BIRTHDAYS_IMPORT.UNSUPPORTED_MEDIA'],
         422: ['ERRORS.VALIDATION'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.BIRTHDAYS_IMPORT.PREVIEW_FAILED'],
-        503: ['ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT'] },
+        503: [...birthdayRecoveryErrors[503], 'ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT'] },
+    },
+    'POST commit': { ...birthdayAuth, body: birthdayUpload,
+      headers: [uploadEncoding, importKey, header('Import-Confirmation', string, 'Required for a new import.')],
+      responses: { 200: json(birthdayCommit), 201: json(birthdayCommit) },
+      description: 'Requires BIRTHDAYS_IMPORT_ENABLED=true for new writes. Submit the unchanged preview envelope. Revalidates under locks and atomically saves the graph, source keys, audit summary and receipt. Exact same-actor replays return the prior receipt without writing.',
+      errors: { ...birthdayRecoveryErrors,
+        400: [...birthdayRecoveryErrors[400], 'ERRORS.BIRTHDAYS_IMPORT.INVALID_UTF8', 'ERRORS.BIRTHDAYS_IMPORT.INVALID_CONFIRMATION'],
+        403: ['ERRORS.BIRTHDAYS_IMPORT.DISABLED'],
+        409: ['ERRORS.BIRTHDAYS_IMPORT.IDEMPOTENCY_CONFLICT', 'ERRORS.BIRTHDAYS_IMPORT.CONFIRMATION_EXPIRED',
+          'ERRORS.BIRTHDAYS_IMPORT.STALE_PREVIEW', 'ERRORS.BIRTHDAYS_IMPORT.BUSY', 'ERRORS.BIRTHDAYS_IMPORT.ALREADY_IMPORTED'],
+        413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.BIRTHDAYS_IMPORT.UNSUPPORTED_MEDIA'],
+        500: ['ERRORS.BIRTHDAYS_IMPORT.COMMIT_FAILED'],
+        503: [...birthdayRecoveryErrors[503], 'ERRORS.BIRTHDAYS_IMPORT.TIMED_OUT', 'ERRORS.BIRTHDAYS_IMPORT.OUTCOME_UNCERTAIN',
+          'ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT'] },
+    },
+    'POST receipt': { ...birthdayAuth, headers: [importKey], wire: schema('birthdays-import-commit', 'birthdayReceiptResponseSchema'),
+      errors: { ...birthdayRecoveryErrors, 404: ['ERRORS.BIRTHDAYS_IMPORT.RECEIPT_NOT_FOUND'], 500: ['ERRORS.BIRTHDAYS_IMPORT.RECEIPT_FAILED'] },
+      description: 'Empty body. Looks up the current administrator’s receipt by key even while imports are disabled. Retain the deployment ID.',
     },
   },
   'volunteers-import': {

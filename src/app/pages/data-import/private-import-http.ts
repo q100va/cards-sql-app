@@ -34,7 +34,7 @@ export class ImportRequestFailure {
   constructor(readonly messageKey: string, readonly uncertain = false, readonly refresh = false) {}
 }
 
-export function privateImportPost<T>(http: HttpClient, entity: ImportEntity | 'birthdays', action: ImportAction, body: File | null,
+export function privateImportPost<T>(http: HttpClient, entity: ImportEntity, action: ImportAction, body: File | null,
   headers: Record<string, string>, schema: z.ZodType<{ data: T }>, errors: ImportErrors,
   acceptsStatus: (status: number, data: T) => boolean = status => status === 200,
   params?: Record<string, number>,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { homesImportCommitCountsSchema } from './homes-import-commit.schema.js';
+import { birthdayCommitCountsSchema } from './birthdays-import-commit.schema.js';
 import { importReceiptSchema } from './import.schema.js';
 import { seniorsImportCommitCountsSchema } from './seniors-import-commit.schema.js';
 import { volunteersImportCommitCountsSchema } from './volunteers-import-commit.schema.js';
@@ -104,12 +105,14 @@ export const auditDiffImportSchema = z.discriminatedUnion('entityType', [
     z.strictObject({ ...completion, entityType: z.literal('users') }),
     z.strictObject({ ...detailedCompletion, entityType: z.literal('homes'), counts: homesImportCommitCountsSchema }),
     z.strictObject({ ...detailedCompletion, entityType: z.literal('seniors'), counts: seniorsImportCommitCountsSchema }),
+    z.strictObject({ ...detailedCompletion, entityType: z.literal('birthdays'), counts: birthdayCommitCountsSchema }),
     z.strictObject({ ...detailedCompletion, entityType: z.literal('volunteers'), counts: volunteersImportCommitCountsSchema }),
 ]).refine(diff => {
     switch (diff.entityType) {
         case 'users': return true;
         case 'homes': return diff.recordCount === diff.counts.homes;
         case 'seniors': return diff.recordCount === diff.counts.seniors;
+        case 'birthdays': return diff.recordCount === diff.counts.recipients;
         case 'volunteers': return diff.recordCount === diff.counts.volunteers;
     }
 }, { path: ['recordCount'], message: 'Import total must match the entity count' });

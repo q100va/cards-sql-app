@@ -1,4 +1,6 @@
 export const BIRTHDAYS_IMPORT_PREVIEW_PATH = '/api/birthdays/import/preview';
+export const BIRTHDAYS_IMPORT_COMMIT_PATH = '/api/birthdays/import/commit';
+export const BIRTHDAYS_IMPORT_RECEIPT_PATH = '/api/birthdays/import/receipt';
 export const VOLUNTEERS_API_PATH = '/api/volunteers';
 export const CONTACT_SEARCH_ROUTE = '/search-contacts/:q';
 const usersImportNamespace = '/api/users/import';
@@ -18,6 +20,7 @@ export const VOLUNTEERS_IMPORT_PREVIEW_PATH = `${volunteersImportNamespace}/prev
 export const VOLUNTEERS_IMPORT_COMMIT_PATH = `${volunteersImportNamespace}/commit`;
 export const VOLUNTEERS_IMPORT_RECEIPT_PATH = `${volunteersImportNamespace}/receipt`;
 const importPaths = new Set([BIRTHDAYS_IMPORT_PREVIEW_PATH, USERS_IMPORT_PREVIEW_PATH, USERS_IMPORT_COMMIT_PATH, USERS_IMPORT_RECEIPT_PATH,
+  BIRTHDAYS_IMPORT_COMMIT_PATH, BIRTHDAYS_IMPORT_RECEIPT_PATH,
   HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH,
   SENIORS_IMPORT_PREVIEW_PATH, SENIORS_IMPORT_COMMIT_PATH, SENIORS_IMPORT_RECEIPT_PATH,
   VOLUNTEERS_IMPORT_PREVIEW_PATH, VOLUNTEERS_IMPORT_COMMIT_PATH, VOLUNTEERS_IMPORT_RECEIPT_PATH]);

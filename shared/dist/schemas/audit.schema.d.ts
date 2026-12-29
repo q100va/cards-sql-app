@@ -71,6 +71,18 @@ export declare const auditDiffImportSchema: z.ZodDiscriminatedUnion<[z.ZodObject
     outcome: z.ZodLiteral<"committed">;
     recordCount: z.ZodNumber;
 }, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"birthdays">;
+    counts: z.ZodObject<{
+        recipients: z.ZodInt;
+        orders: z.ZodInt;
+        links: z.ZodInt;
+        eligiblePluses: z.ZodInt;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
     entityType: z.ZodLiteral<"volunteers">;
     counts: z.ZodObject<{
         volunteers: z.ZodNumber;
@@ -122,6 +134,18 @@ export declare const auditDiffSchema: z.ZodUnion<readonly [z.ZodDiscriminatedUni
     counts: z.ZodObject<{
         seniors: z.ZodNumber;
         mappings: z.ZodNumber;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"birthdays">;
+    counts: z.ZodObject<{
+        recipients: z.ZodInt;
+        orders: z.ZodInt;
+        links: z.ZodInt;
+        eligiblePluses: z.ZodInt;
     }, z.core.$strict>;
     policyVersion: z.ZodNumber;
     event: z.ZodLiteral<"import_completed">;
@@ -198,6 +222,18 @@ export declare const auditItemSchema: z.ZodObject<{
         counts: z.ZodObject<{
             seniors: z.ZodNumber;
             mappings: z.ZodNumber;
+        }, z.core.$strict>;
+        policyVersion: z.ZodNumber;
+        event: z.ZodLiteral<"import_completed">;
+        outcome: z.ZodLiteral<"committed">;
+        recordCount: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        entityType: z.ZodLiteral<"birthdays">;
+        counts: z.ZodObject<{
+            recipients: z.ZodInt;
+            orders: z.ZodInt;
+            links: z.ZodInt;
+            eligiblePluses: z.ZodInt;
         }, z.core.$strict>;
         policyVersion: z.ZodNumber;
         event: z.ZodLiteral<"import_completed">;
@@ -281,6 +317,18 @@ export declare const auditPageSchema: z.ZodObject<{
             counts: z.ZodObject<{
                 seniors: z.ZodNumber;
                 mappings: z.ZodNumber;
+            }, z.core.$strict>;
+            policyVersion: z.ZodNumber;
+            event: z.ZodLiteral<"import_completed">;
+            outcome: z.ZodLiteral<"committed">;
+            recordCount: z.ZodNumber;
+        }, z.core.$strict>, z.ZodObject<{
+            entityType: z.ZodLiteral<"birthdays">;
+            counts: z.ZodObject<{
+                recipients: z.ZodInt;
+                orders: z.ZodInt;
+                links: z.ZodInt;
+                eligiblePluses: z.ZodInt;
             }, z.core.$strict>;
             policyVersion: z.ZodNumber;
             event: z.ZodLiteral<"import_completed">;

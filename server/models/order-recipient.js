@@ -13,6 +13,7 @@ export default function OrderRecipientModel(sequelize) {
         primaryKey: true,
       },
 
+      birthdayHistory: { type: DataTypes.JSONB, allowNull: true },
       orderId: {
         type: DataTypes.INTEGER,
         allowNull: false,
@@ -52,6 +53,7 @@ export default function OrderRecipientModel(sequelize) {
       sequelize,
       modelName: 'order-recipient',
       tableName: 'order-recipients',
+      defaultScope: { attributes: { exclude: ['birthdayHistory'] } },
       underscored: false,
       timestamps: true,
       indexes: [

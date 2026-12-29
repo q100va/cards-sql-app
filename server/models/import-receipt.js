@@ -19,6 +19,8 @@ export default function ImportReceiptModel(sequelize) {
     seniorsCounts: { type: DataTypes.JSONB, allowNull: true },
     volunteersEnvironment: { type: DataTypes.CHAR(64), allowNull: true },
     volunteersCounts: { type: DataTypes.JSONB, allowNull: true },
+    birthdaysEnvironment: { type: DataTypes.CHAR(64), allowNull: true },
+    birthdaysCounts: { type: DataTypes.JSONB, allowNull: true },
     volunteersMappings: { type: DataTypes.JSONB, allowNull: true },
   }, {
     sequelize,
@@ -35,6 +37,8 @@ export default function ImportReceiptModel(sequelize) {
       name: 'uq_import_receipts_seniors_source', unique: true, fields: ['requestDigest'], where: { entityType: 'seniors' },
     }, {
       name: 'uq_import_receipts_volunteers_source', unique: true, fields: ['requestDigest'], where: { entityType: 'volunteers' },
+    }, {
+      name: 'uq_import_receipts_birthdays_source', unique: true, fields: ['requestDigest'], where: { entityType: 'birthdays' },
     }],
   });
 

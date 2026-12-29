@@ -156,6 +156,29 @@ export declare const birthdayPreviewResponseSchema: z.ZodObject<{
             present: "present";
             conflict: "conflict";
         }>;
+        eligibleForConfirmation: z.ZodBoolean;
+        confirmation: z.ZodOptional<z.ZodObject<{
+            token: z.ZodString;
+            expiresAt: z.ZodISODateTime;
+        }, z.core.$strict>>;
+        completed: z.ZodOptional<z.ZodObject<{
+            receipt: z.ZodObject<{
+                id: z.ZodUUID;
+                actorUserId: z.ZodNumber;
+                completedAt: z.ZodISODateTime;
+                policyVersion: z.ZodNumber;
+                recordCount: z.ZodNumber;
+                outcome: z.ZodLiteral<"committed">;
+                correlationId: z.ZodUUID;
+                entityType: z.ZodLiteral<"birthdays">;
+            }, z.core.$strict>;
+            counts: z.ZodObject<{
+                recipients: z.ZodInt;
+                orders: z.ZodInt;
+                links: z.ZodInt;
+                eligiblePluses: z.ZodInt;
+            }, z.core.$strict>;
+        }, z.core.$strict>>;
         databaseChecked: z.ZodBoolean;
         counts: z.ZodObject<{
             recipients: z.ZodInt;

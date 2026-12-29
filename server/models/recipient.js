@@ -11,6 +11,8 @@ export default function RecipientModel(sequelize) {
         allowNull: false,
         primaryKey: true,
       },
+      recipientKey: { type: DataTypes.STRING(80), allowNull: true },
+      birthdayHistory: { type: DataTypes.JSONB, allowNull: true },
       fullNameSnapshot: {
         type: DataTypes.STRING,
         allowNull: false,
@@ -107,8 +109,10 @@ export default function RecipientModel(sequelize) {
       sequelize,
       modelName: 'recipient',
       tableName: 'recipients',
+      defaultScope: { attributes: { exclude: ['recipientKey', 'birthdayHistory'] } },
       timestamps: true,
       indexes: [
+        { name: 'uq_birthday_recipient_key', unique: true, fields: ['occasionId', 'recipientKey'] },
         {
           name: 'recipients_occasion_id_senior_id_uk',
           unique: true,

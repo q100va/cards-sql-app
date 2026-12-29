@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { ORDER_SOURCE, ORDER_STATUS, ORDER_RECIPIENT_STATUS } from '../../shared/dist/constants/orders.js';
 import { inspectHomesImportJson } from '../../shared/dist/import/homes-import-json.js';
 import { birthdayLimits, birthdayPackageSchema } from '../../shared/dist/schemas/birthdays-import.schema.js';
@@ -99,7 +100,9 @@ const snapshotFields = ['fullNameSnapshot', 'daySnapshot', 'monthSnapshot', 'yea
   'category', 'specialComment', 'acceptableForSchool', 'plusAmount', 'isAbsent'];
 const same = (row, fields) => Object.entries(fields).every(([key, value]) => row[key] === value);
 
-function compareDatabase({ recipients, orders }, db, counts, issues) {
+function compareDatabase({ occasion, recipients, orders }, db, counts, issues) {
+  const plan = { occasion, current: db.current ?? null, recipients: [], orders: [], links: [] };
+  if (db.current && db.current.status !== occasion.status) issues.push({ code: 'occasion' });
   const homes = index(db.homes, row => row.homeName);
   const regions = index(db.regions.flatMap(row => [...new Set([row.name, row.shortName])].map(name => ({ id: row.id, name }))), row => row.name);
   const seniors = index(db.seniors, seniorKey);
@@ -107,6 +110,7 @@ function compareDatabase({ recipients, orders }, db, counts, issues) {
   const contacts = index(db.contacts, contactKey);
   const institutes = index(db.institutes, instituteKey);
   const existing = index(db.recipients, row => row.seniorId);
+  const byKey = index(db.recipients, row => row.recipientKey);
   const used = new Set();
   const resolved = new Map();
   for (const row of recipients) {
@@ -123,18 +127,23 @@ function compareDatabase({ recipients, orders }, db, counts, issues) {
     }
     if (used.has(seniorId)) issues.push({ code: 'sameSenior', recipientKey });
     used.add(seniorId);
+    const { homeNameSnapshot, regionNameSnapshot, historicalDetails } = row;
+    const birthdayHistory = { homeNameSnapshot, regionNameSnapshot, ...(historicalDetails && { historicalDetails }) };
+    plan.recipients.push({ recipientKey, seniorId, homeIdSnapshot, regionIdSnapshot, birthdayHistory,
+      ...Object.fromEntries(snapshotFields.map(field => [field, row[field]])) });
     const stored = existing.get(seniorId);
+    if (byKey.has(recipientKey) && byKey.get(recipientKey)?.seniorId !== seniorId) issues.push({ code: 'snapshot', recipientKey });
     if (existing.has(seniorId)) {
       counts.existingRecipients++;
-      if (!stored || !same(stored, { homeIdSnapshot, regionIdSnapshot }) || snapshotFields.some(k => stored[k] !== row[k])) {
+      if (!stored || !same(stored, { homeIdSnapshot, regionIdSnapshot }) || snapshotFields.some(k => stored[k] !== row[k]) ||
+          (stored.recipientKey && (stored.recipientKey !== recipientKey || !isDeepStrictEqual(stored.birthdayHistory, birthdayHistory)))) {
         issues.push({ code: 'snapshot', recipientKey });
       }
     }
     resolved.set(recipientKey, { seniorId, recipientId: stored?.id });
   }
 
-  // Only an authoritative occasion-scoped key can identify an order. The current
-  // schema has none. Never infer one from a volunteer, a timestamp or a link set.
+  // Never infer a source key from a volunteer, a timestamp or a link set.
   const identified = index(db.orders, row => row.orderKey);
   if (db.orders.some(row => !row.orderKey)) issues.push({ code: 'unverified' });
   for (const order of orders) {
@@ -146,26 +155,37 @@ function compareDatabase({ recipients, orders }, db, counts, issues) {
     if (!userId) issues.push({ code: 'user', orderKey });
     if (!contact) issues.push({ code: 'contact', orderKey });
     else if (institute && !instituteId) issues.push({ code: 'institute', orderKey });
+    const { orderDate, createdAt, historicalInstituteName, historicalInstituteCategory } = order;
+    const birthdayHistory = { orderDate, ...(historicalInstituteName !== undefined && { historicalInstituteName }),
+      ...(historicalInstituteCategory !== undefined && { historicalInstituteCategory }) };
+    plan.orders.push({ orderKey, userId, volunteerId, contactId: contact?.id, instituteId, amount, status, source,
+      comment, createdAt, updatedAt: createdAt, birthdayHistory });
     const stored = identified.get(orderKey);
     if (identified.has(orderKey)) {
       counts.existingOrders++;
       if (!stored || !same(stored, { userId, volunteerId, contactId: contact?.id, instituteId, amount, status, source, comment }) ||
-          Date.parse(stored.createdAt) !== Date.parse(order.createdAt)) issues.push({ code: 'existingOrder', orderKey });
+          !isDeepStrictEqual(stored.birthdayHistory, birthdayHistory) ||
+          new Date(stored.createdAt).getTime() !== Date.parse(order.createdAt)) issues.push({ code: 'existingOrder', orderKey });
     }
     const links = stored && index(stored.links, row => row.recipientId);
     if (stored && stored.links.length !== order.recipients.length) issues.push({ code: 'existingLinks', orderKey });
-    for (const { recipientKey, homeName, recipientStatus } of order.recipients) {
+    for (const { recipientKey, homeName, recipientStatus, ...history } of order.recipients) {
       const homeId = homes.get(homeName)?.id;
+      const recipient = resolved.get(recipientKey);
+      const birthdayHistory = { homeName, ...history };
+      plan.links.push({ orderKey, recipientKey, seniorId: recipient?.seniorId, homeId, recipientStatus,
+        birthdayHistory, createdAt, updatedAt: createdAt });
       if (!homeId) issues.push({ code: 'home', orderKey, recipientKey });
       if (links) {
-        const recipient = resolved.get(recipientKey);
         const link = links.get(recipient?.recipientId);
-        if (!link || !same(link, { homeId, seniorId: recipient?.seniorId, recipientStatus })) {
+        if (!link || !same(link, { homeId, seniorId: recipient?.seniorId, recipientStatus }) ||
+            !isDeepStrictEqual(link.birthdayHistory, birthdayHistory)) {
           issues.push({ code: 'existingLinks', orderKey, recipientKey });
         }
       }
     }
   }
+  return plan;
 }
 
 export function reviewBirthdayFiles(text) {
@@ -176,10 +196,10 @@ export function reviewBirthdayFiles(text) {
   return { batch, issues, counts };
 }
 
-export async function reviewBirthdays(text, loadDatabase, offset = 0) {
+export async function planBirthdays(text, loadDatabase, offset = 0) {
   const { batch, issues, counts } = reviewBirthdayFiles(text);
   const databaseChecked = !issues.length;
-  if (databaseChecked) compareDatabase(batch, await loadDatabase(batch), counts, issues);
+  const plan = databaseChecked ? compareDatabase(batch, await loadDatabase(batch), counts, issues) : null;
   let classification = 'new';
   if (issues.length) classification = 'conflict';
   else if (counts.existingRecipients === counts.recipients && counts.existingOrders === counts.orders) classification = 'present';
@@ -187,6 +207,11 @@ export async function reviewBirthdays(text, loadDatabase, offset = 0) {
     classification = 'partial';
     issues.push({ code: 'partial' });
   }
-  return { classification, ready: classification === 'new', databaseChecked, counts,
-    issues: issues.slice(offset, offset + page), pagination: { offset, limit: page, total: issues.length } };
+  const ready = classification === 'new';
+  return { plan: ready ? plan : null, summary: { classification, ready, eligibleForConfirmation: ready, databaseChecked, counts,
+    issues: issues.slice(offset, offset + page), pagination: { offset, limit: page, total: issues.length } } };
+}
+
+export async function reviewBirthdays(text, loadDatabase, offset) {
+  return (await planBirthdays(text, loadDatabase, offset)).summary;
 }

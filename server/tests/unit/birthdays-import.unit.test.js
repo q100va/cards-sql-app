@@ -19,7 +19,8 @@ function fixture() {
     regions: [{ id: 3, name: 'North', shortName: 'N' }], seniors: [{ ...seniorKey, homeId: 1, id: 4, isRestricted: true }],
     contacts: [{ ...volunteerKey, id: 5, volunteerId: 6, contact: 'https://vk.ru/id123', isRestricted: true }],
     users: [{ id: 7, userName: 'coordinator', isRestricted: true }], institutes: [], recipients: [], orders: [] };
-  const storedRecipient = { ...recipient, id: 8, homeIdSnapshot: 2, regionIdSnapshot: 3, seniorId: 4 };
+  const storedRecipient = { ...recipient, id: 8, homeIdSnapshot: 2, regionIdSnapshot: 3, seniorId: 4,
+    birthdayHistory: { homeNameSnapshot: 'Past', regionNameSnapshot: 'North' } };
   const load = jest.fn(async () => db);
   return { input, order, recipient, storedRecipient, db, load, preview: () => reviewBirthdays(JSON.stringify(input), load) };
 }
@@ -123,7 +124,9 @@ test('only identified orders with matching links can be classified as already pr
   const { db, storedRecipient, preview, order } = fixture();
   db.recipients.push(storedRecipient);
   db.orders.push({ ...order, volunteerId: 6, userId: 7, contactId: 5, instituteId: null,
-    links: [{ recipientId: 8, seniorId: 4, homeId: 2, recipientStatus: link.PRESENT }] });
+    birthdayHistory: { orderDate: order.orderDate, historicalInstituteName: order.historicalInstituteName },
+    links: [{ recipientId: 8, seniorId: 4, homeId: 2, recipientStatus: link.PRESENT,
+      birthdayHistory: { homeName: 'Past', residenceException: order.recipients[0].residenceException } }] });
   expect(await preview()).toMatchObject({ ready: false, classification: 'present' });
   db.orders[0].links[0].homeId = 1;
   expect((await preview()).issues).toContainEqual({ code: 'existingLinks', orderKey: 'o1', recipientKey: 'r1' });
@@ -138,16 +141,15 @@ test('an empty existing occasion is new, and unkeyed orders block it using bound
     expect(sql).toMatch(/LIMIT 50001$/);
     expect(options.transaction).toBe(transaction);
     expect(options.logging).toBe(false);
-    if (sql.includes('FROM occasions')) return [{ id: 100 }];
+    if (sql.includes('FROM occasions')) return [{ id: 100, status: 2 }];
     if (sql.includes('FROM orders')) return hasOrders ? [{ unidentified: 1 }] : [];
     if (sql.includes('FROM "volunteer-contacts"')) return db.contacts;
     if (sql.includes('FROM "volunteer-institutes"')) return db.institutes;
     return db[/FROM (\w+)/.exec(sql)[1]];
   });
   jest.unstable_mockModule('../../database.js', () => ({ default: { query } }));
-  jest.unstable_mockModule('../../models/index.js', () => ({ Order: { getAttributes: () => ({}) } }));
-  const { previewBirthdaysImport } = await import('../../controllers/preview-birthdays-import.js');
-  const preview = () => previewBirthdaysImport(JSON.stringify(input), transaction, 0);
+  const { reviewBirthdayImport } = await import('../../controllers/preview-birthdays-import.js');
+  const preview = async () => (await reviewBirthdayImport(JSON.stringify(input), transaction, 1, 0)).summary;
   expect(await preview()).toMatchObject({ ready: true, classification: 'new' });
   expect(query).toHaveBeenCalledTimes(9);
   hasOrders = true;

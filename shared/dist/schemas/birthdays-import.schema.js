@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { OCCASION_STATUS, OCCASION_TYPE } from '../constants/occasions.js';
 import { ORDER_RECIPIENT_STATUS, ORDER_SOURCE, ORDER_STATUS } from '../constants/orders.js';
 import { contactType } from './common.schema.js';
+import { importConfirmationSchema } from './import.schema.js';
+import { birthdayResultSchema } from './birthdays-import-commit.schema.js';
 import { instituteCategorySchema } from './volunteer.schema.js';
 import { defaultSeniorsImportLimits, seniorsImportIssuePageSize, seniorsImportPreviewQuerySchema } from './seniors-import-preview.schema.js';
 export const birthdayLimits = { ...defaultSeniorsImportLimits, maxLinks: 50000, page: seniorsImportIssuePageSize };
@@ -62,6 +64,8 @@ const issue = z.strictObject({
 export const birthdayPreviewResponseSchema = z.strictObject({
     data: z.strictObject({
         ready: z.boolean(), classification: z.enum(['new', 'present', 'partial', 'conflict']),
+        eligibleForConfirmation: z.boolean(), confirmation: importConfirmationSchema.optional(),
+        completed: birthdayResultSchema.optional(),
         databaseChecked: z.boolean(),
         counts: z.strictObject({ recipients: count, orders: count, links: count, eligiblePluses: count,
             sources: z.record(z.string(), count), existingRecipients: count, existingOrders: count }),

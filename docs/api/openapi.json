@@ -677,6 +677,422 @@
         }
       }
     },
+    "/api/birthdays/import/commit": {
+      "post": {
+        "operationId": "postBirthdaysImportCommit",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Commit",
+        "description": "Requires BIRTHDAYS_IMPORT_ENABLED=true for new writes. Submit the unchanged preview envelope. Revalidates under locks and atomically saves the graph, source keys, audit summary and receipt. Exact same-actor replays return the prior receipt without writing. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "ADD_NEW_OCCASION",
+            "ADD_NEW_RECIPIENT",
+            "ADD_NEW_ORDER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          },
+          {
+            "in": "header",
+            "name": "Import-Confirmation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Required for a new import."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/birthdays-import.birthdayPackageSchema.input"
+              }
+            }
+          },
+          "x-max-upload-bytes": 10485760,
+          "x-max-json-depth": 16,
+          "x-max-links": 50000
+        },
+        "responses": {
+          "200": {
+            "description": "Previously committed historical birthday receipt and counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/birthdays-import-commit.birthdayCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "New historical birthday receipt and persisted counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/birthdays-import-commit.birthdayCommitResponseSchema.output"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "replayed": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_CONFIRMATION",
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_UPLOAD",
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.DISABLED",
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicting state prevents this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.ALREADY_IMPORTED",
+              "ERRORS.BIRTHDAYS_IMPORT.BUSY",
+              "ERRORS.BIRTHDAYS_IMPORT.CONFIRMATION_EXPIRED",
+              "ERRORS.BIRTHDAYS_IMPORT.IDEMPOTENCY_CONFLICT",
+              "ERRORS.BIRTHDAYS_IMPORT.STALE_PREVIEW"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.COMMIT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT",
+              "ERRORS.BIRTHDAYS_IMPORT.OUTCOME_UNCERTAIN",
+              "ERRORS.BIRTHDAYS_IMPORT.RECEIPT_NOT_VERIFIED",
+              "ERRORS.BIRTHDAYS_IMPORT.TIMED_OUT"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/birthdays/import/preview": {
       "post": {
         "operationId": "postBirthdaysImportPreview",
@@ -684,7 +1100,7 @@
           "Data Import"
         ],
         "summary": "Preview",
-        "description": "Read-only historical birthday preview. Requires BIRTHDAYS_IMPORT_ENABLED=true. Submit both JSON documents together. Existing orders without an authoritative source key block readiness. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "description": "Read-only historical birthday preview. Requires BIRTHDAYS_IMPORT_ENABLED=true. Submit both JSON documents together. A ready package gets a 15-minute confirmation bound to its exact bytes, actor, environment and resolved plan. An identical completed upload can recover the original actor’s receipt. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
         "security": [
           {
             "bearerAuth": []
@@ -993,7 +1409,272 @@
               }
             },
             "x-error-codes": [
-              "ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT"
+              "ERRORS.BIRTHDAYS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT",
+              "ERRORS.BIRTHDAYS_IMPORT.RECEIPT_NOT_VERIFIED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/birthdays/import/receipt": {
+      "post": {
+        "operationId": "postBirthdaysImportReceipt",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Receipt",
+        "description": "Empty body. Looks up the current administrator’s receipt by key even while imports are disabled. Retain the deployment ID. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "ADD_NEW_OCCASION",
+            "ADD_NEW_RECIPIENT",
+            "ADD_NEW_ORDER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            },
+            "description": "Opaque case-sensitive key scoped to the submitting actor and entity. Send it only in this header."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/birthdays-import-commit.birthdayReceiptResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_IDEMPOTENCY_KEY",
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_UPLOAD"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The requested record or resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.RECEIPT_NOT_FOUND"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.RECEIPT_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.CONFIRMATION_UNAVAILABLE",
+              "ERRORS.BIRTHDAYS_IMPORT.RECEIPT_NOT_VERIFIED"
             ],
             "headers": {
               "X-Request-Id": {
@@ -26716,6 +27397,74 @@
                             },
                             "entityType": {
                               "type": "string",
+                              "const": "birthdays"
+                            },
+                            "counts": {
+                              "type": "object",
+                              "properties": {
+                                "recipients": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "orders": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "links": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "eligiblePluses": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "recipients",
+                                "orders",
+                                "links",
+                                "eligiblePluses"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "event",
+                            "outcome",
+                            "recordCount",
+                            "policyVersion",
+                            "entityType",
+                            "counts"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "event": {
+                              "type": "string",
+                              "const": "import_completed"
+                            },
+                            "outcome": {
+                              "type": "string",
+                              "const": "committed"
+                            },
+                            "recordCount": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "policyVersion": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "entityType": {
+                              "type": "string",
                               "const": "volunteers"
                             },
                             "counts": {
@@ -27240,6 +27989,220 @@
           "roleName",
           "roleId",
           "mustChangePassword"
+        ],
+        "additionalProperties": false
+      },
+      "birthdays-import-commit.birthdayCommitResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "birthdays"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "recipients": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "orders": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "links": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "eligiblePluses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "recipients",
+                  "orders",
+                  "links",
+                  "eligiblePluses"
+                ],
+                "additionalProperties": false
+              },
+              "replayed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "receipt",
+              "counts",
+              "replayed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "birthdays-import-commit.birthdayReceiptResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "const": "birthdays"
+                  },
+                  "actorUserId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "completedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  "policyVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "recordCount": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "const": "committed"
+                  },
+                  "correlationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "entityType",
+                  "actorUserId",
+                  "completedAt",
+                  "policyVersion",
+                  "recordCount",
+                  "outcome",
+                  "correlationId"
+                ],
+                "additionalProperties": false
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "recipients": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "orders": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "links": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "eligiblePluses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "recipients",
+                  "orders",
+                  "links",
+                  "eligiblePluses"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "receipt",
+              "counts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
         ],
         "additionalProperties": false
       },
@@ -28143,6 +29106,126 @@
                   "conflict"
                 ]
               },
+              "eligibleForConfirmation": {
+                "type": "boolean"
+              },
+              "confirmation": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^cards-import-v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$",
+                    "readOnly": true
+                  },
+                  "expiresAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "token",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              "completed": {
+                "type": "object",
+                "properties": {
+                  "receipt": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                      },
+                      "entityType": {
+                        "type": "string",
+                        "const": "birthdays"
+                      },
+                      "actorUserId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "completedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                      },
+                      "policyVersion": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "recordCount": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "const": "committed"
+                      },
+                      "correlationId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "entityType",
+                      "actorUserId",
+                      "completedAt",
+                      "policyVersion",
+                      "recordCount",
+                      "outcome",
+                      "correlationId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "counts": {
+                    "type": "object",
+                    "properties": {
+                      "recipients": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "orders": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "links": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "eligiblePluses": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "recipients",
+                      "orders",
+                      "links",
+                      "eligiblePluses"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "receipt",
+                  "counts"
+                ],
+                "additionalProperties": false
+              },
               "databaseChecked": {
                 "type": "boolean"
               },
@@ -28291,6 +29374,7 @@
             "required": [
               "ready",
               "classification",
+              "eligibleForConfirmation",
               "databaseChecked",
               "counts",
               "issues",

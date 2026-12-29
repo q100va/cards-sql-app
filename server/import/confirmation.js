@@ -4,7 +4,8 @@ import CustomError from '../shared/customError.js';
 const format = 'cards-import-v1';
 const lifetimeMs = 15 * 60 * 1000;
 const tokenPattern = /^cards-import-v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/;
-const confirmationPrefixes = { users: 'USERS_IMPORT', homes: 'HOMES_IMPORT', seniors: 'SENIORS_IMPORT', volunteers: 'VOLUNTEERS_IMPORT' };
+const confirmationPrefixes = { users: 'USERS_IMPORT', homes: 'HOMES_IMPORT', seniors: 'SENIORS_IMPORT',
+  volunteers: 'VOLUNTEERS_IMPORT', birthdays: 'BIRTHDAYS_IMPORT' };
 
 export function digest(value) {
   return createHash('sha256').update(value).digest('hex');
@@ -32,8 +33,9 @@ export function confirmationContext(database, entity = 'users') {
   const errorCode = `ERRORS.${prefix}.CONFIRMATION_UNAVAILABLE`;
   const otherSecrets = [process.env.PASSWORD_PEPPER, process.env.JWT_ACCESS_SECRET, process.env.JWT_REFRESH_SECRET,
     ...(entity !== 'users' ? [process.env.USERS_IMPORT_CONFIRMATION_KEY] : []),
-    ...(['seniors', 'volunteers'].includes(entity) ? [process.env.HOMES_IMPORT_CONFIRMATION_KEY] : []),
-    ...(entity === 'volunteers' ? [process.env.SENIORS_IMPORT_CONFIRMATION_KEY] : [])];
+    ...(['seniors', 'volunteers', 'birthdays'].includes(entity) ? [process.env.HOMES_IMPORT_CONFIRMATION_KEY] : []),
+    ...(['volunteers', 'birthdays'].includes(entity) ? [process.env.SENIORS_IMPORT_CONFIRMATION_KEY] : []),
+    ...(entity === 'birthdays' ? [process.env.VOLUNTEERS_IMPORT_CONFIRMATION_KEY] : [])];
   if (!/^[A-Za-z0-9_-]{43}$/.test(secret ?? '') ||
       otherSecrets.includes(secret) ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(deploymentId ?? '')) {

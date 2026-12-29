@@ -170,6 +170,9 @@
                 @case ('seniors') {
                   {{ 'AUDIT.IMPORT.SENIORS' | translate: { count, mappings: completion.counts.mappings | number:'1.0-0':lang } }}
                 }
+                @case ('birthdays') {
+                  {{ 'AUDIT.IMPORT.BIRTHDAYS' | translate: { count, orders: completion.counts.orders | number:'1.0-0':lang } }}
+                }
                 @case ('volunteers') {
                   {{ 'AUDIT.IMPORT.VOLUNTEERS' | translate: { count, contacts: completion.counts.contacts | number:'1.0-0':lang } }}
                 }

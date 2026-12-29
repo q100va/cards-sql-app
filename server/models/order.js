@@ -14,6 +14,8 @@ export default function OrderModel(sequelize) {
         allowNull: false,
         primaryKey: true,
       },
+      orderKey: { type: DataTypes.STRING(80), allowNull: true },
+      birthdayHistory: { type: DataTypes.JSONB, allowNull: true },
       occasionId: {
         type: DataTypes.INTEGER,
         allowNull: false,
@@ -64,6 +66,8 @@ export default function OrderModel(sequelize) {
       sequelize,
       modelName: 'order',
       tableName: 'orders',
+      defaultScope: { attributes: { exclude: ['orderKey', 'birthdayHistory'] } },
+      indexes: [{ name: 'uq_birthday_order_key', unique: true, fields: ['occasionId', 'orderKey'] }],
       underscored: false,
       timestamps: true,
     }

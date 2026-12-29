@@ -1,8 +1,8 @@
 import { QueryTypes } from 'sequelize';
 import sequelize from '../database.js';
-import { Order } from '../models/index.js';
 import CustomError from '../shared/customError.js';
-import { reviewBirthdays } from '../import/review-birthdays.js';
+import { planBirthdays } from '../import/review-birthdays.js';
+import { digest } from '../import/confirmation.js';
 
 // Bind all private values. Read the entire proposal from one read-only snapshot.
 async function loadDatabase({ occasion, recipients, orders }, transaction) {
@@ -41,29 +41,26 @@ async function loadDatabase({ occasion, recipients, orders }, transaction) {
     WHERE "instituteName" = ANY($names::text[])`,
     { names: [...new Set(orders.flatMap(o => o.instituteKey ? [o.instituteKey.instituteName] : []))] });
   const db = { homes, regions, seniors, users, contacts, institutes, recipients: [], orders: [] };
-  const [current] = await select('SELECT id FROM occasions WHERE type = $type AND year = $year AND month = $month', occasion);
+  const [current] = await select('SELECT id, status, amount, "updatedAt" FROM occasions WHERE type = $type AND year = $year AND month = $month', occasion);
   if (!current) return db;
+  db.current = current;
   const scope = { occasion: current.id };
-  db.recipients = await select('SELECT * FROM recipients WHERE "occasionId" = $occasion AND "seniorId" = ANY($ids::int[])',
-    { ...scope, ids: seniors.map(s => s.id) });
-  // No birthday receipt or source key exists on today's Order model. A single
-  // unidentifiable order is enough to prevent certifying this package as new.
-  if (!Order.getAttributes().orderKey) {
-    db.orders = await select('SELECT 1 AS unidentified WHERE EXISTS (SELECT 1 FROM orders WHERE "occasionId" = $occasion)', scope);
-    return db;
-  }
+  db.recipients = await select('SELECT * FROM recipients WHERE "occasionId" = $occasion AND ("seniorId" = ANY($ids::int[]) OR "recipientKey" = ANY($keys::text[]))',
+    { ...scope, ids: seniors.map(s => s.id), keys: recipients.map(r => r.recipientKey) });
   db.orders = await select('SELECT * FROM orders WHERE "occasionId" = $occasion', scope);
+  if (!db.orders.some(order => order.orderKey)) return db;
   const byId = new Map();
   for (const order of db.orders) {
     order.links = [];
     byId.set(order.id, order);
   }
-  const links = await select('SELECT "orderId", "recipientId", "homeId", "seniorId", "recipientStatus" FROM "order-recipients" WHERE "orderId" = ANY($ids::int[])',
+  const links = await select('SELECT "orderId", "recipientId", "homeId", "seniorId", "recipientStatus", "birthdayHistory" FROM "order-recipients" WHERE "orderId" = ANY($ids::int[])',
     { ids: [...byId.keys()] });
   for (const link of links) byId.get(link.orderId).links.push(link);
   return db;
 }
 
-export function previewBirthdaysImport(text, transaction, offset) {
-  return reviewBirthdays(text, batch => loadDatabase(batch, transaction), offset);
+export async function reviewBirthdayImport(text, transaction, roleId, offset) {
+  const { plan, summary } = await planBirthdays(text, batch => loadDatabase(batch, transaction), offset);
+  return { plan, summary, reviewedState: plan && digest(JSON.stringify([roleId, plan])) };
 }
