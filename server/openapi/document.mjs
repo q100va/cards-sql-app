@@ -16,7 +16,7 @@ const errorEnvelope = object({ code: string, data: { description: 'Application-s
 const privateErrorEnvelope = object({ ...errorEnvelope.properties, data: nil }, ['code', 'data']);
 const register = name => ({ $ref: `#/components/schemas/${name}` });
 const media = (schema, description) => ({ description, content: { 'application/json': { schema } } });
-const importGroups = new Set(['import', 'homes-import', 'seniors-import', 'volunteers-import']);
+const importGroups = new Set(['import', 'homes-import', 'seniors-import', 'volunteers-import', 'birthdays-import']);
 const correlationParameters = Object.fromEntries(['X-Request-Id', 'X-Correlation-Id'].map(name => [name, {
   name, in: 'header', description: 'Optional upstream correlation identifier. The server assigns one if none is valid.',
   schema: { type: 'string', minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._-]+$' },

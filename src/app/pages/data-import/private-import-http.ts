@@ -7,7 +7,7 @@ import type { ImportEntity } from './pending-import';
 type ImportAction = 'preview' | 'commit' | 'receipt';
 export type ImportErrors = Record<string, { status: number; message: string; refresh?: boolean; uncertain?: boolean }>;
 
-export function catalogueImportErrors(namespace: 'HOMES_IMPORT' | 'SENIORS_IMPORT' | 'VOLUNTEERS_IMPORT'): ImportErrors {
+export function catalogueImportErrors(namespace: 'HOMES_IMPORT' | 'SENIORS_IMPORT' | 'VOLUNTEERS_IMPORT' | 'BIRTHDAYS_IMPORT'): ImportErrors {
   const prefix = `ERRORS.${namespace}.`;
   return {
     [prefix + 'DISABLED']: { status: 403, message: 'DISABLED', refresh: true },
@@ -34,7 +34,7 @@ export class ImportRequestFailure {
   constructor(readonly messageKey: string, readonly uncertain = false, readonly refresh = false) {}
 }
 
-export function privateImportPost<T>(http: HttpClient, entity: ImportEntity, action: ImportAction, body: File | null,
+export function privateImportPost<T>(http: HttpClient, entity: ImportEntity | 'birthdays', action: ImportAction, body: File | null,
   headers: Record<string, string>, schema: z.ZodType<{ data: T }>, errors: ImportErrors,
   acceptsStatus: (status: number, data: T) => boolean = status => status === 200,
   params?: Record<string, number>,

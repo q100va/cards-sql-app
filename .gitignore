@@ -80,6 +80,8 @@ houses_12_3_2026.json
 houses_contacts_iof.json
 houses_contacts_iof(*).json
 /private-imports/
+recipients_birthday_*.json
+orders_birthday_*.json
 
 # xlsx file
 /public/archive

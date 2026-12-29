@@ -677,6 +677,342 @@
         }
       }
     },
+    "/api/birthdays/import/preview": {
+      "post": {
+        "operationId": "postBirthdaysImportPreview",
+        "tags": [
+          "Data Import"
+        ],
+        "summary": "Preview",
+        "description": "Read-only historical birthday preview. Requires BIRTHDAYS_IMPORT_ENABLED=true. Submit both JSON documents together. Existing orders without an authoritative source key block readiness. Requires a current bearer token, an unrestricted account and completion of mandatory password replacement. Requires live verified canonical Administrator identity as well as the applicable grants.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-permissions": {
+          "mode": "all",
+          "codes": [
+            "ADD_NEW_OCCASION",
+            "ADD_NEW_RECIPIENT",
+            "ADD_NEW_ORDER"
+          ]
+        },
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Content-Encoding",
+            "required": false,
+            "schema": {
+              "const": "identity"
+            },
+            "description": "The default is identity. Compressed uploads are rejected."
+          },
+          {
+            "name": "issueOffset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9]\\d{0,8})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/birthdays-import.birthdayPackageSchema.input"
+              }
+            }
+          },
+          "x-max-upload-bytes": 10485760,
+          "x-max-json-depth": 16,
+          "x-max-links": 50000
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/birthdays-import.birthdayPreviewResponseSchema.output"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request or invalid supplied value.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_UPLOAD",
+              "ERRORS.BIRTHDAYS_IMPORT.INVALID_UTF8"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or ineligible session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.UNAUTHORIZED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The actor lacks permission, is ineligible for the operation or must replace their password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.DISABLED",
+              "ERRORS.FORBIDDEN",
+              "ERRORS.PASSWORD_CHANGE_REQUIRED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request exceeds the applicable size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IMPORT.FILE_TOO_LARGE"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type or content encoding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.UNSUPPORTED_MEDIA"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation or a business rule rejected the input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.VALIDATION"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The applicable request or workload limit was reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.TOO_MANY_ATTEMPTS"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the applicable rate limit resets, when supplied.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server could not complete the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.PREVIEW_FAILED"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The operation is unavailable or the commit outcome is uncertain.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "description": "The response is not cacheable.",
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/client-logs": {
       "post": {
         "operationId": "postClientLogs",
@@ -26905,6 +27241,1077 @@
           "roleId",
           "mustChangePassword"
         ],
+        "additionalProperties": false
+      },
+      "birthdays-import.birthdayPackageSchema.input": {
+        "type": "object",
+        "properties": {
+          "recipientsFile": {
+            "type": "object",
+            "properties": {
+              "occasion": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "number",
+                    "const": 1
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 2022,
+                    "maximum": 9007199254740991
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "status": {
+                    "type": "number",
+                    "enum": [
+                      1,
+                      2
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "year",
+                  "month",
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              "recipients": {
+                "minItems": 1,
+                "maxItems": 5000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "recipientKey": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_.:-]{1,80}$"
+                    },
+                    "seniorKey": {
+                      "type": "object",
+                      "properties": {
+                        "firstName": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\0]*$"
+                            },
+                            {
+                              "pattern": "\\S"
+                            }
+                          ]
+                        },
+                        "lastName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 255,
+                              "allOf": [
+                                {
+                                  "pattern": "^[^\\0]*$"
+                                },
+                                {
+                                  "pattern": "\\S"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "patronymic": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 255,
+                              "allOf": [
+                                {
+                                  "pattern": "^[^\\0]*$"
+                                },
+                                {
+                                  "pattern": "\\S"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "homeName": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\0]*$"
+                            },
+                            {
+                              "pattern": "\\S"
+                            }
+                          ]
+                        },
+                        "birthDate": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        }
+                      },
+                      "required": [
+                        "firstName",
+                        "lastName",
+                        "patronymic",
+                        "homeName",
+                        "birthDate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fullNameSnapshot": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "pattern": "\\S"
+                        }
+                      ]
+                    },
+                    "daySnapshot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monthSnapshot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "yearSnapshot": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "regionNameSnapshot": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "pattern": "\\S"
+                        }
+                      ]
+                    },
+                    "homeNameSnapshot": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "pattern": "\\S"
+                        }
+                      ]
+                    },
+                    "addressSnapshot": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "pattern": "\\S"
+                        }
+                      ]
+                    },
+                    "category": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "pattern": "\\S"
+                        }
+                      ]
+                    },
+                    "specialComment": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "pattern": "^[^\\0]*$"
+                    },
+                    "acceptableForSchool": {
+                      "type": "boolean"
+                    },
+                    "plusAmount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "isAbsent": {
+                      "type": "boolean"
+                    },
+                    "historicalDetails": {
+                      "type": "object",
+                      "properties": {
+                        "region": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\0]*$"
+                            },
+                            {
+                              "pattern": "\\S"
+                            }
+                          ]
+                        },
+                        "homeName": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\0]*$"
+                            },
+                            {
+                              "pattern": "\\S"
+                            }
+                          ]
+                        },
+                        "gender": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\0]*$"
+                            },
+                            {
+                              "pattern": "\\S"
+                            }
+                          ]
+                        },
+                        "noAddress": {
+                          "type": "boolean"
+                        },
+                        "personalNoAddress": {
+                          "type": "boolean"
+                        },
+                        "isReleased": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "region",
+                        "homeName",
+                        "gender",
+                        "noAddress",
+                        "personalNoAddress",
+                        "isReleased"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "recipientKey",
+                    "seniorKey",
+                    "fullNameSnapshot",
+                    "daySnapshot",
+                    "monthSnapshot",
+                    "yearSnapshot",
+                    "regionNameSnapshot",
+                    "homeNameSnapshot",
+                    "addressSnapshot",
+                    "category",
+                    "specialComment",
+                    "acceptableForSchool",
+                    "plusAmount",
+                    "isAbsent"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "occasion",
+              "recipients"
+            ],
+            "additionalProperties": false
+          },
+          "ordersFile": {
+            "type": "object",
+            "properties": {
+              "occasion": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "number",
+                    "const": 1
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 2022,
+                    "maximum": 9007199254740991
+                  },
+                  "month": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12
+                  },
+                  "status": {
+                    "type": "number",
+                    "enum": [
+                      1,
+                      2
+                    ]
+                  }
+                },
+                "required": [
+                  "type",
+                  "year",
+                  "month",
+                  "status"
+                ],
+                "additionalProperties": false
+              },
+              "orders": {
+                "minItems": 1,
+                "maxItems": 5000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "orderKey": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_.:-]{1,80}$"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "orderDate": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "pattern": "\\S"
+                        }
+                      ]
+                    },
+                    "userName": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "allOf": [
+                        {
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "pattern": "\\S"
+                        }
+                      ]
+                    },
+                    "volunteerKey": {
+                      "type": "object",
+                      "properties": {
+                        "firstName": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\0]*$"
+                            },
+                            {
+                              "pattern": "\\S"
+                            }
+                          ]
+                        },
+                        "lastName": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 255,
+                              "allOf": [
+                                {
+                                  "pattern": "^[^\\0]*$"
+                                },
+                                {
+                                  "pattern": "\\S"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "patronymic": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 255,
+                              "allOf": [
+                                {
+                                  "pattern": "^[^\\0]*$"
+                                },
+                                {
+                                  "pattern": "\\S"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "contactType": {
+                          "type": "string",
+                          "enum": [
+                            "email",
+                            "phoneNumber",
+                            "whatsApp",
+                            "telegram",
+                            "telegramNickname",
+                            "telegramId",
+                            "telegramPhoneNumber",
+                            "vKontakte",
+                            "instagram",
+                            "facebook",
+                            "website",
+                            "otherContact"
+                          ]
+                        },
+                        "contact": {
+                          "type": "string",
+                          "maxLength": 255,
+                          "allOf": [
+                            {
+                              "pattern": "^[^\\0]*$"
+                            },
+                            {
+                              "pattern": "\\S"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "firstName",
+                        "lastName",
+                        "patronymic",
+                        "contactType",
+                        "contact"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "instituteKey": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "instituteName": {
+                              "type": "string",
+                              "maxLength": 255,
+                              "allOf": [
+                                {
+                                  "pattern": "^[^\\0]*$"
+                                },
+                                {
+                                  "pattern": "\\S"
+                                }
+                              ]
+                            },
+                            "category": {
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "const": 1
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 2
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 3
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 4
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 5
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 6
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 7
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 8
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 9
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 10
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 11
+                                },
+                                {
+                                  "type": "number",
+                                  "const": 12
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "instituteName",
+                            "category"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "historicalInstituteName": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "pattern": "^[^\\0]*$"
+                    },
+                    "historicalInstituteCategory": {
+                      "type": "string",
+                      "maxLength": 255,
+                      "pattern": "^[^\\0]*$"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "type": "number",
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        4
+                      ]
+                    },
+                    "source": {
+                      "type": "number",
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5,
+                        6,
+                        7,
+                        8
+                      ]
+                    },
+                    "comment": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 500,
+                          "pattern": "^[^\\0]*$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recipients": {
+                      "minItems": 1,
+                      "maxItems": 5000,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "recipientKey": {
+                            "type": "string",
+                            "pattern": "^[a-zA-Z0-9_.:-]{1,80}$"
+                          },
+                          "homeName": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "allOf": [
+                              {
+                                "pattern": "^[^\\0]*$"
+                              },
+                              {
+                                "pattern": "\\S"
+                              }
+                            ]
+                          },
+                          "recipientStatus": {
+                            "type": "number",
+                            "enum": [
+                              1,
+                              2,
+                              3
+                            ]
+                          },
+                          "historicalSnapshot": {
+                            "type": "object",
+                            "properties": {
+                              "region": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "homeName": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "gender": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "noAddress": {
+                                "type": "boolean"
+                              },
+                              "personalNoAddress": {
+                                "type": "boolean"
+                              },
+                              "isReleased": {
+                                "type": "boolean"
+                              },
+                              "address": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "fullName": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "birthDate": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "category": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "specialComment": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "pattern": "^[^\\0]*$"
+                              }
+                            },
+                            "required": [
+                              "region",
+                              "homeName",
+                              "gender",
+                              "noAddress",
+                              "personalNoAddress",
+                              "isReleased",
+                              "address",
+                              "fullName",
+                              "birthDate",
+                              "category",
+                              "specialComment"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "residenceException": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "maxLength": 255,
+                                "allOf": [
+                                  {
+                                    "pattern": "^[^\\0]*$"
+                                  },
+                                  {
+                                    "pattern": "\\S"
+                                  }
+                                ]
+                              },
+                              "approved": {
+                                "type": "boolean",
+                                "const": true
+                              },
+                              "orderDate": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "periodStart": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "periodEnd": {
+                                "type": "string",
+                                "format": "date",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                              },
+                              "verifiedStay": {
+                                "type": "object",
+                                "properties": {
+                                  "dateOfStart": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "dateOfExit": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "dateOfStart",
+                                  "dateOfExit"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "approved"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "recipientKey",
+                          "homeName",
+                          "recipientStatus"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "orderKey",
+                    "createdAt",
+                    "orderDate",
+                    "userName",
+                    "volunteerKey",
+                    "instituteKey",
+                    "amount",
+                    "status",
+                    "source",
+                    "comment",
+                    "recipients"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "occasion",
+              "orders"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "recipientsFile",
+          "ordersFile"
+        ],
+        "additionalProperties": false
+      },
+      "birthdays-import.birthdayPreviewResponseSchema.output": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "ready": {
+                "type": "boolean"
+              },
+              "classification": {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "present",
+                  "partial",
+                  "conflict"
+                ]
+              },
+              "databaseChecked": {
+                "type": "boolean"
+              },
+              "counts": {
+                "type": "object",
+                "properties": {
+                  "recipients": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "orders": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "links": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "eligiblePluses": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "sources": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "existingRecipients": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "existingOrders": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "recipients",
+                  "orders",
+                  "links",
+                  "eligiblePluses",
+                  "sources",
+                  "existingRecipients",
+                  "existingOrders"
+                ],
+                "additionalProperties": false
+              },
+              "issues": {
+                "maxItems": 25,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "invalid",
+                        "limit",
+                        "occasion",
+                        "duplicate",
+                        "dangling",
+                        "repeated",
+                        "amount",
+                        "plus",
+                        "home",
+                        "region",
+                        "senior",
+                        "sameSenior",
+                        "contact",
+                        "user",
+                        "institute",
+                        "snapshot",
+                        "partial",
+                        "unverified",
+                        "existingOrder",
+                        "existingLinks"
+                      ]
+                    },
+                    "orderKey": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_.:-]{1,80}$"
+                    },
+                    "recipientKey": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_.:-]{1,80}$"
+                    },
+                    "field": {
+                      "type": "string"
+                    },
+                    "stored": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "calculated": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "offset",
+                  "limit",
+                  "total"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "ready",
+              "classification",
+              "databaseChecked",
+              "counts",
+              "issues",
+              "pagination"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "birthdays-import.birthdayQuerySchema.input": {
+        "type": "object",
+        "properties": {
+          "issueOffset": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,8})$"
+          }
+        },
         "additionalProperties": false
       },
       "client-log.clientLogBatchSchema.input": {

@@ -1,0 +1,54 @@
+@if (!actor()) {
+  <p role="alert">{{ labels + 'ACCESS' | translate }}</p>
+} @else {
+  <mat-card appearance="outlined" class="import-card">
+    <mat-card-content>
+      <h2>{{ labels + 'TITLE' | translate }}</h2>
+      <p>{{ labels + 'INTRO' | translate }}</p>
+      @for (kind of kinds; track kind) {
+        <fieldset>
+          <legend>{{ labels + 'COUNTS.' + kind | translate }}</legend>
+          <app-import-file [file]="files[kind]()" [disabled]="busy()" [fileLimitLabel]="labels + 'LIMIT'"
+            [limitId]="'limit-' + kind" (selection)="select(kind, $event)" />
+        </fieldset>
+      }
+      <div class="actions">
+        <button mat-flat-button type="button" data-cy="birthdays-preview" (click)="preview()"
+          [disabled]="busy() || !files.recipients() || !files.orders()">
+          {{ labels + (busy() ? 'PENDING' : 'PREVIEW') | translate }}
+        </button>
+      </div>
+      @if (error()) { <p role="alert">{{ error() | translate }}</p> }
+    </mat-card-content>
+  </mat-card>
+  @if (result(); as data) {
+    <mat-card appearance="outlined" class="import-card">
+      <mat-card-content>
+        <h2 role="status">{{ labels + (data.ready ? 'READY' : 'BLOCKED') | translate }}</h2>
+        <p>{{ labels + data.classification | translate }}</p>
+        @if (!data.databaseChecked) { <p>{{ labels + 'NOT_CHECKED' | translate }}</p> }
+        <app-import-counts [counts]="totals()" [labelPrefix]="labels + 'COUNTS'" />
+        <h3>{{ labels + 'SOURCES' | translate }}</h3>
+        <dl class="receipt">
+          @for (source of sources; track source.id) {
+            <div><dt>{{ source.id }} · {{ source.optionKey | translate }}</dt><dd>{{ data.counts.sources[source.id] }}</dd></div>
+          }
+        </dl>
+        @if (data.pagination.total) {
+          <h3 id="birthday-issues">{{ labels + 'ISSUES' | translate }} ({{ data.pagination.total }})</h3>
+          <ul>
+            @for (issue of data.issues; track $index) {
+              <li>
+                <code>{{ issue.orderKey }} {{ issue.recipientKey }} {{ issue.field }}</code>
+                {{ labels + 'ERRORS.' + issue.code | translate }}
+                @if (issue.stored !== undefined) { {{ labels + 'COMPARE' | translate : issue }} }
+              </li>
+            }
+          </ul>
+          <app-import-pages [page]="data.pagination" labelledBy="birthday-issues" section="birthdays"
+            (offsetChange)="preview($event)" />
+        }
+      </mat-card-content>
+    </mat-card>
+  }
+}

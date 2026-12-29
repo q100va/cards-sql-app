@@ -8,10 +8,10 @@ import { TranslatePipe } from '@ngx-translate/core';
   imports: [DecimalPipe, MatButtonModule, TranslatePipe],
   template: `
     <input #picker type="file" accept=".json,application/json" hidden [disabled]="disabled()" (change)="select($event)">
-    <button mat-stroked-button type="button" aria-describedby="import-file-limit" [disabled]="disabled()" (click)="picker.click()">
+    <button mat-stroked-button type="button" [attr.aria-describedby]="limitId()" [disabled]="disabled()" (click)="picker.click()">
       {{ 'DATA_IMPORT.SELECT_FILE' | translate }}
     </button>
-    <p id="import-file-limit">{{ fileLimitLabel() | translate }}</p>
+    <p [id]="limitId()">{{ fileLimitLabel() | translate }}</p>
     @if (file(); as selected) {
       <div class="selection">
         <p><strong>{{ selected.name }}</strong> <span>{{ 'DATA_IMPORT.FILE_BYTES' | translate : { size: (selected.size | number) } }}</span></p>
@@ -30,6 +30,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 export class ImportFileComponent {
   readonly file = input.required<File | null>();
   readonly disabled = input(false);
+  readonly limitId = input('import-file-limit');
   readonly fileLimitLabel = input('DATA_IMPORT.FILE_LIMIT');
   readonly selection = output<File | null>();
 

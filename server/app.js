@@ -9,7 +9,7 @@ import sequelize from './database.js';
 import { syncUsersWithCredentialState } from './migrations/sync-users.mjs';
 import logger from './logging/logger.js';
 import {
-  isPrivateImportRequest, HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH,
+  isPrivateImportRequest, BIRTHDAYS_IMPORT_PREVIEW_PATH, HOMES_IMPORT_PREVIEW_PATH, HOMES_IMPORT_COMMIT_PATH, HOMES_IMPORT_RECEIPT_PATH,
   SENIORS_IMPORT_PREVIEW_PATH, SENIORS_IMPORT_COMMIT_PATH, SENIORS_IMPORT_RECEIPT_PATH,
   USERS_IMPORT_COMMIT_PATH, USERS_IMPORT_PREVIEW_PATH, USERS_IMPORT_RECEIPT_PATH, VOLUNTEERS_API_PATH,
   VOLUNTEERS_IMPORT_COMMIT_PATH, VOLUNTEERS_IMPORT_PREVIEW_PATH, VOLUNTEERS_IMPORT_RECEIPT_PATH,
@@ -33,6 +33,7 @@ import UsersApi from './routes/users-api.js';
 import { commitUsersImportRoute, previewUsersImportRoute, receiptUsersImportRoute } from './routes/users-import-preview-api.js';
 import { commitHomesImportRoute, previewHomesImportRoute, receiptHomesImportRoute } from './routes/homes-import-api.js';
 import { commitSeniorsImportRoute, previewSeniorsImportRoute, receiptSeniorsImportRoute } from './routes/seniors-import-api.js';
+import { previewBirthdaysImportRoute } from './routes/birthdays-import-api.js';
 import { commitVolunteersImportRoute, previewVolunteersImportRoute, receiptVolunteersImportRoute } from './routes/volunteers-import-api.js';
 import HomesApi from './routes/homes-api.js';
 import SeniorsApi from './routes/seniors-api.js';
@@ -125,6 +126,7 @@ app.post(HOMES_IMPORT_RECEIPT_PATH, receiptHomesImportRoute);
 app.post(SENIORS_IMPORT_PREVIEW_PATH, previewSeniorsImportRoute);
 app.post(SENIORS_IMPORT_COMMIT_PATH, commitSeniorsImportRoute);
 app.post(SENIORS_IMPORT_RECEIPT_PATH, receiptSeniorsImportRoute);
+app.post(BIRTHDAYS_IMPORT_PREVIEW_PATH, previewBirthdaysImportRoute);
 app.post(VOLUNTEERS_IMPORT_PREVIEW_PATH, previewVolunteersImportRoute);
 app.post(VOLUNTEERS_IMPORT_COMMIT_PATH, commitVolunteersImportRoute);
 app.post(VOLUNTEERS_IMPORT_RECEIPT_PATH, receiptVolunteersImportRoute);

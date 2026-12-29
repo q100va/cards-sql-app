@@ -4,7 +4,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { Routes } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { TranslatePipe } from '@ngx-translate/core';
-import { canImportHomes, canImportSeniors, canImportUsers, canImportVolunteers } from '../../guards/import-permissions';
+import { canImportHomes, canImportSeniors, canImportUsers, canImportVolunteers, canPreviewBirthdays } from '../../guards/import-permissions';
 import { permissionGuard } from '../../guards/route-perms.guard';
 import { AuthService } from '../../services/auth.service';
 
@@ -33,6 +33,11 @@ import { AuthService } from '../../services/auth.service';
           {{ 'DATA_IMPORT.VOLUNTEERS' | translate }}
         </a>
       }
+      @if (showBirthdays()) {
+        <a mat-button routerLink="birthdays" routerLinkActive="active" ariaCurrentWhenActive="page">
+          {{ 'DATA_IMPORT.BIRTHDAYS.TITLE' | translate }}
+        </a>
+      }
     </nav>
     <router-outlet />
   `,
@@ -50,6 +55,7 @@ class DataImportCenterComponent {
   protected readonly showHomes = computed(() => canImportHomes(this.auth, this.user()));
   protected readonly showSeniors = computed(() => canImportSeniors(this.auth, this.user()));
   protected readonly showVolunteers = computed(() => canImportVolunteers(this.auth, this.user()));
+  protected readonly showBirthdays = computed(() => canPreviewBirthdays(this.auth, this.user()));
 }
 
 const catalogueImportPage = () => import('./catalogue-import.component').then(module => module.CatalogueImportComponent);
@@ -62,7 +68,8 @@ export const dataImportRoutes: Routes = [{
       if (canImportUsers(auth)) return 'users';
       const user = auth.getCurrentUserSnapshot();
       if (canImportHomes(auth, user)) return 'homes';
-      return canImportSeniors(auth, user) ? 'seniors' : 'volunteers';
+      if (canImportSeniors(auth, user)) return 'seniors';
+      return canImportVolunteers(auth, user) ? 'volunteers' : 'birthdays';
     } },
     { path: 'users', canMatch: [permissionGuard(canImportUsers)],
       loadComponent: () => import('./users-import.component').then(module => module.UsersImportComponent) },
@@ -72,5 +79,7 @@ export const dataImportRoutes: Routes = [{
       data: { importEntity: 'seniors' }, loadComponent: catalogueImportPage },
     { path: 'volunteers', canMatch: [permissionGuard(auth => canImportVolunteers(auth, auth.getCurrentUserSnapshot()))],
       data: { importEntity: 'volunteers' }, loadComponent: catalogueImportPage },
+    { path: 'birthdays', canMatch: [permissionGuard(auth => canPreviewBirthdays(auth, auth.getCurrentUserSnapshot()))],
+      loadComponent: () => import('./birthdays-import.component').then(module => module.BirthdaysImportComponent) },
   ],
 }];

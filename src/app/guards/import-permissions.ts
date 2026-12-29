@@ -1,3 +1,4 @@
+import { birthdayOperations } from '../../../shared/schemas/birthdays-import.schema';
 import { ADMINISTRATOR_ROLE_NAME } from '../../../shared/constants/administration';
 import type { AuthUser } from '../../../shared/schemas/auth.schema';
 import type { AuthService } from '../services/auth.service';
@@ -26,6 +27,12 @@ export function canImportVolunteers(auth: AuthService, user: AuthUser | null): b
     volunteersImportOperations.every(operation => auth.has(operation));
 }
 
+export function canPreviewBirthdays(auth: AuthService, user: AuthUser | null): boolean {
+  return user?.roleName === ADMINISTRATOR_ROLE_NAME && !user.mustChangePassword &&
+    birthdayOperations.every(operation => auth.has(operation));
+}
+
 export function canImportAny(auth: AuthService, user: AuthUser | null): boolean {
-  return canImportUsers(auth) || canImportHomes(auth, user) || canImportSeniors(auth, user) || canImportVolunteers(auth, user);
+  return canImportUsers(auth) || canImportHomes(auth, user) || canImportSeniors(auth, user) ||
+    canImportVolunteers(auth, user) || canPreviewBirthdays(auth, user);
 }

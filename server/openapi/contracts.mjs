@@ -1,4 +1,5 @@
 import { array, boolean, count, data, dateTime, id, integer, nil, nullable, object, shared, string } from './schemas.mjs';
+import { birthdayLimits, birthdayOperations } from '../../shared/dist/schemas/birthdays-import.schema.js';
 import { defaultUsersImportLimits } from '../../shared/dist/schemas/users-import.schema.js';
 import { defaultHomesImportLimits } from '../../shared/dist/schemas/homes-import.schema.js';
 import { defaultSeniorsImportLimits } from '../../shared/dist/schemas/seniors-import-preview.schema.js';
@@ -101,6 +102,7 @@ export const tags = {
   session: 'Session', auth: 'Auth', users: 'Users', roles: 'Roles', homes: 'Homes', seniors: 'Seniors', partners: 'Partners',
   volunteers: 'Volunteers', occasions: 'Occasions', orders: 'Orders', recipients: 'Recipients', toponyms: 'Toponyms', reports: 'Reports',
   files: 'Files', audit: 'Audit', 'client-logs': 'Client Logs', import: 'Data Import', 'homes-import': 'Data Import',
+  'birthdays-import': 'Data Import',
   'seniors-import': 'Data Import', 'volunteers-import': 'Data Import', healthz: 'Health', 'api-docs': 'Development Docs',
 };
 
@@ -281,6 +283,20 @@ export const contracts = {
     'POST receipt': { ...homesAuth, headers: [importKey], wire: schema('homes-import-commit', 'homesImportReceiptResponseSchema'),
       errors: { ...emptyHomesRecoveryErrors, 500: ['ERRORS.HOMES_IMPORT.RECEIPT_FAILED'] },
       description: 'Send an empty body. Retrieve receipt metadata and counts for this actor and key. If no receipt is visible, an in-flight request may still complete. Recovery remains available after the migration window closes.' },
+  },
+  'birthdays-import': {
+    'POST preview': {
+      ...importAuth, permissions: permission(...birthdayOperations), headers: [uploadEncoding],
+      description: 'Read-only historical birthday preview. Requires BIRTHDAYS_IMPORT_ENABLED=true. Submit both JSON documents together. Existing orders without an authoritative source key block readiness.',
+      query: 'birthdays-import.schema/birthdayQuerySchema',
+      wire: schema('birthdays-import', 'birthdayPreviewResponseSchema'),
+      body: { required: true, content: { 'application/json': { schema: input('birthdays-import', 'birthdayPackageSchema') } },
+        'x-max-upload-bytes': birthdayLimits.maxBytes, 'x-max-json-depth': birthdayLimits.maxDepth, 'x-max-links': birthdayLimits.maxLinks },
+      errors: { 400: ['ERRORS.BIRTHDAYS_IMPORT.INVALID_UPLOAD', 'ERRORS.BIRTHDAYS_IMPORT.INVALID_UTF8'],
+        403: ['ERRORS.BIRTHDAYS_IMPORT.DISABLED'], 413: ['IMPORT.FILE_TOO_LARGE'], 415: ['ERRORS.BIRTHDAYS_IMPORT.UNSUPPORTED_MEDIA'],
+        422: ['ERRORS.VALIDATION'], 429: ['ERRORS.TOO_MANY_ATTEMPTS'], 500: ['ERRORS.BIRTHDAYS_IMPORT.PREVIEW_FAILED'],
+        503: ['ERRORS.BIRTHDAYS_IMPORT.DATABASE_WORKLOAD_LIMIT'] },
+    },
   },
   'volunteers-import': {
     'POST preview': {

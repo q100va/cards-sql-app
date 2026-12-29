@@ -57,6 +57,7 @@ services:
       HOMES_IMPORT_ENABLED: "false"
       SENIORS_IMPORT_ENABLED: "false"
       VOLUNTEERS_IMPORT_ENABLED: "false"
+      BIRTHDAYS_IMPORT_ENABLED: "${BIRTHDAYS_IMPORT_ENABLED:-false}"
     # Encode credentials for the URI and pin its only database host to this project.
     command:
       - /bin/sh
