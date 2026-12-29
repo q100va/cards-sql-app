@@ -1,4 +1,5 @@
 import { makeAccessToken } from './factories/access-token.js';
+import { generateRecipients } from '../../controllers/ctrl-generate-recipients.js';
 
 import { OCCASION_TYPE } from '../../../shared/dist/constants/occasions.js';
 import { ORDER_SOURCE, ORDER_STATUS } from '../../../shared/dist/constants/orders.js';
@@ -171,12 +172,13 @@ describe('homes API', () => {
 
     expect(home).not.toBeNull();
 
-    const address = await HomeAddress.findOne({
+    const addresses = await HomeAddress.findAll({
       where: { homeId: home.id, isRestricted: false },
       raw: true,
     });
 
-    expect(address).not.toBeNull();
+    expect(addresses).toHaveLength(1);
+    const [address] = addresses;
     expect(address.countryId).toBe(location.country.id);
     expect(address.regionId).toBe(location.region.id);
     expect(address.districtId).toBe(location.district.id);
@@ -190,6 +192,113 @@ describe('homes API', () => {
     expect(search).not.toBeNull();
     expect(typeof search.content).toBe('string');
     expect(search.content.length).toBeGreaterThan(0);
+  });
+
+  describe('active address integrity', () => {
+    let token, home, original;
+    const active = () => HomeAddress.findAll({ where: { homeId: home.id, isRestricted: false } });
+    const update = payload => auth(global.api.post('/api/homes/update-home'), token).send(payload);
+    const replacement = postalAddressPart => {
+      const { countryId, regionId, districtId, localityId, postalCode, postalName } = original;
+      const payload = simpleUpdate(home.id, null);
+      payload.changingData.address = { countryId, regionId, districtId, localityId, postalCode, postalName, postalAddressPart };
+      payload.outdatingData.address = original.id;
+      return payload;
+    };
+    async function reject(payload) {
+      const res = await update(payload).expect(409);
+      expect(res.body.code).toBe('ERRORS.HOME_ACTIVE_ADDRESS_COUNT');
+      expect((await active()).map(a => a.id)).toEqual([original.id]);
+    }
+
+    beforeEach(async () => {
+      ({ token } = await createAuthorizedRole(['ADD_NEW_HOME', 'EDIT_HOME', 'VIEW_LIMITED_SENIORS_LIST']));
+      home = await createHomeThroughApi(token, await createLocation(LOCATION));
+      [original] = await active();
+    });
+
+    test('replaces, restores and deletes an outdated address in successive requests', async () => {
+      await update(replacement('Replacement Street')).expect(200);
+      const current = await active();
+      expect(current).toHaveLength(1);
+      expect(current[0].postalAddressPart).toBe('Replacement Street');
+      expect((await original.reload()).isRestricted).toBe(true);
+
+      const restore = simpleUpdate(home.id, null);
+      restore.restoringData.addresses = [original.id];
+      restore.outdatingData.address = current[0].id;
+      await update(restore).expect(200);
+      expect((await active()).map(a => a.id)).toEqual([original.id]);
+
+      const remove = simpleUpdate(home.id, null);
+      remove.deletingData.addresses = [current[0].id];
+      await update(remove).expect(200);
+      expect(await HomeAddress.findByPk(current[0].id)).toBeNull();
+      expect((await active()).map(a => a.id)).toEqual([original.id]);
+    });
+
+    test('rejects outdating the only address and preserves the Home, Senior and birthday eligibility', async () => {
+      const senior = await createSenior({ homeId: home.id, birthDate: '1949-09-29' });
+      const occasion = await createOccasion({ type: OCCASION_TYPE.BIRTHDAY, month: 9, year: 2026 });
+      const payload = simpleUpdate(home.id, {
+        comment: 'Rejected', isRestricted: true, causeOfRestriction: 'Test', dateOfRestriction: '2026-01-10T12:00:00.000Z',
+      });
+      payload.outdatingData.address = original.id;
+      await reject(payload);
+      expect(await home.reload()).toMatchObject({ comment: null, isRestricted: false });
+      const catalogue = await auth(global.api.post('/api/seniors/get-seniors'), token)
+        .send({ page: { number: 0, size: 10 } }).expect(200);
+      expect(catalogue.body.data.list.map(s => s.id)).toEqual([senior.id]);
+      expect(await generateRecipients(occasion)).toEqual([expect.objectContaining({
+        seniorId: senior.id, homeIdSnapshot: home.id, addressSnapshot: original.fullPostalAddress,
+      })]);
+    });
+
+    test('rejects deleting the only address even when noAddress is set', async () => {
+      await update(simpleUpdate(home.id, { noAddress: true })).expect(200);
+      const payload = simpleUpdate(home.id, null);
+      payload.deletingData.addresses = [original.id];
+      await reject(payload);
+    });
+
+    test('rolls back a second active address and simultaneous main changes', async () => {
+      const payload = replacement('Duplicate Street');
+      payload.outdatingData.address = null;
+      payload.changingData.main = { homeName: 'Rejected rename', specialHome: true };
+      await reject(payload);
+      expect(await HomeAddress.count({ where: { homeId: home.id } })).toBe(1);
+      expect(await Home.findByPk(home.id)).toMatchObject({ homeName: home.homeName, specialHome: false });
+    });
+
+    test('rejects restoring two addresses and preserves non-recoverable restrictions', async () => {
+      await update(replacement('Second Street')).expect(200);
+      const [second] = await active();
+      const next = replacement('Third Street');
+      next.outdatingData.address = second.id;
+      await update(next).expect(200);
+      const [third] = await active();
+      const restore = simpleUpdate(home.id, null);
+      restore.outdatingData.address = third.id;
+      restore.restoringData.addresses = [original.id, second.id];
+      const conflict = await update(restore).expect(409);
+      expect(conflict.body.code).toBe('ERRORS.HOME_ACTIVE_ADDRESS_COUNT');
+      expect((await active()).map(a => a.id)).toEqual([third.id]);
+
+      await second.update({ isRecoverable: false });
+      restore.restoringData.addresses = [second.id];
+      const blocked = await update(restore).expect(409);
+      expect(blocked.body.code).toBe('ERRORS.ADDRESS_NOT_RESTORED');
+      expect((await active()).map(a => a.id)).toEqual([third.id]);
+    });
+
+    test('serializes competing replacements of the same address', async () => {
+      const results = await Promise.all(['First Street', 'Second Street'].map(street => update(replacement(street))));
+      expect(results.map(r => r.status).sort()).toEqual([200, 409]);
+      expect(results.find(r => r.status === 409).body.code).toBe('ERRORS.HOME_ACTIVE_ADDRESS_COUNT');
+      const remaining = await active();
+      expect(remaining.map(a => a.id)).toEqual([results.find(r => r.status === 200).body.data.address.id]);
+      expect(await HomeAddress.count({ where: { homeId: home.id } })).toBe(2);
+    });
   });
 
   test('updates main home data', async () => {

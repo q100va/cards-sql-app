@@ -198,6 +198,20 @@ describe('MessageWrapperService', () => {
     expect(payload.detail).toBe(translate.instant('ERRORS.INVALID_SCHEMA'));
   });
 
+  it('shows the Home address conflict in the active language', async () => {
+    const translate = await loadPublicTranslations();
+    for (const [lang, detail] of [
+      ['en', 'A nursing home must have exactly one active address. Changes were not saved.'],
+      ['ru', 'У интерната должен быть ровно один действующий адрес. Изменения не сохранены.'],
+    ]) {
+      translate.use(lang);
+      svc.handle(new HttpErrorResponse({
+        status: 409, url: '/api/homes/update-home', error: { code: 'ERRORS.HOME_ACTIVE_ADDRESS_COUNT' },
+      }));
+      expect(messageSpy.add.calls.mostRecent().args[0].detail).toBe(detail);
+    }
+  });
+
   it('shows a localized authorization error when the backend code has no translation', async () => {
     const translate = await loadPublicTranslations('ru');
     svc.handle(new HttpErrorResponse({ status: 403, error: { code: 'ERRORS.UNRECOGNIZED' } }));

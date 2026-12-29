@@ -5652,6 +5652,27 @@
               }
             }
           },
+          "409": {
+            "description": "Conflicting state prevents this operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "x-error-codes": [
+              "ERRORS.HOME_ACTIVE_ADDRESS_COUNT"
+            ],
+            "headers": {
+              "X-Request-Id": {
+                "description": "Correlation identifier assigned by the server.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The request exceeds the applicable size limit.",
             "content": {

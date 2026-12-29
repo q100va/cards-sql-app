@@ -1542,6 +1542,7 @@
     "UNAUTHORIZED_CATCH": "Authorization error. Please try again.",
     "USER_WITHOUT_ROLE": "User without role.",
     "ADDRESS_NOT_RESTORED": "Failed to restore the address. Object not updated.",
+    "HOME_ACTIVE_ADDRESS_COUNT": "A nursing home must have exactly one active address. Changes were not saved.",
 
     "ROLE": {
       "NOT_FOUND": "Role not found.",

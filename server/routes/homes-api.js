@@ -197,7 +197,7 @@ router.post(
 
     try {
       const result = await withCatalogueWrite(async (transaction) => {
-        const home = await Home.findByPk(id, { transaction });
+        const home = await Home.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
         if (!home) throw new CustomError('ERRORS.DATA_NOT_FOUND', 404);
 
         // Update main home data
@@ -219,6 +219,15 @@ router.post(
           { changingData, restoringData, outdatingData, deletingData },
           transaction,
         );
+
+        // A replacement can temporarily leave two active addresses during the update.
+        const activeAddresses = await HomeAddress.count({
+          where: { homeId: id, isRestricted: false },
+          transaction,
+        });
+        if (activeAddresses !== 1) {
+          throw new CustomError('ERRORS.HOME_ACTIVE_ADDRESS_COUNT', 409);
+        }
 
         // Update coordination availability when the home is closed or reopened
         if (changingData?.main?.isClose === true) {
