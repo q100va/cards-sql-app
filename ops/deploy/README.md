@@ -10,7 +10,7 @@ combine the two YAML files or inherit shell overrides such as `COMPOSE_PROFILES`
 - Confirm capacity on the 2 vCPU, 4 GB, 40 GB host for images, restored data,
   WAL, encrypted backups and rollback. Arrange disk and memory monitoring.
 - Preload and verify release image digests against the approved release manifest.
-  Proposed tags are `cards-frontend:git-6e00f89`, `cards-backend:git-6e00f89`
+  Candidate tags are `cards-frontend:git-027f70c`, `cards-backend:git-027f70c`
   and `postgres:16.13-bookworm`. Compose never builds or pulls. Keep one backend.
 - Create root-only `/etc/cards/{restore,compose}.env` from the respective examples
   (0600). Restrict Docker access. Validate with `config --quiet` since rendered
@@ -69,7 +69,8 @@ Use these commands only in the approved migration window, from `/opt/cards`.
 5. Start and check the database alone with
    `docker compose --env-file /etc/cards/compose.env -f compose.yaml up -d --wait postgres`.
    Confirm application credentials, TLS prerequisites, backup readiness and
-   migration approval. First backend startup can synchronize tables and credential
+   migration approval. Complete the birthday checks below before starting the API.
+   First backend startup can synchronize tables and credential
    state and purge old audit entries. Approve the retention period and permission
    sync policy first. Do not bootstrap an administrator.
 6. Only after approval, use
@@ -77,6 +78,34 @@ Use these commands only in the approved migration window, from `/opt/cards`.
    Explicit service targeting can bypass profiles. Profiles also do not stop
    existing containers from restarting. Verify HTTPS, redirects, client IP,
    sign-in and read access before reopening writes.
+
+## Birthday history on a populated database
+
+- After 009e3, verify migration `010-birthday-import.sql` as the application
+  owner. If pending, extract it from the verified backend image with
+  `docker run --rm --pull never --network none --entrypoint cat cards-backend:git-027f70c /app/server/migrations/010-birthday-import.sql > 010-birthday-import.sql`.
+  Verify SHA-256 `0c039407ca2760b2c87c87325ba7dde786b61d716f53b64387fc51d0884b60d0`
+  for this candidate, then apply it to the isolated
+  target with `psql -X -1 -v ON_ERROR_STOP=1 -f 010-birthday-import.sql` using
+  the verified target connection. Never rely on startup sync to alter tables.
+- Confirm the restored source keys, history JSON, links, plus totals and
+  birthday receipt counts and environment bindings. Verify unique indexes
+  on the occasion-scoped recipient and order keys and birthday request digest.
+  If the database identity changes, retain the original receipts and reconcile
+  against the source. Never rewrite bindings or replay imports to recover history.
+- Review restored grants. If managed operations are missing, authorize one
+  backend start with `PERMS_SYNC_ON_BOOT=true`, then reset it to `false` and
+  recreate the backend. Sync adds missing grants unchecked and can remove
+  obsolete operations. Verify the canonical Administrator's explicit
+  `IMPORT_ORDERS`, `ADD_NEW_OCCASION`, `ADD_NEW_RECIPIENT` and `ADD_NEW_ORDER`
+  grants before authorizing imports or receipt recovery.
+- Keep `BIRTHDAYS_IMPORT_ENABLED=false` and retain `BIRTHDAYS_IMPORT_DEPLOYMENT_ID`
+  for recovery. New imports require `true` and a distinct
+  `BIRTHDAYS_IMPORT_CONFIRMATION_KEY` as specified in `compose.env.example`.
+  Preview and commit accept a combined request up to 10 MiB. Receipt POSTs
+  require an empty body.
+
+## Backup service
 
 Configure the separate backup service from `ops/backup/backup.env.example`
 with project `cards-production`, service `postgres`, matching database,
