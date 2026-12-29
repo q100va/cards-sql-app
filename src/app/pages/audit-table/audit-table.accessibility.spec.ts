@@ -7,6 +7,7 @@ import { AuditService } from '../../services/audit.service';
 import { provideComponentTesting } from '../../testing/component-test-providers';
 import { loadPublicTranslations } from '../../testing/public-translations.spec-fixtures';
 import { AuditTableComponent } from './audit-table.component';
+import { auditPageSchema } from '../../../../shared/schemas/audit.schema';
 
 describe('AuditTableComponent filter control semantics', () => {
   let fixture: ComponentFixture<AuditTableComponent>;
@@ -72,6 +73,56 @@ describe('AuditTableComponent filter control semantics', () => {
     TestBed.inject(TranslateService).use('ru');
     fixture.detectChanges();
     expect(date()).toBe(formatDate(createdAt, 'short', 'ru'));
+  }));
+
+  it('renders import totals in both languages without snapshots and filters the receipt model', fakeAsync(() => {
+    registerLocaleData(localeRu);
+    const base = { event: 'import_completed', outcome: 'committed', recordCount: 5000 };
+    const rows = [
+      { ...base, entityType: 'users' },
+      { ...base, entityType: 'homes', policyVersion: 2, counts: {
+        homes: 5000, addresses: 5000, homeContacts: 0, outdatedNames: 0, updateDates: 0,
+        newPartners: 31, reusedPartners: 1, partnerContacts: 0, coordinations: 32,
+        homeSearchRows: 5000, partnerSearchRows: 31, exclusions: 0,
+      } },
+      { ...base, entityType: 'seniors', policyVersion: 1, counts: { seniors: 5000, mappings: 5100 } },
+      { ...base, entityType: 'volunteers', policyVersion: 1, counts: {
+        volunteers: 5000, addresses: 0, contacts: 9100, outdatedNames: 0, institutes: 0,
+        coordinations: 5000, subscriptions: 0, activeSearches: 5000, restrictedSearches: 0,
+        manualGeographies: 0, volunteerMappings: 5000, instituteMappings: 0,
+      } },
+    ].map((diff, id) => ({
+      id: id + 1, model: 'import_receipts', action: 'create', entityId: null, actorUserId: 1,
+      correlationId: null, ip: null, userAgent: null, createdAt: new Date(), diff,
+    }));
+    getPage.and.returnValue(of({ data: auditPageSchema.parse({ rows, count: rows.length }) }));
+    render();
+    tick(160);
+    fixture.detectChanges();
+    const summaries = () => Array.from<HTMLElement>(
+      fixture.nativeElement.querySelectorAll('tbody td:nth-child(7)'),
+    ).map(cell => cell.textContent?.trim().replace(/\s+/g, ' '));
+    expect(summaries()).toEqual([
+      'User import completed. Records imported — 5,000.',
+      'Homes and Partners import completed. Homes imported — 5,000. New partners — 31.',
+      'Senior import completed. Records imported — 5,000. Legacy ID mappings — 5,100.',
+      'Volunteer import completed. Records imported — 5,000. Contacts — 9,100.',
+    ]);
+    expect(fixture.nativeElement.querySelector('pre.snapshot')).toBeNull();
+    TestBed.inject(TranslateService).use('ru');
+    fixture.detectChanges();
+    expect(summaries()).toEqual([
+      'Импорт пользователей завершён. Загружено записей — 5 000.',
+      'Импорт интернатов и партнёров завершён. Загружено интернатов — 5 000. Новых партнёров — 31.',
+      'Импорт резидентов завершён. Загружено записей — 5 000. Сопоставлений прежних идентификаторов — 5 100.',
+      'Импорт волонтёров завершён. Загружено записей — 5 000. Контактов — 9 100.',
+    ]);
+    expect(component.models).toContain('import_receipts');
+    component.onFilter({ model: { value: 'import_receipts' } });
+    tick(160);
+    expect(getPage.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+      model: 'import_receipts', limit: 10, offset: 0,
+    }));
   }));
 
   it('preserves apply/clear callbacks for entity, user, and correlation filters', fakeAsync(() => {

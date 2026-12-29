@@ -35,7 +35,119 @@ export declare const auditDiffAuthSchema: z.ZodObject<{
     reason: z.ZodOptional<z.ZodString>;
     details: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }, z.core.$strict>;
-export declare const auditDiffSchema: z.ZodUnion<readonly [z.ZodObject<{
+export declare const auditDiffImportSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    entityType: z.ZodLiteral<"users">;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"homes">;
+    counts: z.ZodObject<{
+        homes: z.ZodNumber;
+        addresses: z.ZodNumber;
+        homeContacts: z.ZodNumber;
+        outdatedNames: z.ZodNumber;
+        updateDates: z.ZodNumber;
+        newPartners: z.ZodNumber;
+        reusedPartners: z.ZodNumber;
+        partnerContacts: z.ZodNumber;
+        coordinations: z.ZodNumber;
+        homeSearchRows: z.ZodNumber;
+        partnerSearchRows: z.ZodNumber;
+        exclusions: z.ZodNumber;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"seniors">;
+    counts: z.ZodObject<{
+        seniors: z.ZodNumber;
+        mappings: z.ZodNumber;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"volunteers">;
+    counts: z.ZodObject<{
+        volunteers: z.ZodNumber;
+        addresses: z.ZodNumber;
+        contacts: z.ZodNumber;
+        outdatedNames: z.ZodNumber;
+        institutes: z.ZodNumber;
+        coordinations: z.ZodNumber;
+        subscriptions: z.ZodNumber;
+        activeSearches: z.ZodNumber;
+        restrictedSearches: z.ZodNumber;
+        manualGeographies: z.ZodNumber;
+        volunteerMappings: z.ZodNumber;
+        instituteMappings: z.ZodNumber;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>], "entityType">;
+export type AuditImportDiff = z.infer<typeof auditDiffImportSchema>;
+export declare const auditDiffSchema: z.ZodUnion<readonly [z.ZodDiscriminatedUnion<[z.ZodObject<{
+    entityType: z.ZodLiteral<"users">;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"homes">;
+    counts: z.ZodObject<{
+        homes: z.ZodNumber;
+        addresses: z.ZodNumber;
+        homeContacts: z.ZodNumber;
+        outdatedNames: z.ZodNumber;
+        updateDates: z.ZodNumber;
+        newPartners: z.ZodNumber;
+        reusedPartners: z.ZodNumber;
+        partnerContacts: z.ZodNumber;
+        coordinations: z.ZodNumber;
+        homeSearchRows: z.ZodNumber;
+        partnerSearchRows: z.ZodNumber;
+        exclusions: z.ZodNumber;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"seniors">;
+    counts: z.ZodObject<{
+        seniors: z.ZodNumber;
+        mappings: z.ZodNumber;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>, z.ZodObject<{
+    entityType: z.ZodLiteral<"volunteers">;
+    counts: z.ZodObject<{
+        volunteers: z.ZodNumber;
+        addresses: z.ZodNumber;
+        contacts: z.ZodNumber;
+        outdatedNames: z.ZodNumber;
+        institutes: z.ZodNumber;
+        coordinations: z.ZodNumber;
+        subscriptions: z.ZodNumber;
+        activeSearches: z.ZodNumber;
+        restrictedSearches: z.ZodNumber;
+        manualGeographies: z.ZodNumber;
+        volunteerMappings: z.ZodNumber;
+        instituteMappings: z.ZodNumber;
+    }, z.core.$strict>;
+    policyVersion: z.ZodNumber;
+    event: z.ZodLiteral<"import_completed">;
+    outcome: z.ZodLiteral<"committed">;
+    recordCount: z.ZodNumber;
+}, z.core.$strict>], "entityType">, z.ZodObject<{
     after: z.ZodRecord<z.ZodString, z.ZodUnknown>;
 }, z.core.$strict>, z.ZodObject<{
     before: z.ZodRecord<z.ZodString, z.ZodUnknown>;
@@ -56,7 +168,62 @@ export declare const auditItemSchema: z.ZodObject<{
     }>;
     model: z.ZodString;
     entityId: z.ZodNullable<z.ZodString>;
-    diff: z.ZodUnion<readonly [z.ZodObject<{
+    diff: z.ZodUnion<readonly [z.ZodDiscriminatedUnion<[z.ZodObject<{
+        entityType: z.ZodLiteral<"users">;
+        event: z.ZodLiteral<"import_completed">;
+        outcome: z.ZodLiteral<"committed">;
+        recordCount: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        entityType: z.ZodLiteral<"homes">;
+        counts: z.ZodObject<{
+            homes: z.ZodNumber;
+            addresses: z.ZodNumber;
+            homeContacts: z.ZodNumber;
+            outdatedNames: z.ZodNumber;
+            updateDates: z.ZodNumber;
+            newPartners: z.ZodNumber;
+            reusedPartners: z.ZodNumber;
+            partnerContacts: z.ZodNumber;
+            coordinations: z.ZodNumber;
+            homeSearchRows: z.ZodNumber;
+            partnerSearchRows: z.ZodNumber;
+            exclusions: z.ZodNumber;
+        }, z.core.$strict>;
+        policyVersion: z.ZodNumber;
+        event: z.ZodLiteral<"import_completed">;
+        outcome: z.ZodLiteral<"committed">;
+        recordCount: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        entityType: z.ZodLiteral<"seniors">;
+        counts: z.ZodObject<{
+            seniors: z.ZodNumber;
+            mappings: z.ZodNumber;
+        }, z.core.$strict>;
+        policyVersion: z.ZodNumber;
+        event: z.ZodLiteral<"import_completed">;
+        outcome: z.ZodLiteral<"committed">;
+        recordCount: z.ZodNumber;
+    }, z.core.$strict>, z.ZodObject<{
+        entityType: z.ZodLiteral<"volunteers">;
+        counts: z.ZodObject<{
+            volunteers: z.ZodNumber;
+            addresses: z.ZodNumber;
+            contacts: z.ZodNumber;
+            outdatedNames: z.ZodNumber;
+            institutes: z.ZodNumber;
+            coordinations: z.ZodNumber;
+            subscriptions: z.ZodNumber;
+            activeSearches: z.ZodNumber;
+            restrictedSearches: z.ZodNumber;
+            manualGeographies: z.ZodNumber;
+            volunteerMappings: z.ZodNumber;
+            instituteMappings: z.ZodNumber;
+        }, z.core.$strict>;
+        policyVersion: z.ZodNumber;
+        event: z.ZodLiteral<"import_completed">;
+        outcome: z.ZodLiteral<"committed">;
+        recordCount: z.ZodNumber;
+    }, z.core.$strict>], "entityType">, z.ZodObject<{
         after: z.ZodRecord<z.ZodString, z.ZodUnknown>;
     }, z.core.$strict>, z.ZodObject<{
         before: z.ZodRecord<z.ZodString, z.ZodUnknown>;
@@ -84,7 +251,62 @@ export declare const auditPageSchema: z.ZodObject<{
         }>;
         model: z.ZodString;
         entityId: z.ZodNullable<z.ZodString>;
-        diff: z.ZodUnion<readonly [z.ZodObject<{
+        diff: z.ZodUnion<readonly [z.ZodDiscriminatedUnion<[z.ZodObject<{
+            entityType: z.ZodLiteral<"users">;
+            event: z.ZodLiteral<"import_completed">;
+            outcome: z.ZodLiteral<"committed">;
+            recordCount: z.ZodNumber;
+        }, z.core.$strict>, z.ZodObject<{
+            entityType: z.ZodLiteral<"homes">;
+            counts: z.ZodObject<{
+                homes: z.ZodNumber;
+                addresses: z.ZodNumber;
+                homeContacts: z.ZodNumber;
+                outdatedNames: z.ZodNumber;
+                updateDates: z.ZodNumber;
+                newPartners: z.ZodNumber;
+                reusedPartners: z.ZodNumber;
+                partnerContacts: z.ZodNumber;
+                coordinations: z.ZodNumber;
+                homeSearchRows: z.ZodNumber;
+                partnerSearchRows: z.ZodNumber;
+                exclusions: z.ZodNumber;
+            }, z.core.$strict>;
+            policyVersion: z.ZodNumber;
+            event: z.ZodLiteral<"import_completed">;
+            outcome: z.ZodLiteral<"committed">;
+            recordCount: z.ZodNumber;
+        }, z.core.$strict>, z.ZodObject<{
+            entityType: z.ZodLiteral<"seniors">;
+            counts: z.ZodObject<{
+                seniors: z.ZodNumber;
+                mappings: z.ZodNumber;
+            }, z.core.$strict>;
+            policyVersion: z.ZodNumber;
+            event: z.ZodLiteral<"import_completed">;
+            outcome: z.ZodLiteral<"committed">;
+            recordCount: z.ZodNumber;
+        }, z.core.$strict>, z.ZodObject<{
+            entityType: z.ZodLiteral<"volunteers">;
+            counts: z.ZodObject<{
+                volunteers: z.ZodNumber;
+                addresses: z.ZodNumber;
+                contacts: z.ZodNumber;
+                outdatedNames: z.ZodNumber;
+                institutes: z.ZodNumber;
+                coordinations: z.ZodNumber;
+                subscriptions: z.ZodNumber;
+                activeSearches: z.ZodNumber;
+                restrictedSearches: z.ZodNumber;
+                manualGeographies: z.ZodNumber;
+                volunteerMappings: z.ZodNumber;
+                instituteMappings: z.ZodNumber;
+            }, z.core.$strict>;
+            policyVersion: z.ZodNumber;
+            event: z.ZodLiteral<"import_completed">;
+            outcome: z.ZodLiteral<"committed">;
+            recordCount: z.ZodNumber;
+        }, z.core.$strict>], "entityType">, z.ZodObject<{
             after: z.ZodRecord<z.ZodString, z.ZodUnknown>;
         }, z.core.$strict>, z.ZodObject<{
             before: z.ZodRecord<z.ZodString, z.ZodUnknown>;

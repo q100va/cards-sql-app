@@ -262,6 +262,12 @@
     "RU": "Русский"
   },
   "AUDIT": {
+    "IMPORT": {
+      "USERS": "User import completed. Records imported — {{count}}.",
+      "HOMES": "Homes and Partners import completed. Homes imported — {{count}}. New partners — {{partners}}.",
+      "SENIORS": "Senior import completed. Records imported — {{count}}. Legacy ID mappings — {{mappings}}.",
+      "VOLUNTEERS": "Volunteer import completed. Records imported — {{count}}. Contacts — {{contacts}}."
+    },
     "REASON": "Reason",
     "EVENT": "Event",
     "COPY_CORRELATION_ID": "Copy correlation ID",

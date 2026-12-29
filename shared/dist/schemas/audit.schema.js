@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { homesImportCommitCountsSchema } from './homes-import-commit.schema.js';
+import { importReceiptSchema } from './import.schema.js';
+import { seniorsImportCommitCountsSchema } from './seniors-import-commit.schema.js';
+import { volunteersImportCommitCountsSchema } from './volunteers-import-commit.schema.js';
 export const auditActionSchema = z.enum([
     'create',
     'update',
@@ -78,7 +82,8 @@ export const auditDiffAuthSchema = z
     event: z
         .string()
         .trim()
-        .min(1),
+        .min(1)
+        .refine(event => event !== 'import_completed'),
     reason: z
         .string()
         .trim()
@@ -89,7 +94,27 @@ export const auditDiffAuthSchema = z
         .optional(),
 })
     .strict();
+const completion = {
+    event: z.literal('import_completed'),
+    outcome: importReceiptSchema.shape.outcome,
+    recordCount: z.number().int().nonnegative(),
+};
+const detailedCompletion = { ...completion, policyVersion: importReceiptSchema.shape.policyVersion };
+export const auditDiffImportSchema = z.discriminatedUnion('entityType', [
+    z.strictObject({ ...completion, entityType: z.literal('users') }),
+    z.strictObject({ ...detailedCompletion, entityType: z.literal('homes'), counts: homesImportCommitCountsSchema }),
+    z.strictObject({ ...detailedCompletion, entityType: z.literal('seniors'), counts: seniorsImportCommitCountsSchema }),
+    z.strictObject({ ...detailedCompletion, entityType: z.literal('volunteers'), counts: volunteersImportCommitCountsSchema }),
+]).refine(diff => {
+    switch (diff.entityType) {
+        case 'users': return true;
+        case 'homes': return diff.recordCount === diff.counts.homes;
+        case 'seniors': return diff.recordCount === diff.counts.seniors;
+        case 'volunteers': return diff.recordCount === diff.counts.volunteers;
+    }
+}, { path: ['recordCount'], message: 'Import total must match the entity count' });
 export const auditDiffSchema = z.union([
+    auditDiffImportSchema,
     auditDiffCreateSchema,
     auditDiffDeleteSchema,
     auditDiffUpdateSchema,
@@ -134,7 +159,10 @@ export const auditItemSchema = z
         .nullable(),
     createdAt: z.coerce.date(),
 })
-    .strict();
+    .strict()
+    .refine(({ model, action, diff }) => 'entityType' in diff
+    ? model === 'import_receipts' && action === 'create'
+    : model !== 'import_receipts', { path: ['diff'], message: 'Invalid import audit record' });
 export const auditPageSchema = z
     .object({
     rows: z.array(auditItemSchema),

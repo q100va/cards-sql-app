@@ -157,7 +157,24 @@
             }
           </td>
           <td>
-            @if (isUpdate(record)) {
+            @if (importCompletion(record); as completion) {
+              @let lang = translate.getCurrentLang();
+              @let count = completion.recordCount | number:'1.0-0':lang;
+              @switch (completion.entityType) {
+                @case ('users') {
+                  {{ 'AUDIT.IMPORT.USERS' | translate: { count } }}
+                }
+                @case ('homes') {
+                  {{ 'AUDIT.IMPORT.HOMES' | translate: { count, partners: completion.counts.newPartners | number:'1.0-0':lang } }}
+                }
+                @case ('seniors') {
+                  {{ 'AUDIT.IMPORT.SENIORS' | translate: { count, mappings: completion.counts.mappings | number:'1.0-0':lang } }}
+                }
+                @case ('volunteers') {
+                  {{ 'AUDIT.IMPORT.VOLUNTEERS' | translate: { count, contacts: completion.counts.contacts | number:'1.0-0':lang } }}
+                }
+              }
+            } @else if (isUpdate(record)) {
             <ng-container>
               <ul class="diff-list">
                 @for (changedPair of changedPairs(record); track $index) {

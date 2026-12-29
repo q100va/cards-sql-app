@@ -32,7 +32,7 @@ import { PaginatorState } from 'primeng/paginator';
 
 // App services, utils, schemas
 import { AuditService } from '../../services/audit.service';
-import { AuditItem } from '../../../../shared/schemas/audit.schema';
+import { AuditImportDiff, AuditItem } from '../../../../shared/schemas/audit.schema';
 import { MessageWrapperService } from '../../services/message.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -73,7 +73,8 @@ const MODELS = [
   'region',
   'district',
   'locality',
-  'session'
+  'session',
+  'import_receipts',
 ] as const;
 
 const ACTIONS: Exclude<AuditAction, ''>[] = ['create', 'update', 'delete', 'auth'];
@@ -301,6 +302,10 @@ export class AuditTableComponent {
   }
 
   // --- Rendering helpers -----------------------------------------------------
+
+  importCompletion({ diff }: AuditItem): AuditImportDiff | null {
+    return 'entityType' in diff ? diff : null;
+  }
 
   isUpdate(it: AuditItem) {
     return Boolean((it.diff as any)?.changed);
