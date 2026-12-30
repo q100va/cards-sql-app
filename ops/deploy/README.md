@@ -10,7 +10,7 @@ combine the two YAML files or inherit shell overrides such as `COMPOSE_PROFILES`
 - Confirm capacity on the 2 vCPU, 4 GB, 40 GB host for images, restored data,
   WAL, encrypted backups and rollback. Arrange disk and memory monitoring.
 - Preload and verify release image digests against the approved release manifest.
-  Candidate tags are `cards-frontend:git-2a5e3e4`, `cards-backend:git-2a5e3e4`
+  Candidate tags are `cards-frontend:git-629979f`, `cards-backend:git-629979f`
   and `postgres:16.13-bookworm`. Compose never builds or pulls. Keep one backend.
 - Create root-only `/etc/cards/{restore,compose}.env` from the respective examples
   (0600). Restrict Docker access. Validate with `config --quiet` since rendered
@@ -83,7 +83,7 @@ Use these commands only in the approved migration window, from `/opt/cards`.
 
 - After 009e3, verify migration `010-birthday-import.sql` as the application
   owner. If pending, extract it from the verified backend image with
-  `docker run --rm --pull never --network none --entrypoint cat cards-backend:git-2a5e3e4 /app/server/migrations/010-birthday-import.sql > 010-birthday-import.sql`.
+  `docker run --rm --pull never --network none --entrypoint cat cards-backend:git-629979f /app/server/migrations/010-birthday-import.sql > 010-birthday-import.sql`.
   Verify SHA-256 `0c039407ca2760b2c87c87325ba7dde786b61d716f53b64387fc51d0884b60d0`
   for this candidate, then apply it to the isolated
   target with `psql -X -1 -v ON_ERROR_STOP=1 -f 010-birthday-import.sql` using
