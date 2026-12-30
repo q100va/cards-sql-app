@@ -1,0 +1,12 @@
+Unmodified WOFF2 files distributed by Google Fonts.
+
+Roboto v51, normal weights 200–400, Cyrillic and Latin subsets
+Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)
+SIL Open Font License 1.1 (OFL.txt)
+https://fonts.googleapis.com/css2?family=Roboto:wght@200..400&display=swap
+
+Material Icons v145, Material Icons Outlined v110 and Material Symbols Outlined v391
+Google, Apache License 2.0 (LICENSE.txt)
+https://github.com/google/material-design-icons
+https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined
+https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined

@@ -305,7 +305,7 @@
               @if (j>0 && (data().operation == 'view-edit' && isEditModeSignal() || data().operation == 'create')) {
               <button matSuffix mat-icon-button [title]="'TABLE.CARD.DELETE_BUTTON_TITLE' | translate"
                 (click)="deleteContactControl(j, control.controlName) ">
-                <mat-icon>delete_outlined</mat-icon>
+                <mat-icon>delete_outline</mat-icon>
               </button>
               }
               @if(getFormArray(control.controlName).controls[j].hasError('zodError')){
@@ -359,7 +359,7 @@
         <mat-grid-tile colspan="3" rowspan="1">
           <button class='password' mat-button [disabled]="data().operation == 'view-edit' && !isEditModeSignal()"
             (click)="onAddCoordinationClick()">
-            <mat-icon>combine_columns</mat-icon>
+            <mat-icon fontSet="material-symbols-outlined">combine_columns</mat-icon>
             {{'TABLE.CARD.ADD_COORDINATION_BUTTON' | translate}}</button>
         </mat-grid-tile>
         @if (data().operation == 'create' || isEditModeSignal()) {
@@ -410,7 +410,7 @@
             <mat-grid-tile colspan="1" rowspan="1">
               <button matSuffix mat-icon-button [title]="'TABLE.CARD.DELETE_BUTTON_TITLE' | translate"
                 (click)="deleteInstituteControl(k)">
-                <mat-icon>delete_outlined</mat-icon>
+                <mat-icon>delete_outline</mat-icon>
               </button>
             </mat-grid-tile>
             }

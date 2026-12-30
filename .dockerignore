@@ -17,6 +17,10 @@
 !public/sign-in.jpg
 !public/i18n/en.json
 !public/i18n/ru.json
+!public/fonts/*.woff2
+!public/fonts/OFL.txt
+!public/fonts/LICENSE.txt
+!public/fonts/NOTICE.txt
 
 !shared/tsconfig.json
 !shared/constants/**/*.ts

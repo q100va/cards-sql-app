@@ -27,7 +27,7 @@
       @if (canEditOwner && data.operation == 'view-edit' && !isEditMode()) {
       <button mat-icon-button [title]="'DETAILS_DIALOG.CARD_EDIT' | translate" (click)="onEditClick()"
         *hasOp="permissions.edit">
-        <mat-icon fontSet="material-icons-outlined">edit_square</mat-icon>
+        <mat-icon fontSet="material-symbols-outlined">edit_square</mat-icon>
       </button>
       }
       @if (data.operation == 'view-edit' && isEditMode()) {

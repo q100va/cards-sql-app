@@ -242,7 +242,7 @@
                 </button>
                 <button mat-menu-item [disabled]="occasion.amount !== 0" (click)="onDeleteOccasionClick(occasion)"
                   *hasOp="{codes:['DELETE_OCCASION'], mode:'any'}">
-                  <mat-icon fontSet="material-symbols-outlined">delete_outlined</mat-icon>
+                  <mat-icon fontSet="material-symbols-outlined">delete_outline</mat-icon>
                   <span>{{'OCCASION.MENU.DELETE_OCCASION' | translate}}</span>
                 </button>
                 <button mat-menu-item [disabled]="occasion.amount !== 0 || occasion.status === 'OCCASION.STATUS.CLOSED'"
