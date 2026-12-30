@@ -232,6 +232,7 @@ export declare const orderDetailsSchema: z.ZodObject<{
     occasion: z.ZodString;
     occasionStatus: z.ZodNumber;
     comment: z.ZodNullable<z.ZodString>;
+    volunteerFirstName: z.ZodNullable<z.ZodString>;
     recipients: z.ZodArray<z.ZodObject<{
         homeId: z.ZodNumber;
         postAddress: z.ZodString;

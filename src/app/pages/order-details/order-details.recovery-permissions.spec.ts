@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -26,7 +27,8 @@ describe('OrderDetailsComponent route recovery and edit authority', () => {
   function order(id = 10): OrderDetails {
     return {
       id, date: new Date('2026-06-02T09:30:00Z'), amount: 4, userName: 'Operator',
-      volunteerName: `Volunteer ${id}`, instituteName: null, contact: 'contact@example.com',
+      volunteerName: 'Тестова Светлана Ивановна', volunteerFirstName: 'Светлана',
+      instituteName: null, contact: 'contact@example.com',
       status: 'ORDER.CARD.STATUS.ACCEPTED', statusId: 2, source: 'ORDER.CARD.SOURCE.OTHER',
       occasion: 'OCCASION.BIRTHDAY.NAME 2026', occasionStatus: 1, comment: null,
       recipients: [{
@@ -75,6 +77,39 @@ describe('OrderDetailsComponent route recovery and edit authority', () => {
     const host: HTMLElement = fixture.nativeElement;
     return Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(item => item.textContent?.includes(label));
   }
+
+  for (const variant of ['full', 'short', 'Dobro.ru', 'school']) {
+    it(`keeps the full name in the header and copies the displayed ${variant} greeting`, () => {
+      if (variant === 'full' || variant === 'short') auth.grant('FULL_FILTER_NEW_ORDER');
+      const copy = spyOn(TestBed.inject(Clipboard), 'copy').and.returnValue(true);
+      const saved = order();
+      if (variant === 'school') saved.instituteName = 'Test school';
+      load(10, saved);
+      const controls = child().settingsForm.controls;
+      controls.showIndexes.setValue(true);
+      (variant === 'short' ? controls.subscriberInstruction : controls.newerInstruction).setValue(true);
+      fixture.detectChanges();
+      const host: HTMLElement = fixture.nativeElement;
+      const headerValues = Array.from(host.querySelectorAll('mat-card-subtitle strong'), el => el.textContent);
+      expect(headerValues).toContain(saved.volunteerName);
+      const greeting = host.querySelector('app-order-recipients p')?.textContent?.trim() ?? '';
+      expect(greeting).toBe('Здравствуйте, Светлана!');
+      button('file_copy')!.click();
+      const text = copy.calls.mostRecent().args[0];
+      expect(text.split('\n')[0]).toBe(greeting);
+      expect(text).not.toContain(saved.volunteerName);
+      expect(text).toContain('Postal address');
+      expect(text).toContain('1. Recipient 70');
+    });
+  }
+
+  it('never greets by full name when the first name is missing', () => {
+    load(10, { ...order(), volunteerFirstName: null });
+    child().settingsForm.controls.newerInstruction.setValue(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-order-recipients p').textContent.trim()).toBe('Добрый день!');
+    expect(child().buildClipboardText().split('\n')[0]).toBe('Добрый день!');
+  });
 
   it('clears A for a replacement fetch, reports B failure, and loads C through the same route subscription', () => {
     load();

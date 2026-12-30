@@ -236,7 +236,7 @@
     </mat-grid-list>
     @if(list.length){
     <app-order-recipients [list]="list" [orderDetails]="{
-        volunteerName: volunteer?.firstName ?? '',
+        volunteerFirstName: volunteer?.firstName ?? null,
         occasionName: occasionName,
         forInstitute: !!orderForm.controls.instituteId.value,
         amount: orderForm.controls.amount.value ?? 0

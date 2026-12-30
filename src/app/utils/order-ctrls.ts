@@ -1,4 +1,11 @@
-export function getFullInstruction(volunteerName: string): {
+function greeting(firstName?: string | null): string {
+  const name = firstName?.trim();
+  return !name || /^волонт[её]р$/i.test(name)
+    ? 'Добрый день!'
+    : `Здравствуйте, ${name}!`;
+}
+
+export function getFullInstruction(firstName?: string | null): {
   text: string;
   className: string;
   part: 'top' | 'bottom';
@@ -6,10 +13,7 @@ export function getFullInstruction(volunteerName: string): {
 }[] {
   return [
     {
-      text:
-        !volunteerName || volunteerName === 'Волонтер'
-          ? 'Добрый день!'
-          : `Здравствуйте, ${volunteerName}!`,
+      text: greeting(firstName),
       className: 'regular',
       part: 'top',
     },
@@ -195,14 +199,11 @@ export function getFullInstruction(volunteerName: string): {
 }
 
 export function getShortInstruction(
-  volunteerName: string,
+  firstName?: string | null,
 ): { text: string; className: string; part: 'top' | 'bottom' }[] {
   return [
     {
-      text:
-        !volunteerName || volunteerName === 'Волонтер'
-          ? 'Добрый день!'
-          : `Здравствуйте, ${volunteerName}!`,
+      text: greeting(firstName),
       className: 'regular',
       part: 'top',
     },
@@ -250,7 +251,7 @@ export function getShortInstruction(
   ];
 }
 
-export function getDobroruInstruction(volunteerName: string): {
+export function getDobroruInstruction(firstName?: string | null): {
   text: string;
   className: string;
   part: 'top' | 'bottom';
@@ -258,10 +259,7 @@ export function getDobroruInstruction(volunteerName: string): {
 }[] {
   return [
     {
-      text:
-        !volunteerName || volunteerName === 'Волонтер'
-          ? 'Добрый день!'
-          : `Здравствуйте, ${volunteerName}!`,
+      text: greeting(firstName),
       className: 'regular',
       part: 'top',
     },
@@ -381,7 +379,7 @@ export function getDobroruInstruction(volunteerName: string): {
   ];
 }
 
-export function getSchoolInstruction(volunteerName: string): {
+export function getSchoolInstruction(firstName?: string | null): {
   text: string;
   className: string;
   part: 'top' | 'bottom';
@@ -389,10 +387,7 @@ export function getSchoolInstruction(volunteerName: string): {
 }[] {
   return [
     {
-      text:
-        !volunteerName || volunteerName === 'Волонтер'
-          ? 'Добрый день!'
-          : `Здравствуйте, ${volunteerName}!`,
+      text: greeting(firstName),
       className: 'regular',
       part: 'top',
     },

@@ -166,6 +166,7 @@ export async function transformOrder(order, t, lang = 'en') {
 
   return {
     ...displayPart,
+    volunteerFirstName: order.volunteer?.firstName ?? null,
     recipients,
   };
 }

@@ -45,7 +45,7 @@
     <section class="recipients-section">
       <h2>{{ 'ORDER.CARD.LIST_TITLE' | translate }}</h2>
       <app-order-recipients [list]="currentOrder.recipients" [orderDetails]="{
-        volunteerName: currentOrder.volunteerName,
+        volunteerFirstName: currentOrder.volunteerFirstName,
         occasionName: translatedOccasionName(currentOrder.occasion),
         forInstitute: !!currentOrder.instituteName,
         amount: currentOrder.amount

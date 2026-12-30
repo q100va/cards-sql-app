@@ -5,6 +5,9 @@ import { provideComponentTesting } from '../../testing/component-test-providers'
 import { OccasionService } from '../../services/occasion.service';
 import { OrderService } from '../../services/order.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { resetVolunteer } from '../../testing/reset.spec-fixtures';
+import { OrderRecipientsComponent } from './order-recipients/order-recipients.component';
 
 import { OrderCardComponent } from './order-card.component';
 
@@ -35,6 +38,17 @@ describe('OrderCardComponent', () => {
   });
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('greets a newly created order by first name just like a saved order', () => {
+    component.volunteer = { ...resetVolunteer(), firstName: 'Светлана', lastName: 'Тестова', patronymic: 'Ивановна' };
+    component.list = [{ homeId: 1, postAddress: 'Postal address', infoNote: null, noAddressNote: null, homeRecipients: [] }];
+    fixture.detectChanges();
+    const recipients = fixture.debugElement.query(By.directive(OrderRecipientsComponent)).injector.get(OrderRecipientsComponent);
+    recipients.settingsForm.controls.newerInstruction.setValue(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-order-recipients p').textContent.trim()).toBe('Здравствуйте, Светлана!');
+    expect(recipients.buildClipboardText().split('\n')[0]).toBe('Здравствуйте, Светлана!');
+  });
 
   it('should create', () => {
     expect(component).toBeTruthy();

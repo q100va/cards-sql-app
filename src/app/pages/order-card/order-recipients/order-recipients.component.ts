@@ -48,7 +48,7 @@ export class OrderRecipientsComponent {
 
   list = input.required<OrderRecipients>();
   orderDetails = input.required<{
-    volunteerName: string;
+    volunteerFirstName: string | null;
     occasionName: string;
     forInstitute: boolean;
     amount: number
@@ -95,13 +95,14 @@ export class OrderRecipientsComponent {
   });
 
   ngOnInit() {
+    const { volunteerFirstName, forInstitute } = this.orderDetails();
     this.flag = this.authService.has('FULL_FILTER_NEW_ORDER');
     this.fullInstruction = this.flag
-      ? getFullInstruction(this.orderDetails().volunteerName)
-      : this.orderDetails().forInstitute
-        ? getSchoolInstruction(this.orderDetails().volunteerName)
-        : getDobroruInstruction(this.orderDetails().volunteerName);
-    this.shortInstruction = getShortInstruction(this.orderDetails().volunteerName);
+      ? getFullInstruction(volunteerFirstName)
+      : forInstitute
+        ? getSchoolInstruction(volunteerFirstName)
+        : getDobroruInstruction(volunteerFirstName);
+    this.shortInstruction = getShortInstruction(volunteerFirstName);
     this.settingsForm.controls['showIndexes'].valueChanges.subscribe(
       (value) => (this.showIndexes = value),
     );

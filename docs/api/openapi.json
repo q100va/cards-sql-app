@@ -37557,6 +37557,16 @@
               }
             ]
           },
+          "volunteerFirstName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "recipients": {
             "type": "array",
             "items": {
@@ -37711,6 +37721,7 @@
           "occasion",
           "occasionStatus",
           "comment",
+          "volunteerFirstName",
           "recipients"
         ],
         "additionalProperties": false

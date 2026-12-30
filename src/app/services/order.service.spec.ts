@@ -65,7 +65,8 @@ describe('OrderService domain contracts', () => {
 
   function detail() {
     return {
-      id: 10, date: '2026-06-02T09:30:00.000Z', amount: 4, userName: 'operator', volunteerName: 'Иван',
+      id: 10, date: '2026-06-02T09:30:00.000Z', amount: 4, userName: 'operator', volunteerName: 'Тестов Иван',
+      volunteerFirstName: 'Иван',
       instituteName: null, contact: 'john@example.com', status: 'Принята', statusId: ORDER_STATUS.ACCEPTED,
       source: 'Сайт', occasion: 'День рождения 2027', occasionStatus: 1, comment: null, recipients: recipients(),
     };
@@ -158,7 +159,7 @@ describe('OrderService domain contracts', () => {
     expect(request.request.method).toBe('POST');
     expect(bodyOf(request)).toEqual(original);
     expect(orderQueryDTOSchema.safeParse(bodyOf(request)).success).toBeTrue();
-    const { recipients: snapshotRecipients, ...row } = detail();
+    const { recipients: snapshotRecipients, volunteerFirstName, ...row } = detail();
     request.flush({ data: {
       list: [row], length: 1,
       options: {
@@ -178,6 +179,7 @@ describe('OrderService domain contracts', () => {
     expect(request.request.method).toBe('GET');
     request.flush({ data: detail() });
     expect(received?.date).toEqual(new Date('2026-06-02T09:30:00.000Z'));
+    expect(received?.volunteerFirstName).toBe('Иван');
     expect(received?.recipients).toEqual(recipients());
     expect(received?.recipients[0].homeRecipients[0].birthYear).toBeNull();
     expect(received?.instituteName).toBeNull();

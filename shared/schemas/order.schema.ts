@@ -678,6 +678,7 @@ export const ordersListSchema = z
 
 export const orderDetailsSchema =
   orderSchema.extend({
+    volunteerFirstName: z.string().nullable(),
     recipients:
       orderRecipientsSchema,
   });
