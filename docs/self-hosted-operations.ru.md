@@ -1,11 +1,11 @@
 # CARDS на Ubuntu — установка, перенос базы и эксплуатация
 
-Приложение `629979f`, база конфигурации `385bd9e` с тегами `git-629979f`, домен `cards.starikam.org`. Инструкция для первого переноса **заполненной** базы. Работайте по разделам, фиксируйте время UTC, результаты и решения в журнале без персональных данных. Не выполняйте весь документ одним скриптом.
+Выпуск и frontend `828d1fe`, backend `629979f`, конфигурация `75e7b2b`, домен `cards.starikam.org`. Инструкция для первого переноса **заполненной** базы. Работайте по разделам, фиксируйте время UTC, результаты и решения в журнале без персональных данных. Не выполняйте весь документ одним скриптом.
 
 - **Windows** — PowerShell на компьютере владелицы. **Ubuntu** — Bash через SSH на новом сервере. **Источник** — отдельный разрешённый узел с доступом к исходной БД. SQL выполняется только на явно выбранной стороне.
 - **Сеть** нужна для SSH/SCP. Публичный Интернет нужен для получения пакетов ОС из публичных репозиториев, DNS, ACME и Backup Hub. Для установки CARDS из проверенных архивов достаточно локальных утилит. Git, сборка и доступ к реестру образов не нужны.
 - **Стоп** означает не выполнять следующий шаг. При ошибке запишите этап и код возврата, оставьте исходную систему, архивы и тома нетронутыми. При выходе из корневой оболочки вернётесь в обычный SSH-сеанс. Не продолжайте под другим пользователем с потерянными переменными.
-- В 10H.2a проверены синтетическая БД, HTTPS с локальным сертификатом, миграция 010, права, импорт, повтор, квитанция и Аудит. Автономная репетиция 10H.4 и проверки 10H.4a проводились ранее. В 10H.5a локально проверены запуск образов, Nginx с временным сертификатом, приветствия, целостность адресов, видимость резидента, миграция 010 по контрольной сумме и архивы. Приёмка целевого сервера ещё впереди.
+- В 10H.2a проверены синтетическая БД, HTTPS с локальным сертификатом, миграция 010, права, импорт, повтор, квитанция и Аудит. Автономная репетиция 10H.4 и проверки 10H.4a проводились ранее. В 10H.5a локально проверены запуск образов, Nginx с временным сертификатом, приветствия, целостность адресов, видимость резидента, миграция 010 по контрольной сумме и архивы. В 10H.5b проверены шрифты и иконки в браузере без внешней сети. В 10H.5c проверены новый образ frontend, Nginx, повторно используемые образы и комплект развёртывания. Приёмка целевого сервера ещё впереди.
 
 ## 1. Согласования до подключения
 
@@ -149,14 +149,14 @@ df -h "$(sudo docker info --format '{{.DockerRootDir}}')"
 
 ## 3. Защищённая передача выпуска и загрузка образов
 
-**Windows · PowerShell в отдельном окне.** Задайте `$Server` и `$Port` как в разделе 2. Контрольная сумма списка взята из проверки 10H.5a. В манифесте `deploymentCommit` указывает базу. Поверх неё в `compose.yaml` и `README.md` заменены только теги приложения. Замена записана в `deploymentTagOverride`, а суммы упакованных файлов в `deploymentFiles`. Для автономной сборки использованы три встроенных блока CSS шрифтов из проверенного образа, указанного в `frontendBuild`. Для будущего выпуска потребуется новое доверенное значение. Любое несовпадение блокирует перенос.
+**Windows · PowerShell в отдельном окне.** Задайте `$Server` и `$Port` как в разделе 2. Контрольная сумма списка проверена в 10H.5c. Каталоги именуются по выпуску. Сверяйте теги frontend и backend отдельно по манифесту. При повторном использовании образа сохраняйте его исходный тег. Для будущего выпуска потребуется новое доверенное значение. Любое несовпадение блокирует перенос.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$Release = Join-Path $env:LOCALAPPDATA 'CARDS\releases\629979f'
+$Release = Join-Path $env:LOCALAPPDATA 'CARDS\releases\828d1fe'
 Set-Location -LiteralPath $Release
 $Names = @('cards-images.tar','cards-deployment.tar.gz','manifest.json')
-$SumHash = 'f8a1a0025455c59600fff51766de476f4d986bc7edcdc616ac70ecedaeed9471'
+$SumHash = '0bd5e830357b135cdddc9c07a27c219fd393623fc651b61f1b63fb49c2033ed4'
 if ((Get-FileHash SHA256SUMS -Algorithm SHA256).Hash -ne $SumHash) { throw 'SHA256SUMS' }
 $Lines = @(Get-Content -LiteralPath SHA256SUMS)
 if ($Lines.Count -ne 3) { throw 'Неверный состав' }
@@ -164,17 +164,17 @@ foreach ($Name in $Names) {
   $Hex = (Get-FileHash -LiteralPath $Name -Algorithm SHA256).Hash.ToLowerInvariant()
   if ($Lines -cnotcontains "$Hex  $Name") { throw $Name }
 }
-ssh -p $Port $Server 'umask 077 && mkdir cards-in-629979f'
+ssh -p $Port $Server 'umask 077 && mkdir cards-in-828d1fe'
 if ($LASTEXITCODE) { throw 'Приёмный каталог уже существует или недоступен' }
-scp -P $Port cards-images.tar cards-deployment.tar.gz manifest.json SHA256SUMS "${Server}:cards-in-629979f/"
+scp -P $Port cards-images.tar cards-deployment.tar.gz manifest.json SHA256SUMS "${Server}:cards-in-828d1fe/"
 if ($LASTEXITCODE) { throw 'Передача не завершена' }
 ```
 
 **Ubuntu · обычный пользователь.** Закрепите копию за root до проверки. В дальнейшем используйте новую папку на каждый выпуск. Если путь уже занят, остановитесь.
 
 ```bash
-sudo mkdir -m 0700 /var/local/cards-629979f &&
-sudo install -o root -g root -m 0600 "$HOME"/cards-in-629979f/{cards-images.tar,cards-deployment.tar.gz,manifest.json,SHA256SUMS} /var/local/cards-629979f/
+sudo mkdir -m 0700 /var/local/cards-828d1fe &&
+sudo install -o root -g root -m 0600 "$HOME"/cards-in-828d1fe/{cards-images.tar,cards-deployment.tar.gz,manifest.json,SHA256SUMS} /var/local/cards-828d1fe/
 ```
 
 **Ubuntu · далее команды сервера выполняются в Bash от root через sudo.** После нового входа повторяйте этот блок. Убедитесь, что профиль root не задаёт чужой Docker-контекст или переменные Compose.
@@ -184,7 +184,7 @@ sudo -i
 umask 077
 set +x
 set -o pipefail
-REL=/var/local/cards-629979f
+REL=/var/local/cards-828d1fe
 cd "$REL" || exit 1
 docker context show
 docker context inspect --format '{{.Endpoints.docker.Host}}' | grep -Fx 'unix:///var/run/docker.sock' || exit 1
@@ -196,12 +196,17 @@ fi
 **Ubuntu · автономно.** Ожидаются четыре строки `OK`, затем `true`. Сопоставьте пути из списка с 18 файлами в манифесте.
 
 ```bash
-printf '%s  SHA256SUMS\n' f8a1a0025455c59600fff51766de476f4d986bc7edcdc616ac70ecedaeed9471 | sha256sum -c - || exit 1
+printf '%s  SHA256SUMS\n' 0bd5e830357b135cdddc9c07a27c219fd393623fc651b61f1b63fb49c2033ed4 | sha256sum -c - || exit 1
 sha256sum --strict -c SHA256SUMS || exit 1
-jq -e '.applicationCommit=="629979fd7cb0e88ba8e29fe1670203b27e1cdb98" and
-       .deploymentCommit=="385bd9e05f3fae20986cfc2d6b6ec0fed383197c" and
-       .deploymentTagOverride.toTag=="git-629979f" and
-       (.deploymentFiles|length)==18 and (.images|length)==3' manifest.json || exit 1
+jq -e '.applicationRevision=="828d1fe" and .applicationCommit=="828d1fee0ccf5cc2475931891ae240c0dd738820" and
+       .frontendRevision=="828d1fe" and .frontendCommit==.applicationCommit and
+       .backendRevision=="629979f" and .backendCommit=="629979fd7cb0e88ba8e29fe1670203b27e1cdb98" and
+       .deploymentCommit=="75e7b2b2645013a57f4bb9dc82783d31f52c6bd4" and
+       (.deploymentFiles|length)==18 and
+       ([.images[].tag]|sort)==(["cards-frontend:git-"+.frontendRevision,
+                                  "cards-backend:git-"+.backendRevision,
+                                  "postgres:16.13-bookworm"]|sort) and
+       all(.images[]; .os=="linux" and .architecture=="amd64")' manifest.json || exit 1
 diff -u <(jq -r '.deploymentFiles[].path' manifest.json | sort) <(tar -tzf cards-deployment.tar.gz | sort) || exit 1
 docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}'
 jq -r '.images[] | [.tag,.id,.os,.architecture] | @tsv' manifest.json
@@ -218,7 +223,7 @@ while read -r tag idx cfg; do
 done < <(jq -r '.images[] | [.tag,.id,.configDigest] | @tsv' "$REL/manifest.json")
 ```
 
-Ожидаются `cards-frontend:git-629979f`, `cards-backend:git-629979f`, `postgres:16.13-bookworm`. При несовпадении ID, архитектуры или отсутствии тега остановитесь. Не исправляйте это сменой тега.
+Ожидаются `cards-frontend:git-828d1fe`, `cards-backend:git-629979f`, `postgres:16.13-bookworm`. При несовпадении ID, архитектуры или отсутствии тега остановитесь. Не исправляйте это сменой тега.
 
 ## 4. Каталоги и конфигурация
 
@@ -763,7 +768,7 @@ app logs --no-color --no-log-prefix --since 15m backend |
 
 ## 11. Обновление приложения
 
-1. Получите отдельный проверенный комплект и контрольную сумму нового списка. Повторите раздел 3 с новыми ревизиями, каталогами, ID и числом файлов. Не изменяйте старые теги. Сохраните старые образы, конфигурацию, ссылку на версию секретов и план возврата.
+1. Получите отдельный проверенный комплект и контрольную сумму нового списка. Повторите раздел 3 с данными нового манифеста. Проверьте ревизию и ID каждого образа отдельно, включая повторно используемые образы. Не изменяйте старые теги. Сохраните старые образы, конфигурацию, ссылку на версию секретов и план возврата.
 2. Проверьте окно и резервное место. Заморозьте запись, остановите frontend и backend. При живой БД выполните `systemctl start cards-backup.service`. Проверьте именно новую пару, внешнюю доставку и возможность восстановления. Зафиксируйте имя исходного тома. Остановите таймеры на время переключения.
 3. Распакуйте в новый пустой соседний каталог. Ниже `NEXT` — проверенный абсолютный путь к новому комплекту с тем же форматом манифеста. Сравните Compose, шаблоны, Nginx, скрипты и юниты. Сравнивайте примеры, не рабочие секреты.
 
