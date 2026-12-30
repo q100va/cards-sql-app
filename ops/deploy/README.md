@@ -10,7 +10,7 @@ combine the two YAML files or inherit shell overrides such as `COMPOSE_PROFILES`
 - Confirm capacity on the 2 vCPU, 4 GB, 40 GB host for images, restored data,
   WAL, encrypted backups and rollback. Arrange disk and memory monitoring.
 - Preload and verify release image digests against the approved release manifest.
-  Candidate tags are `cards-frontend:git-629979f`, `cards-backend:git-629979f`
+  Candidate tags are `cards-frontend:git-828d1fe`, `cards-backend:git-629979f`
   and `postgres:16.13-bookworm`. Compose never builds or pulls. Keep one backend.
 - Create root-only `/etc/cards/{restore,compose}.env` from the respective examples
   (0600). Restrict Docker access. Validate with `config --quiet` since rendered

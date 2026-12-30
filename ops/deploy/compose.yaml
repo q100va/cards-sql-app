@@ -9,7 +9,7 @@ x-bounded-logs: &bounded-logs
 services:
   frontend:
     profiles: [application]
-    image: cards-frontend:git-629979f
+    image: cards-frontend:git-828d1fe
     pull_policy: never
     restart: unless-stopped
     ports:
