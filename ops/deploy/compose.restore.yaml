@@ -9,14 +9,25 @@ x-bounded-logs: &bounded-logs
 
 services:
   restore:
-    image: postgres:16.13-bookworm
+    image: postgres:18.7-bookworm
     pull_policy: never
     restart: "no"
     stop_grace_period: 60s
     network_mode: none
     labels:
       cards.restore-target: "true"
+    # A legacy cluster at the volume root must never get a new cluster alongside it.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        contents=$$(ls -A /var/lib/postgresql)
+        if [ -n "$$contents" ]; then
+          echo "Expected a fresh empty PostgreSQL 18 restore volume" >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh postgres
     environment:
+      PGDATA: /var/lib/postgresql/18/docker
       POSTGRES_DB: ${CARDS_DB_NAME:?Set CARDS_DB_NAME}
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${CARDS_DB_ADMIN_PASSWORD:?Set CARDS_DB_ADMIN_PASSWORD}
@@ -24,7 +35,11 @@ services:
       CARDS_DB_USER: ${CARDS_DB_USER:?Set CARDS_DB_USER}
       CARDS_DB_PASSWORD: ${CARDS_DB_PASSWORD:?Set CARDS_DB_PASSWORD}
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql
+        volume:
+          nocopy: true
       - type: bind
         source: ./postgres-init.sql
         target: /docker-entrypoint-initdb.d/10-app-role.sql

@@ -114,21 +114,26 @@ services:
     logging: *bounded-logs
 
   postgres:
-    image: postgres:16.13-bookworm
+    image: postgres:18.7-bookworm
     pull_policy: never
     restart: unless-stopped
     stop_grace_period: 60s
     networks: [private]
     environment:
+      PGDATA: /var/lib/postgresql/18/docker
       POSTGRES_DB: "${CARDS_DB_NAME:?Set CARDS_DB_NAME}"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql
+        volume:
+          nocopy: true
     # Refuse empty or incompatible volumes before the official entrypoint can run initdb.
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        if [ "$$(cat "$$PGDATA/PG_VERSION")" != 16 ]; then
-          echo "Expected a provisioned PostgreSQL 16 volume" >&2
+        if [ ! -s "$$PGDATA/PG_VERSION" ] || [ "$$(cat "$$PGDATA/PG_VERSION")" != 18 ]; then
+          echo "Expected a provisioned PostgreSQL 18 volume" >&2
           exit 1
         fi
         exec docker-entrypoint.sh postgres

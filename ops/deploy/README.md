@@ -11,7 +11,9 @@ combine the two YAML files or inherit shell overrides such as `COMPOSE_PROFILES`
   WAL, encrypted backups and rollback. Arrange disk and memory monitoring.
 - Preload and verify release image digests against the approved release manifest.
   Candidate tags are `cards-frontend:git-828d1fe`, `cards-backend:git-629979f`
-  and `postgres:16.13-bookworm`. Compose never builds or pulls. Keep one backend.
+  and `postgres:18.7-bookworm`. Compose never builds or pulls. Keep one backend.
+  The original 828d1fe deployment archive targets PG16. Before using this
+  configuration, verify the PG18 delivery separately as described below.
 - Create root-only `/etc/cards/{restore,compose}.env` from the respective examples
   (0600). Restrict Docker access. Validate with `config --quiet` since rendered
   configuration and container inspection can reveal secrets.
@@ -45,20 +47,53 @@ combine the two YAML files or inherit shell overrides such as `COMPOSE_PROFILES`
    Check the served certificate externally. The loopback health check tests SPA
    availability only.
 
+## PostgreSQL 18 delivery on the prepared host
+
+The [official Debian image](https://hub.docker.com/_/postgres) was verified for Linux amd64.
+Use the exact minor tag above for offline loading. Check identity against the
+trusted manifest before use. Docker's image store can report the index or config ID.
+
+| Identity | SHA-256 |
+|---|---|
+| Index / local Docker Desktop ID | `d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0` |
+| linux/amd64 manifest | `6cac465fdb2d06f43c6ea5460c735aeab0040349dde4999a13b5f50ac48cf774` |
+| linux/amd64 config | `5b9bcddf45e758327235af3257ad7bab2dcccd904a35e8e3c1028d1b5238aafa` |
+
+For the planned incremental delivery, retain all three existing images and the
+old deployment directory. Verify the installed application IDs against the
+828d1fe manifest. Transfer just the PG18 image and the updated deployment files
+with a new manifest and independently trusted checksums. Stage separately and
+verify before switching directories. Preserve existing configuration and TLS
+material. Do not run the PG16 Compose files against this release.
+
+Mount one external volume at `/var/lib/postgresql`. Both services use
+`PGDATA=/var/lib/postgresql/18/docker`. The old child mount at
+`/var/lib/postgresql/data` would leave the new database outside that mount.
+Never attach a PG16 volume, move cluster files or edit PG_VERSION. Check the
+sole volume name and destination with Docker inspect and compare
+`SHOW data_directory` at both stages. See the Russian runbook §§6–7.
+
 ## Isolated migration and first start
 
 Use these commands only in the approved migration window, from `/opt/cards`.
 
 1. Freeze source writes, retain the rollback database and verify the final
-   encrypted custom dump, matching checksum, offline age identity, PostgreSQL 16
-   compatibility, extensions and grants. Stage the accepted backup tools separately.
-2. Provision a **fresh empty external volume** under a unique name. Set only
+   encrypted custom dump, matching checksum, offline age identity, PostgreSQL 18
+   compatibility, extensions and grants. For Neon use a direct unpooled TLS
+   connection with verified hostname and PostgreSQL 18 clients. Inspect the
+   archive inventory privately before restoring. Stop on provider-owned objects,
+   unexpected schemas, policies, external role references or incomplete access.
+   Do not import cluster roles. The restore uses the local application role and
+   omits source owners, ACLs and tablespaces. Reconcile grants separately.
+2. Provision a **fresh empty external volume** named `cards-pg18-<unique UTC stamp>`. Set only
    `CARDS_RESTORE_VOLUME` to that name in `restore.env`. Verify no other container
    uses it. Run `docker compose --env-file /etc/cards/restore.env -f compose.restore.yaml up -d --wait`.
    This creates an empty database and limited role only. The restore script
    requires `network_mode: none` and `cards.restore-target=true`. Never give the
-   production service that label or relax the guard.
-3. Run `bash restore.sh ARCHIVE.dump.age IDENTITY TARGET_CONTAINER EMPTY_DATABASE APP_ROLE`
+   production service that label or relax the guard. The restore service refuses
+   any nonempty volume on startup. After an interrupted attempt, keep that volume
+   offline and start again with a new one.
+3. Run `bash ops/backup/restore.sh ARCHIVE.dump.age IDENTITY TARGET_CONTAINER EMPTY_DATABASE APP_ROLE`
    on the recovery host with the isolated container ID. Reconcile schema, owners,
    counts, sequences, receipts and mappings. Source ACLs are omitted. Stop on
    any mismatch. The PostgreSQL version guard alone cannot prove a successful restore.
@@ -78,6 +113,10 @@ Use these commands only in the approved migration window, from `/opt/cards`.
    Explicit service targeting can bypass profiles. Profiles also do not stop
    existing containers from restarting. Verify HTTPS, redirects, client IP,
    sign-in and read access before reopening writes.
+
+Keep the frozen source available through acceptance. After writes start, plan
+reconciliation before any switch back. PG16 cannot run a PG18 cluster and is
+not a supported downgrade target for this dump.
 
 ## Birthday history on a populated database
 
