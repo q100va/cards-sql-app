@@ -93,6 +93,13 @@ Use these commands only in the approved migration window, from `/opt/cards`.
    production service that label or relax the guard. The restore service refuses
    any nonempty volume on startup. After an interrupted attempt, keep that volume
    offline and start again with a new one.
+
+   **Before restoring**, verify the application database using the exact check in
+   the Russian runbook §6.2. Expect `UTF8|C.UTF-8|C.UTF-8|b|C.UTF-8|1|GMT`
+   (encoding, collation, ctype, builtin provider, locale, version, time zone).
+   Stop on any difference. The original `pg18-c1161b9` restore configuration
+   used image defaults. Apply the separately verified configuration update before
+   initializing a fresh volume. Changing initdb arguments cannot change an existing cluster.
 3. Run `bash ops/backup/restore.sh ARCHIVE.dump.age IDENTITY TARGET_CONTAINER EMPTY_DATABASE APP_ROLE`
    on the recovery host with the isolated container ID. Reconcile schema, owners,
    counts, sequences, receipts and mappings. Source ACLs are omitted. Stop on

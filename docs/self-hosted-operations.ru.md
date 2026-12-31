@@ -231,6 +231,8 @@ done < <(jq -r '.images[] | [.tag,.id,.configDigest] | @tsv' "$REL/manifest.json
 
 ### 3.1. Дополнение PostgreSQL 18 для подготовленного сервера
 
+**До создания тома проверьте версию конфигурации.** В исходном комплекте `pg18-c1161b9` локаль не задана. Если комплект уже установлен, не повторяйте передачу и замену каталога. Получите проверенное обновление конфигурации без образов. Сверьте исходную сумму установленного `compose.restore.yaml` с манифестом дополнения, новую — с отдельным доверенным манифестом обновления. При несовпадении остановитесь. Сохраните прежний файл отдельно и замените только проверенный файл восстановления до инициализации. Сохраните оба комплекта с исходными контрольными суммами. Не меняйте env, образы и существующие тома. Проверьте параметры по разделу 6.2.
+
 Выпуск `pg18-c1161b9` дополняет `828d1fe`. Передаются только PostgreSQL и полный набор файлов развёртывания. Для уже подготовленного сервера начните здесь. Сохраните три прежних образа, включая `postgres:16.13-bookworm`. До миграции не запускайте контейнеры и не создавайте тома.
 
 | Файл | SHA-256 |
@@ -504,16 +506,20 @@ BEGIN READ ONLY;
 SHOW server_version;
 SHOW server_encoding;
 SHOW TimeZone;
-SELECT datcollate, datctype, datlocprovider FROM pg_database WHERE datname=current_database();
+SELECT datcollate, datctype, datlocprovider, datlocale, datcollversion
+FROM pg_database WHERE datname=current_database();
 SELECT extname,extversion FROM pg_extension ORDER BY 1;
 SELECT count(*) AS public_tables, count(DISTINCT tableowner) AS owners,
        count(*) FILTER (WHERE rowsecurity) AS rls_tables
 FROM pg_tables WHERE schemaname='public';
 SELECT count(*) AS extra_schemas FROM pg_namespace
 WHERE nspname !~ '^pg_' AND nspname NOT IN ('public','information_schema');
-SELECT count(*) AS unreadable FROM pg_class
-WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p','S','m')
-  AND NOT has_table_privilege(oid,'SELECT');
+SELECT count(*) FILTER (WHERE relkind='S') AS sequences,
+       count(*) FILTER (WHERE CASE WHEN relkind IN ('r','p','m')
+         THEN NOT has_table_privilege(oid,'SELECT') ELSE false END) AS unreadable_tables,
+       count(*) FILTER (WHERE CASE WHEN relkind='S'
+         THEN NOT has_sequence_privilege(oid,'SELECT') ELSE false END) AS unreadable_sequences
+FROM pg_class WHERE relnamespace='public'::regnamespace;
 SELECT count(*) AS publications FROM pg_publication;
 SELECT count(*) AS subscriptions FROM pg_subscription WHERE subdbid =
   (SELECT oid FROM pg_database WHERE datname=current_database());
@@ -521,7 +527,9 @@ COMMIT;
 SQL
 ```
 
-**Стоп** при другой основной версии, отличиях от ожидаемой структуры, недоступных объектах, RLS или неизвестных владельцах, схемах и зависимостях. Проверьте права чтения всех прикладных данных и последовательностей, правила сортировки и регистр кириллицы. Согласуйте различия локали и часового пояса с владельцем. На тестовой цели получен `Etc/UTC`, смещение соответствует GMT. Сравните календарные даты и временные метки на пробной копии.
+По данным владельца в Neon 43 таблицы public, 39 последовательностей, один владелец таблиц. Ожидаются нули для RLS, недоступных таблиц и последовательностей, дополнительных схем, публикаций и подписок. Кодировка UTF8, `datcollate`, `datctype` и `datlocale` равны `C.UTF-8`, провайдер `b` (builtin), версия сортировки `1`, часовой пояс `GMT`.
+
+**Стоп** при расхождении с этими данными, другой основной версии или неизвестных зависимостях. Согласуйте расхождения с владельцем. Сравните сортировку и регистр кириллицы, календарные даты и временные метки на пробной копии.
 
 Проверьте, какие объекты принадлежат провайдеру. Отдельно согласуйте исключение публикаций и подписок. Не переносите глобальные роли Neon или пароли через `pg_dumpall`. Не отбрасывайте неизвестные схемы вслепую. Ограничение выгрузки одной схемой может потерять внешние зависимости и большие объекты. Внутри представлений, функций, политик и триггеров могут оставаться ссылки на роли или расширения Neon даже без ACL. Не создавайте привилегированные роли для устранения таких ошибок.
 
@@ -635,6 +643,7 @@ isolated config --quiet || exit 1
 isolated config --format json | jq -e --arg v "$VOL" --arg d "$DB" --arg u "$ROLE" '
   .services.restore.image=="postgres:18.7-bookworm" and
   .services.restore.environment.PGDATA=="/var/lib/postgresql/18/docker" and
+  .services.restore.environment.POSTGRES_INITDB_ARGS=="--encoding=UTF8 --locale-provider=builtin --locale=C.UTF-8 --set=timezone=GMT --auth-host=scram-sha-256 --auth-local=peer" and
   .volumes["postgres-data"].name==$v and .services.restore.network_mode=="none" and
   .services.restore.environment.POSTGRES_DB==$d and .services.restore.environment.CARDS_DB_USER==$u' >/dev/null || exit 1
 attached=$(docker ps -aq --filter volume="$VOL") || exit 1
@@ -653,6 +662,27 @@ check_pg18() {
     grep -Fxq /var/lib/postgresql/18/docker
 }
 check_pg18 "$TARGET" || exit 1
+```
+
+**Обязательная проверка до восстановления.** Выполните в том же сеансе для целевой БД приложения. При ошибке или несовпадении строки остановитесь до запуска `restore.sh`. Параметры `initdb` действуют только при создании кластера. Оставьте ошибочный том отключённым и подготовьте новый пустой том с правильными настройками.
+
+```bash
+locale_row=$(docker exec -i --user postgres "$TARGET" psql -XAtw -U postgres -d "$DB" -v ON_ERROR_STOP=1 <<'SQL'
+SELECT pg_encoding_to_char(encoding),datcollate,datctype,datlocprovider,datlocale,datcollversion,current_setting('TimeZone')
+FROM pg_database WHERE datname=current_database();
+SQL
+) || exit 1
+printf '%s\n' "$locale_row"
+[[ $locale_row == 'UTF8|C.UTF-8|C.UTF-8|b|C.UTF-8|1|GMT' ]] || exit 1
+```
+
+Для сравнения с источником выполните одинаковые запросы в обеих БД. На локальной PostgreSQL 18.7 порядок символов `Ё, А, Е, Ж, Я, а, е, ж, я, ё`. Вторая строка — `ёжик|ЁЛКА|t|f|t|t` в формате psql `-At`. Поиск без учёта регистра различает `ё` и `е`.
+
+```sql
+SELECT string_agg(s, ', ' ORDER BY s) FROM (VALUES
+  ('Я'),('я'),('Е'),('е'),('Ё'),('ё'),('Ж'),('ж'),('А'),('а')) AS t(s);
+SELECT lower('ЁЖИК'), upper('ёлка'), 'Ёлка' ILIKE 'ёЛ%', 'Ёлка' ILIKE 'ел%',
+       lower('СЕМЁН')=lower('семён'), 'ёж' ILIKE 'ЁЖ';
 ```
 
 До старта список контейнеров должен быть пуст. После запуска ожидается `true none healthy`. Оба сервиса должны видеть только один именованный том данных в `/var/lib/postgresql`, без анонимного тома. Старый путь `/var/lib/postgresql/data` не подходит. Здесь `postgres-init.sql` создаёт ограниченную роль и права на пустую БД. Backend не запускается. Сервис восстановления отвергает непустой том при каждом запуске. При прерывании остановите изолированный проект и сохраните том отдельно. Для новой попытки создайте новый том.
