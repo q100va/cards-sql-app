@@ -1,6 +1,8 @@
 # CARDS на Ubuntu — установка, перенос базы и эксплуатация
 
-Выпуск и frontend `828d1fe`, backend `629979f`, конфигурация `75e7b2b`, домен `cards.starikam.org`. Инструкция для первого переноса **заполненной** базы. Работайте по разделам, фиксируйте время UTC, результаты и решения в журнале без персональных данных. Не выполняйте весь документ одним скриптом.
+Frontend `828d1fe`, backend `629979f`, целевой сервер БД `postgres:18.7-bookworm`, домен `cards.starikam.org`. Инструкция для первого переноса **заполненной** базы. Работайте по разделам, фиксируйте время UTC, результаты и решения в журнале без персональных данных. Не выполняйте весь документ одним скриптом.
+
+**Перед переносом проверьте дополнение `pg18-c1161b9`.** Исходная конфигурация `75e7b2b` в архиве `828d1fe` рассчитана на PostgreSQL 16.13. Для подготовленного узла с тремя загруженными образами, без контейнеров и томов используйте раздел 3.1. В 10H.7b проверены только синтетические данные. Совместимость конкретного дампа Neon требует отдельной репетиции до переключения.
 
 - **Windows** — PowerShell на компьютере владелицы. **Ubuntu** — Bash через SSH на новом сервере. **Источник** — отдельный разрешённый узел с доступом к исходной БД. SQL выполняется только на явно выбранной стороне.
 - **Сеть** нужна для SSH/SCP. Публичный Интернет нужен для получения пакетов ОС из публичных репозиториев, DNS, ACME и Backup Hub. Для установки CARDS из проверенных архивов достаточно локальных утилит. Git, сборка и доступ к реестру образов не нужны.
@@ -149,6 +151,8 @@ df -h "$(sudo docker info --format '{{.DockerRootDir}}')"
 
 ## 3. Защищённая передача выпуска и загрузка образов
 
+Ниже до раздела 3.1 приведены пути, суммы и команды **исходного комплекта 828d1fe**. Сохраните их для проверки уже полученных артефактов. На подготовленном сервере пропустите повторную передачу и загрузку этого комплекта. Перейдите сразу к разделу 3.1. Не применяйте старую сумму к дополнению.
+
 **Windows · PowerShell в отдельном окне.** Задайте `$Server` и `$Port` как в разделе 2. Контрольная сумма списка проверена в 10H.5c. Каталоги именуются по выпуску. Сверяйте теги frontend и backend отдельно по манифесту. При повторном использовании образа сохраняйте его исходный тег. Для будущего выпуска потребуется новое доверенное значение. Любое несовпадение блокирует перенос.
 
 ```powershell
@@ -225,9 +229,133 @@ done < <(jq -r '.images[] | [.tag,.id,.configDigest] | @tsv' "$REL/manifest.json
 
 Ожидаются `cards-frontend:git-828d1fe`, `cards-backend:git-629979f`, `postgres:16.13-bookworm`. При несовпадении ID, архитектуры или отсутствии тега остановитесь. Не исправляйте это сменой тега.
 
+### 3.1. Дополнение PostgreSQL 18 для подготовленного сервера
+
+Выпуск `pg18-c1161b9` дополняет `828d1fe`. Передаются только PostgreSQL и полный набор файлов развёртывания. Для уже подготовленного сервера начните здесь. Сохраните три прежних образа, включая `postgres:16.13-bookworm`. До миграции не запускайте контейнеры и не создавайте тома.
+
+| Файл | SHA-256 |
+|---|---|
+| `cards-postgres18.tar` | `05bc9d03bc4d30d9e478f0252dbe1d3598d2ba5e27c513e459643b8aa125c8d1` |
+| `cards-deployment.tar.gz` | `5aead7cc1c5ee72e596befa32ae09c302169724bac97585bb3d2c2035a50cd67` |
+| `manifest.json` | `02b80fdf9016ddd65419fd9c203463fb188b26884938f8ce644200b4f72486b1` |
+| `SHA256SUMS` | `5b518d43a2eda1bbaa5da9a2f1dd731d3c5dcbfcecd3ae06e39ca3af10376dd2` |
+
+**Windows · PowerShell.** Используйте проверенный отпечаток SSH из раздела 2. Сверьте доверенную сумму списка по независимому каналу. При несовпадении или занятом каталоге остановитесь.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$Server = Read-Host 'Пользователь@адрес сервера'
+$Port = [int](Read-Host 'Порт SSH')
+$Release = Join-Path $env:LOCALAPPDATA 'CARDS\releases\pg18-c1161b9'
+Set-Location -LiteralPath $Release
+$Names = @('cards-postgres18.tar','cards-deployment.tar.gz','manifest.json')
+$SumHash = '5b518d43a2eda1bbaa5da9a2f1dd731d3c5dcbfcecd3ae06e39ca3af10376dd2'
+if ((Get-FileHash SHA256SUMS -Algorithm SHA256).Hash -ne $SumHash) { throw 'SHA256SUMS' }
+$Lines = @(Get-Content -LiteralPath SHA256SUMS)
+if ($Lines.Count -ne 3) { throw 'Неверный состав' }
+foreach ($Name in $Names) {
+  $Hex = (Get-FileHash -LiteralPath $Name -Algorithm SHA256).Hash.ToLowerInvariant()
+  if ($Lines -cnotcontains "$Hex  $Name") { throw $Name }
+}
+ssh -p $Port $Server 'umask 077 && mkdir cards-in-pg18-c1161b9'
+if ($LASTEXITCODE) { throw 'Каталог занят или недоступен' }
+scp -P $Port @Names SHA256SUMS "${Server}:cards-in-pg18-c1161b9/"
+if ($LASTEXITCODE) { throw 'Передача не завершена' }
+```
+
+**Ubuntu · обычный пользователь.** При ошибке не переходите к следующему блоку.
+
+```bash
+sudo mkdir -m 0700 /var/local/cards-pg18-c1161b9 &&
+sudo install -o root -g root -m 0600 "$HOME"/cards-in-pg18-c1161b9/{cards-postgres18.tar,cards-deployment.tar.gz,manifest.json,SHA256SUMS} /var/local/cards-pg18-c1161b9/
+```
+
+**Ubuntu · Bash от root.** Выполните `sudo -i`, затем работайте в одном сеансе. После нового входа повторяйте проверку контекста. Ожидаются четыре строки `OK` и `true`.
+
+```bash
+umask 077
+set +x
+set -o pipefail
+REL=/var/local/cards-pg18-c1161b9
+cd "$REL" || exit 1
+if compgen -e | grep -Eq '^(DOCKER_HOST|DOCKER_CONTEXT|COMPOSE_.*|CARDS_.*|JWT_.*|PASSWORD_PEPPER|PERMS_SYNC_ON_BOOT|AUDIT_RETENTION_DAYS|.*_IMPORT_.*)$'; then
+  echo 'Стоп. Проверьте унаследованные настройки без печати значений'; exit 1
+fi
+docker context inspect --format '{{.Endpoints.docker.Host}}' | grep -Fx 'unix:///var/run/docker.sock' || exit 1
+printf '%s  SHA256SUMS\n' 5b518d43a2eda1bbaa5da9a2f1dd731d3c5dcbfcecd3ae06e39ca3af10376dd2 | sha256sum -c - || exit 1
+sha256sum --strict -c SHA256SUMS || exit 1
+jq -e '.releaseId=="pg18-c1161b9" and .baseRelease=="828d1fe" and
+  .deploymentCommit=="c1161b9864ec02e108d3d681ef3db48898f55197" and
+  [.transferredImages[].tag]==["postgres:18.7-bookworm"] and
+  .transferredImages[0].ociIndexDigest=="sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0" and
+  [.requiredPreexistingImages[].tag]==["cards-frontend:git-828d1fe","cards-backend:git-629979f"] and
+  all((.transferredImages + .requiredPreexistingImages)[]; .os=="linux" and .architecture=="amd64") and
+  (.deploymentFiles|length)==18' manifest.json || exit 1
+```
+
+**Только для подготовленного узла.** Любой контейнер, том, заполненный или изменённый шаблон требует отдельной проверки. Убедитесь, что сертификат и каталог ACME на месте. Перевыпускать сертификат не нужно. Если путь сертификата отличается, остановитесь и сверьте его с Compose.
+
+```bash
+containers=$(docker ps -aq) && volumes=$(docker volume ls -q) || exit 1
+[[ -z $containers && -z $volumes ]] || exit 1
+[[ -d /opt/cards && ! -L /opt/cards && -d /var/www/acme ]] || exit 1
+LIVE=/etc/letsencrypt/live/cards.starikam.org
+[[ -s $LIVE/fullchain.pem && -s $LIVE/privkey.pem ]] || exit 1
+for n in compose restore backup; do
+  example=/opt/cards/$n.env.example
+  if [[ $n == backup ]]; then example=/opt/cards/ops/backup/backup.env.example; fi
+  [[ ! -L /etc/cards/$n.env && $(stat -c '%U:%a' "/etc/cards/$n.env") == root:600 ]] || exit 1
+  cmp -s "$example" "/etc/cards/$n.env" || exit 1
+done
+check_image() {
+  local id platform
+  read -r id platform < <(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$1") || return 1
+  [[ $platform == linux/amd64 && ( $id == "$2" || $id == "$3" ) ]]
+}
+while read -r tag idx cfg; do
+  check_image "$tag" "$idx" "$cfg" || exit 1
+done < <(jq -r '.requiredPreexistingImages[] | [.tag,.id,.configDigest] | @tsv' manifest.json)
+check_image postgres:16.13-bookworm sha256:472efd9a66f2b2f1a5aeb18b28de74332e6ef88c2b93a1a5d812fb6db67a5f60 sha256:c0a399de9424c2e689fa7c7e89620b83cc37b6c7a9e19eda8883df623ccb26be || exit 1
+```
+
+**Загрузка и распаковка.** Если тег PG18 занят, проверьте его без замены. Docker может вернуть ID индекса OCI или конфигурации amd64. Digest манифеста Linux amd64 — `sha256:6cac465fdb2d06f43c6ea5460c735aeab0040349dde4999a13b5f50ac48cf774`. [Официальный образ PostgreSQL](https://hub.docker.com/_/postgres) использует том `/var/lib/postgresql` и каталог данных `18/docker`.
+
+```bash
+read -r tag idx cfg < <(jq -r '.transferredImages[0] | [.tag,.id,.configDigest] | @tsv' manifest.json) || exit 1
+existing=$(docker image ls -q "$tag") || exit 1
+if [[ -z $existing ]]; then
+  docker image load --input "$REL/cards-postgres18.tar" || exit 1
+fi
+check_image "$tag" "$idx" "$cfg" || exit 1
+STAGE=$(mktemp -d /opt/cards.next.XXXXXXXX) || exit 1
+expected=$(jq -r '.deploymentFiles[].path' manifest.json | sort) || exit 1
+tar -tzf cards-deployment.tar.gz | sort | diff -u <(printf '%s\n' "$expected") - || exit 1
+find /opt/cards -mindepth 1 ! -type d -printf '%P\n' | sort | diff -u <(printf '%s\n' "$expected") - || exit 1
+tar -xzpf cards-deployment.tar.gz -C "$STAGE" --no-same-owner || exit 1
+( cd "$STAGE" && jq -r '.deploymentFiles[] | "\(.sha256)  \(.path)"' "$REL/manifest.json" | sha256sum -c - ) || exit 1
+while read -r path mode; do
+  [[ -f $STAGE/$path && ! -L $STAGE/$path && -f /opt/cards/$path && ! -L /opt/cards/$path ]] || exit 1
+  [[ $(stat -c '%U:%G:0%a' "$STAGE/$path") == "root:root:$mode" ]] || exit 1
+done < <(jq -r '.deploymentFiles[] | [.path,.mode] | @tsv' manifest.json)
+diff -qr /opt/cards "$STAGE" || [[ $? == 1 ]] || exit 1
+```
+
+**Остановитесь для сверки.** Ожидаются 18 строк `OK` и отличия только в `README.md`, двух Compose и двух примерах env. Проверьте, что `STAGE` указывает на проверенный каталог. После согласования сохраните старую версию под отдельным именем. При ошибке второго перемещения оставьте оба каталога и проверьте пути. Пока `/opt/cards` отсутствует, прежнюю конфигурацию можно вернуть командой `mv -Tn "$OLD" /opt/cards`.
+
+```bash
+OLD=/opt/cards.828d1fe-pg16
+[[ -d $STAGE && $STAGE == /opt/cards.next.???????? && ! -e $OLD && ! -L $OLD ]] || exit 1
+chmod 0755 "$STAGE" "$STAGE/ops" "$STAGE/ops/backup" || exit 1
+mv -Tn /opt/cards "$OLD" && [[ ! -e /opt/cards ]] || exit 1
+mv -Tn "$STAGE" /opt/cards && [[ ! -e $STAGE ]] || exit 1
+cd /opt/cards || exit 1
+```
+
+Пропустите блок первой установки раздела 4. Переходите к таблице параметров. Файлы в `/etc/cards` сохраняются, новые примеры меняют только комментарии. Заполняйте настройки отдельно по согласованию. Сохраните сертификат и `/var/www/acme`. Не подключайте тома PG16. До проверки восстановления не запускайте рабочие службы.
+
 ## 4. Каталоги и конфигурация
 
-**Ubuntu · root · первая установка.** Не распаковывайте поверх другой версии. В `/opt/cards` лежат семь файлов развёртывания и 11 файлов в `ops/backup/`. Секреты находятся отдельно в `/etc/cards`, данные PostgreSQL в именованном внешнем томе Docker.
+**Ubuntu · root · только первая установка на чистый сервер.** Для PG18 используйте в `REL` только проверенное дополнение из раздела 3.1 после загрузки образов приложения. Не распаковывайте поверх другой версии. В `/opt/cards` лежат семь файлов развёртывания и 11 файлов в `ops/backup/`. Секреты находятся отдельно в `/etc/cards`, данные PostgreSQL в именованном внешнем томе Docker.
 
 ```bash
 mkdir -m 0755 /opt/cards || exit 1
@@ -359,16 +487,43 @@ systemctl list-timers --all 'certbot*'
 
 Владелица подтверждает источник, целевую систему и окно. Сохраните квитанции, завершите незакрытые импорты. Переведите старую площадку в согласованный режим обслуживания, остановите все записывающие процессы, включая фоновые задания, дождитесь завершения транзакций. Одного переключения DNS недостаточно. Старую БД сохраняйте для отката. Не проверяйте перенос повторной загрузкой исторических JSON.
 
-**Источник · доверенный Linux-узел, отдельный Bash.** Пример для удалённой PostgreSQL при разрешённом прямом доступе. Администратор заранее создаёт защищённый профиль libpq `cards_source` и файл паролей 0600, настраивает проверку сертификата `sslmode=verify-full` и прямой адрес БД без пулера. Клиенты `pg_dump` и `psql` версии 16. Если источник новее 16, есть нестандартные расширения, владельцы, политики доступа или роль не видит все строки, остановитесь для отдельного плана. Ниже команды выполняются только при разрешении на миграцию.
+**Источник · доверенный Linux-узел, отдельный Bash.** Только после разрешения на миграцию. В Neon выберите нужную ветку, базу и роль, выключите pooling в параметрах подключения. Используйте прямое DNS-имя endpoint без `-pooler`, не адрес API и не IP. Администратор заранее создаёт профиль libpq `cards_source` с `sslmode=verify-full`, доверенным корневым сертификатом и отдельным файлом паролей 0600. Не вставляйте строку подключения в команды, журналы или env приложения.
+
+Используйте `psql`, [`pg_dump`](https://www.postgresql.org/docs/18/app-pgdump.html) и [`pg_restore`](https://www.postgresql.org/docs/18/app-pgrestore.html) версии 18, предпочтительно 18.7, как на цели. Проверьте перед разрешением финального переноса на пробной зашифрованной копии именно этой базы. По сведениям владельца источник — Neon 18.7, сборка `70668ff2`, 204 МБ, UTF8, GMT, 43 таблицы public, только plpgsql 1.0. Это ориентиры для проверки назначения. Объём архива, размер после восстановления и число строк определяйте отдельно.
 
 ```bash
 umask 077
 set +x
 set -o pipefail
 export PGSERVICE=cards_source
-pg_dump --version
-psql -X -w -v ON_ERROR_STOP=1 -c 'SHOW server_version' -c 'SELECT extname,extversion FROM pg_extension ORDER BY 1'
+for tool in psql pg_dump pg_restore; do
+  "$tool" --version | grep -E 'PostgreSQL\) 18\.' || exit 1
+done
+psql -X -w -v ON_ERROR_STOP=1 <<'SQL' || exit 1
+BEGIN READ ONLY;
+SHOW server_version;
+SHOW server_encoding;
+SHOW TimeZone;
+SELECT datcollate, datctype, datlocprovider FROM pg_database WHERE datname=current_database();
+SELECT extname,extversion FROM pg_extension ORDER BY 1;
+SELECT count(*) AS public_tables, count(DISTINCT tableowner) AS owners,
+       count(*) FILTER (WHERE rowsecurity) AS rls_tables
+FROM pg_tables WHERE schemaname='public';
+SELECT count(*) AS extra_schemas FROM pg_namespace
+WHERE nspname !~ '^pg_' AND nspname NOT IN ('public','information_schema');
+SELECT count(*) AS unreadable FROM pg_class
+WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p','S','m')
+  AND NOT has_table_privilege(oid,'SELECT');
+SELECT count(*) AS publications FROM pg_publication;
+SELECT count(*) AS subscriptions FROM pg_subscription WHERE subdbid =
+  (SELECT oid FROM pg_database WHERE datname=current_database());
+COMMIT;
+SQL
 ```
+
+**Стоп** при другой основной версии, отличиях от ожидаемой структуры, недоступных объектах, RLS или неизвестных владельцах, схемах и зависимостях. Проверьте права чтения всех прикладных данных и последовательностей, правила сортировки и регистр кириллицы. Согласуйте различия локали и часового пояса с владельцем. На тестовой цели получен `Etc/UTC`, смещение соответствует GMT. Сравните календарные даты и временные метки на пробной копии.
+
+Проверьте, какие объекты принадлежат провайдеру. Отдельно согласуйте исключение публикаций и подписок. Не переносите глобальные роли Neon или пароли через `pg_dumpall`. Не отбрасывайте неизвестные схемы вслепую. Ограничение выгрузки одной схемой может потерять внешние зависимости и большие объекты. Внутри представлений, функций, политик и триггеров могут оставаться ссылки на роли или расширения Neon даже без ACL. Не создавайте привилегированные роли для устранения таких ошибок.
 
 Сверьте назначение подключения с администратором. Сохраните в защищённый файл `reconcile.sql` следующий блок, например через `umask 077 && mkdir -m 0700 "$HOME/cards-final" && cd "$HOME/cards-final" && nano reconcile.sql` в новом каталоге на узле источника. Используйте один экземпляр текста для обеих сторон. Он возвращает имена таблиц и агрегаты. Выполняйте после заморозки, до запуска новой системы. Часть от комментария `010` относится к базе с историей дней рождения. Если исходная база до 010, сначала отдельно подтвердите отсутствие исторических импортов, сравнивайте общую часть и проверяйте новые поля после миграции.
 
@@ -411,13 +566,14 @@ read -r -p 'Открытый получатель age1… > ' recipient
 name=cards-postgres-$(date -u +%Y%m%dT%H%M%S%NZ)
 file=$name.dump.age
 test ! -e "$file" || exit 1
-pg_dump -w --format=custom --no-privileges --no-tablespaces 2>dump-errors.private |
+pg_dump -w --format=custom --no-privileges --no-tablespaces \
+  --no-publications --no-subscriptions 2>dump-errors.private |
   age --encrypt --recipient "$recipient" > "$file" || exit 1
 sha256sum -- "$file" > "$file.sha256" || exit 1
 sha256sum -c "$file.sha256" || exit 1
 ```
 
-Ждите `OK`, разберите предупреждения только в защищённом контуре. При ошибке любой части конвейера исключите файл из переноса. Для исходного CARDS в Docker можно вместо конвейера использовать `bash /opt/cards/ops/backup/backup.sh "$SOURCE_CONTAINER" "$DB" /var/backups/cards "$recipient"` на исходном хосте, указав проверенный ID PostgreSQL и имя БД. Скрипт публикует пару в подкаталоге с именем копии. Не передавайте открытый дамп, закрытый ключ или журналы.
+Ждите `OK`, разберите предупреждения только в защищённом контуре. При ошибке любой части конвейера исключите файл из переноса. Для исходного CARDS в Docker можно вместо конвейера использовать `bash /opt/cards/ops/backup/backup.sh "$SOURCE_CONTAINER" "$DB" /var/backups/cards "$recipient"` на исходном хосте, указав проверенный ID PostgreSQL и имя БД. Скрипт публикует пару в подкаталоге с именем копии. Для Neon используйте прямую выгрузку выше. Не передавайте открытый дамп, закрытый ключ или журналы.
 
 **Источник · SCP.** Согласуйте SSH-маршрут с этого узла, отпечаток и пользователя. Передайте контрольную сумму зашифрованного файла дополнительно по независимому каналу. Скрипт сверки проверяющий должен сравнить с текстом выше **до** исполнения с правами postgres.
 
@@ -464,7 +620,7 @@ read -r -p 'Абсолютный путь к временно доступной
 read -r -p 'CARDS_DB_NAME > ' DB
 read -r -p 'CARDS_DB_USER > ' ROLE
 [[ $DB =~ ^[a-z_][a-z0-9_]{0,62}$ && $ROLE =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || exit 1
-VOL=cards-pg16-$(date -u +%Y%m%dT%H%M%SZ)
+VOL=cards-pg18-$(date -u +%Y%m%dT%H%M%SZ)
 printf 'Новый том %s\n' "$VOL"
 docker volume ls --format '{{.Name}}' > volumes.before || exit 1
 if grep -Fxq "$VOL" volumes.before; then exit 1; fi
@@ -477,6 +633,8 @@ isolated config --quiet || exit 1
 
 ```bash
 isolated config --format json | jq -e --arg v "$VOL" --arg d "$DB" --arg u "$ROLE" '
+  .services.restore.image=="postgres:18.7-bookworm" and
+  .services.restore.environment.PGDATA=="/var/lib/postgresql/18/docker" and
   .volumes["postgres-data"].name==$v and .services.restore.network_mode=="none" and
   .services.restore.environment.POSTGRES_DB==$d and .services.restore.environment.CARDS_DB_USER==$u' >/dev/null || exit 1
 attached=$(docker ps -aq --filter volume="$VOL") || exit 1
@@ -484,9 +642,31 @@ attached=$(docker ps -aq --filter volume="$VOL") || exit 1
 isolated up -d --wait || exit 1
 TARGET=$(isolated ps -q restore) || exit 1
 docker inspect --format '{{index .Config.Labels "cards.restore-target"}} {{.HostConfig.NetworkMode}} {{.State.Health.Status}}' "$TARGET" | grep -Fx 'true none healthy' || exit 1
+check_pg18() {
+  local id=$1
+  docker inspect --format '{{json .Mounts}}' "$id" |
+    jq -e --arg vol "$VOL" '[.[] | select(.Type=="volume") | [.Name,.Destination]] ==
+      [[$vol,"/var/lib/postgresql"]]' >/dev/null || return 1
+  docker exec --user postgres "$id" cat /var/lib/postgresql/18/docker/PG_VERSION |
+    grep -Fxq 18 || return 1
+  docker exec --user postgres "$id" psql -XAtw -U postgres -d "$DB" -c 'SHOW data_directory' |
+    grep -Fxq /var/lib/postgresql/18/docker
+}
+check_pg18 "$TARGET" || exit 1
 ```
 
-До старта список контейнеров должен быть пуст. Команда до запуска проверяет это автоматически. После запуска ожидается `true none healthy`. Здесь `postgres-init.sql` создаёт ограниченную роль и права на пустую БД. Backend не запускается. Проверьте ещё раз имя тома и подтверждение оператора.
+До старта список контейнеров должен быть пуст. После запуска ожидается `true none healthy`. Оба сервиса должны видеть только один именованный том данных в `/var/lib/postgresql`, без анонимного тома. Старый путь `/var/lib/postgresql/data` не подходит. Здесь `postgres-init.sql` создаёт ограниченную роль и права на пустую БД. Backend не запускается. Сервис восстановления отвергает непустой том при каждом запуске. При прерывании остановите изолированный проект и сохраните том отдельно. Для новой попытки создайте новый том.
+
+Для дампа Neon проверьте оглавление закрытым просмотром в защищённом каталоге. После чтения оглавления дочитайте поток для проверки шифротекста. Содержимое дампа на диск не записывается. Список может содержать имена владельцев. Не публикуйте его.
+
+```bash
+set -o pipefail
+age --decrypt --identity "$identity" -- "$archive" |
+  { docker exec -i --user postgres "$TARGET" pg_restore --list > toc.private && cat >/dev/null; } || exit 1
+less toc.private
+```
+
+До выполнения SQL подтвердите происхождение архива и допустимость всех объектов. При наличии неожиданных объектов провайдера, расширений, правил доступа или зависимостей остановитесь. Оглавление не проверяет тела функций. Проверьте ещё раз имя тома и подтверждение оператора.
 
 ```bash
 bash /opt/cards/ops/backup/restore.sh "$archive" "$identity" "$TARGET" "$DB" "$ROLE" || exit 1
@@ -572,7 +752,7 @@ docker ps -a --filter volume="$VOL" --format '{{.Names}}'
 
 ## 7. Контролируемый запуск
 
-**Ubuntu · root.** Сохраните имя проверенного тома в журнале. Используйте значения `VOL`, `DB`, `ROLE` из раздела 6. После перерыва восстановите их по журналу. Введите имя проверенного тома в `CARDS_POSTGRES_VOLUME`. Сравнение ниже читает параметры только внутри процесса и ничего из них не выводит.
+**Ubuntu · root.** Сохраните имя проверенного тома в журнале. Используйте значения `VOL`, `DB`, `ROLE` из раздела 6. После перерыва восстановите их по журналу и повторите определение функции `check_pg18` из раздела 6.2. Введите имя проверенного тома в `CARDS_POSTGRES_VOLUME`. Сравнение ниже читает параметры только внутри процесса и ничего из них не выводит.
 
 ```bash
 cd /opt/cards || exit 1
@@ -588,7 +768,10 @@ r=cfg('restore','compose.restore.yaml')
 b=a['services']['backend']['environment']
 s=r['services']['restore']['environment']
 v,d,u=sys.argv[1:]
-ok=(a['volumes']['postgres-data']['name']==r['volumes']['postgres-data']['name']==v and
+ok=(v.startswith('cards-pg18-') and
+    a['services']['postgres']['image']==r['services']['restore']['image']=='postgres:18.7-bookworm' and
+    a['services']['postgres']['environment']['PGDATA']==s['PGDATA']=='/var/lib/postgresql/18/docker' and
+    a['volumes']['postgres-data']['name']==r['volumes']['postgres-data']['name']==v and
     b['CARDS_DB_NAME']==s['POSTGRES_DB']==d and b['CARDS_DB_USER']==s['CARDS_DB_USER']==u and
     b['CARDS_DB_PASSWORD']==s['CARDS_DB_PASSWORD'] and
     all(b[p+'_IMPORT_ENABLED']=='false' for p in ('USERS','HOMES','SENIORS','VOLUNTEERS','BIRTHDAYS')))
@@ -596,10 +779,11 @@ if not ok: sys.exit('Стоп. Проверьте том, БД, роль, пар
 PY
 prod up -d --wait postgres || exit 1
 prod ps
+check_pg18 "$(prod ps -q postgres)" || exit 1
 prod exec -T --user postgres postgres psql -X -w -U postgres -d "$DB" -Atc 'SHOW server_version'
 ```
 
-Ожидается один `postgres`, статус `healthy`, версия 16.x. В конфигурации рабочего сервиса есть проверка `PG_VERSION`. Она не подтверждает корректность восстановления. Проверьте вход прикладной роли по TCP через интерактивный скрытый запрос пароля.
+Ожидается один `postgres`, статус `healthy`, версия 18.7. Проверка `PG_VERSION` блокирует пустой или несовместимый том. Состояние данных подтверждает сверка из раздела 6.3. Проверьте вход прикладной роли по TCP через интерактивный скрытый запрос пароля.
 
 ```bash
 prod exec --user postgres postgres psql -X -h 127.0.0.1 -U "$ROLE" -d "$DB" -W -Atc 'SELECT count(*) FROM public.users'
@@ -801,6 +985,8 @@ app up -d --wait --force-recreate --no-deps frontend || exit 1
 
 ## 12. Откат и аварийное восстановление
 
+Сохранённый образ 16.13 не является вариантом отката БД Neon 18. Нельзя подключать к нему том PG18, править `PG_VERSION` или рассчитывать на восстановление дампа 18 в 16. До открытия записи сохраняйте замороженный источник Neon. После начала записи на новом узле возврат к старой базе требует отдельного плана сверки и переноса изменений. При восстановлении PG18 используйте совместимый образ и новый том.
+
 **Сначала** ограничьте доступ, остановите запись и задания, назначьте одного ответственного. Зафиксируйте время инцидента, последнюю успешную копию, версии, тома и новые операции после точки возврата. Не запускайте две доступные для записи системы.
 
 - **До открытия новой площадки.** При решении владельца остановите новое приложение, верните маршрут на сохранённую старую площадку, проверьте DNS и только затем снимите запрет записи там. Учтите уже выполненные входы и изменения Аудита.
@@ -948,7 +1134,7 @@ done
 | Изменился SSH-отпечаток | Прервите вход. Подтвердите смену у администратора по независимому каналу. Не стирайте запись автоматически. |
 | Хеш или образ не совпадает | Остановитесь до загрузки или запуска. Проверьте выпуск, целостность передачи, платформу и доверенный список сумм. |
 | Compose сообщает о пустом параметре | Проверьте выбранный проект, абсолютный путь env и этап назначения тома. Используйте `config --quiet`. |
-| PostgreSQL не стартует | Сверьте `VOL`, версию 16, свободное место и отсутствие второго сервера на томе. Не инициализируйте его повторно. |
+| PostgreSQL не стартует | Сверьте `VOL`, точку монтирования `/var/lib/postgresql`, версию 18 в `18/docker/PG_VERSION`, свободное место и отсутствие второго сервера на томе. Не инициализируйте его повторно. |
 | Восстановление отклонено | Проверьте пару, имя, identity, владельца, пустоту, метку и сеть. Сохраните неудачную попытку, подготовьте новый изолированный том. |
 | После переноса не работают старые пароли | Проверьте точность `PASSWORD_PEPPER`, версию секрета и подключённую БД. Не сбрасывайте пароли массово. |
 | Ошибки 401/403, нет права импорта | Проверьте домен, HTTPS, часы, сеанс, каноническую роль, явные права и флаги. Запрет исторического импорта ожидаем. |
